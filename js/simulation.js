@@ -332,8 +332,9 @@
           d.hideTimer = 3.5;
         }
         if (d.hideTimer > 0) d.hideTimer = Math.max(0, d.hideTimer - dt);
-        if (d.hideTimer <= 0 && d.state === 'hiding') {
-          d.state = 'foraging';
+        if (d.hideTimer <= 0) {
+          if (d.state === 'hiding') d.state = 'foraging';
+          if (!d.sick) d.healing = false;
           d.assignedTile = null;
           d.targetHideX = undefined;
           d.targetHideY = undefined;
@@ -1128,3 +1129,7 @@
       clearSave();
       lsSet(BEST_KEY, String(bestDay));
       sfx.playDanger();
+      const reasonEl = document.getElementById('gameover-reason');
+      if (reasonEl) reasonEl.textContent = reason;
+      document.getElementById('gameover-overlay')?.classList.remove('hidden');
+    }
