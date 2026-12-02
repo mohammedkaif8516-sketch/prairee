@@ -1,0 +1,834 @@
+    // ============================================================================
+    // 8. RENDERING (Split-Screen Burrow & Top-Down Texas Town Map)
+    // ============================================================================
+    function draw() {
+      if (!state || !ctx) return;
+      const W = layout.width;
+      const H = layout.height;
+      ctx.clearRect(0, 0, W, H);
+
+      if (state.view === 'town') {
+        drawTownView(W, H);
+        drawPopups();
+        return;
+      }
+
+      // --- 1. DYNAMIC SKY & PRAIRIE SURFACE (200s Cycle) ---
+      const dayPhase = (state.time / 200) % 1;
+      const nightFactor = dayPhase > 0.76
+        ? Math.sin(((dayPhase - 0.76) / 0.24) * Math.PI)
+        : 0;
+      const sunsetFactor = dayPhase > 0.58 && dayPhase <= 0.80
+        ? Math.sin(((dayPhase - 0.58) / 0.22) * Math.PI)
+        : dayPhase < 0.16
+        ? Math.sin((dayPhase / 0.16) * Math.PI) * 0.75
+        : 0;
+
+      const stormApproach = !state.isStorm && state.weatherTimer <= 10
+        ? Math.max(0, Math.min(1, (10 - state.weatherTimer) / 10))
+        : 0;
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, layout.surfaceHeight);
+      if (state.isStorm) {
+        skyGrad.addColorStop(0, '#0f172a');
+        skyGrad.addColorStop(0.55, '#1e293b');
+        skyGrad.addColorStop(1, '#475569');
+      } else if (stormApproach > 0.35) {
+        skyGrad.addColorStop(0, '#1e3a5f');
+        skyGrad.addColorStop(0.55, '#475569');
+        skyGrad.addColorStop(1, '#94a3b8');
+      } else if (nightFactor > 0.35) {
+        skyGrad.addColorStop(0, '#090d1f');
+        skyGrad.addColorStop(0.55, '#172554');
+        skyGrad.addColorStop(1, '#312e81');
+      } else if (sunsetFactor > 0.25) {
+        skyGrad.addColorStop(0, '#1e3a8a');
+        skyGrad.addColorStop(0.5, '#c2410c');
+        skyGrad.addColorStop(1, '#fde047');
+      } else {
+        skyGrad.addColorStop(0, '#0369a1');
+        skyGrad.addColorStop(0.58, '#38bdf8');
+        skyGrad.addColorStop(1, '#e0f2fe');
+      }
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, layout.surfaceHeight);
+
+      const sanct = sanctuaryFactor();
+      if (sanct > 0) {
+        const pg = ctx.createLinearGradient(0, 0, 0, layout.surfaceHeight);
+        pg.addColorStop(0, '#16072b');
+        pg.addColorStop(0.45, '#4c1d95');
+        pg.addColorStop(0.82, '#9333ea');
+        pg.addColorStop(1, '#f0abfc');
+        ctx.save();
+        ctx.globalAlpha = sanct * (state.isStorm ? 0.82 : 0.96);
+        ctx.fillStyle = pg;
+        ctx.fillRect(0, 0, W, layout.surfaceHeight);
+
+        const aurGrad = ctx.createLinearGradient(0, layout.surfaceHeight * 0.1, W, layout.surfaceHeight * 0.65);
+        aurGrad.addColorStop(0, 'rgba(192, 132, 252, 0)');
+        aurGrad.addColorStop(0.35, 'rgba(232, 121, 249, 0.22)');
+        aurGrad.addColorStop(0.65, 'rgba(129, 140, 248, 0.20)');
+        aurGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+        ctx.fillStyle = aurGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, layout.surfaceHeight * 0.55);
+        for (let ax = 0; ax <= W; ax += 28) {
+          const ay = layout.surfaceHeight * 0.34 + Math.sin(ax * 0.014 + state.time * 0.9) * 12;
+          ctx.lineTo(ax, ay);
+        }
+        ctx.lineTo(W, layout.surfaceHeight * 0.72);
+        ctx.lineTo(0, layout.surfaceHeight * 0.72);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      drawSkyAtmosphere(W, layout.surfaceHeight, state.isStorm || stormApproach > 0.55, state.time, nightFactor, sunsetFactor, sanct);
+
+      ctx.fillStyle = sanct > 0.35
+        ? 'rgba(88, 28, 135, 0.6)'
+        : state.isStorm
+        ? 'rgba(30, 41, 59, 0.7)'
+        : nightFactor > 0.35
+        ? 'rgba(30, 27, 75, 0.65)'
+        : sunsetFactor > 0.25
+        ? 'rgba(124, 45, 18, 0.42)'
+        : 'rgba(14, 116, 144, 0.24)';
+      ctx.beginPath();
+      ctx.moveTo(0, layout.surfaceHeight);
+      ctx.lineTo(0, layout.surfaceHeight - 26);
+      ctx.lineTo(W * 0.14, layout.surfaceHeight - 26);
+      ctx.lineTo(W * 0.18, layout.surfaceHeight - 36);
+      ctx.lineTo(W * 0.31, layout.surfaceHeight - 36);
+      ctx.lineTo(W * 0.35, layout.surfaceHeight - 22);
+      ctx.lineTo(W * 0.64, layout.surfaceHeight - 22);
+      ctx.lineTo(W * 0.68, layout.surfaceHeight - 34);
+      ctx.lineTo(W * 0.80, layout.surfaceHeight - 34);
+      ctx.lineTo(W * 0.84, layout.surfaceHeight - 24);
+      ctx.lineTo(W, layout.surfaceHeight - 28);
+      ctx.lineTo(W, layout.surfaceHeight);
+      ctx.closePath();
+      ctx.fill();
+
+      const hillGrad = ctx.createLinearGradient(0, layout.surfaceHeight - 26, 0, layout.surfaceHeight);
+      if (sanct > 0.35) {
+        hillGrad.addColorStop(0, '#6b46c1');
+        hillGrad.addColorStop(1, '#3b1d6e');
+      } else if (state.isStorm) {
+        hillGrad.addColorStop(0, '#365314');
+        hillGrad.addColorStop(1, '#1a2e05');
+      } else if (nightFactor > 0.35) {
+        hillGrad.addColorStop(0, '#1e3a2f');
+        hillGrad.addColorStop(1, '#0f291e');
+      } else {
+        hillGrad.addColorStop(0, '#65a30d');
+        hillGrad.addColorStop(1, '#3f6212');
+      }
+      ctx.fillStyle = hillGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, layout.surfaceHeight);
+      for (let x = 0; x <= W; x += 32) {
+        ctx.lineTo(x, layout.surfaceHeight - 15 - Math.sin(x * 0.011 + 0.6) * 7 - Math.cos(x * 0.025) * 3);
+      }
+      ctx.lineTo(W, layout.surfaceHeight);
+      ctx.closePath();
+      ctx.fill();
+
+      if (!state.isStorm) {
+        state.ambientMotes.forEach((m, idx) => {
+          const mx = m.x * W;
+          const my = layout.surfaceHeight - 10 - m.y * (layout.surfaceHeight * 0.55) + Math.sin(m.phase) * 6;
+          if (nightFactor > 0.25 || sunsetFactor > 0.35 || sanct > 0.3) {
+            const glowAlpha = (0.45 + 0.55 * Math.sin(m.phase * 2.1)) * Math.max(nightFactor, sunsetFactor, sanct);
+            ctx.save();
+            ctx.fillStyle = sanct > 0.3 ? `rgba(216, 180, 254, ${glowAlpha * 0.4})` : `rgba(253, 224, 71, ${glowAlpha * 0.35})`;
+            ctx.beginPath();
+            ctx.arc(mx, my, m.size * 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = `rgba(254, 249, 195, ${glowAlpha})`;
+            ctx.beginPath();
+            ctx.arc(mx, my, m.size * 0.9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else if (idx % 2 === 0) {
+            const wingFlap = Math.abs(Math.sin(m.phase * 5)) * 3.5;
+            ctx.fillStyle = m.hue;
+            ctx.beginPath();
+            ctx.ellipse(mx - 1.5, my, 2.4, 1.2 + wingFlap * 0.5, -0.3, 0, Math.PI * 2);
+            ctx.ellipse(mx + 1.5, my, 2.4, 1.2 + wingFlap * 0.5, 0.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+      }
+
+      if (state.isStorm) {
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        state.rainDrops.forEach(d => {
+          const rx = d.x * W;
+          const ry = d.y * layout.surfaceHeight;
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 4, ry + 11);
+        });
+        ctx.stroke();
+      }
+
+      const windSpeed = state.isStorm ? 4.4 : 2.4 + stormApproach * 1.4;
+      const windAmp = state.isStorm ? 4.2 : 2.5 + stormApproach * 1.2;
+      for (let c = 0; c < COLS; c++) {
+        const gx = layout.gridLeft + c * layout.tileW;
+        const gHeightNorm = state.grass[c].height;
+        const gh = gHeightNorm * 36;
+        const sway = Math.sin(state.time * windSpeed + c * 0.65) * (windAmp * gHeightNorm);
+
+        for (let b = 0; b < 5; b++) {
+          const bx = gx + (b + 0.5) * (layout.tileW / 5);
+          const bladeH = gh * (0.78 + ((b * 17 + c * 7) % 10) * 0.03);
+          ctx.fillStyle = b % 2 === 0
+            ? (gHeightNorm > 0.55 ? '#4d7c0f' : '#65a30d')
+            : (gHeightNorm > 0.55 ? '#65a30d' : '#84cc16');
+          ctx.beginPath();
+          ctx.moveTo(bx - 2.2, layout.surfaceHeight);
+          ctx.quadraticCurveTo(bx + sway * 0.4, layout.surfaceHeight - bladeH * 0.55, bx + sway, layout.surfaceHeight - bladeH);
+          ctx.quadraticCurveTo(bx + 1.5 + sway * 0.4, layout.surfaceHeight - bladeH * 0.5, bx + 2.2, layout.surfaceHeight);
+          ctx.closePath();
+          ctx.fill();
+
+          if (gHeightNorm > 0.68 && b % 2 === 1) {
+            ctx.fillStyle = '#eab308';
+            ctx.beginPath();
+            ctx.ellipse(bx + sway, layout.surfaceHeight - bladeH - 2, 1.5, 3.5, 0.15, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      state.entrances.forEach(ent => {
+        const cx = layout.gridLeft + (ent.col + 0.5) * layout.tileW;
+        const baseY = layout.surfaceHeight;
+        if (ent.level > 0) {
+          const moundH = ent.level * 11;
+          const moundW = layout.tileW * (0.7 + ent.level * 0.15);
+          const moundGrad = ctx.createLinearGradient(cx - moundW, baseY - moundH, cx + moundW, baseY);
+          moundGrad.addColorStop(0, ent.level === 3 ? '#b45309' : '#d97706');
+          moundGrad.addColorStop(1, '#78350f');
+          ctx.fillStyle = moundGrad;
+          ctx.beginPath();
+          ctx.moveTo(cx - moundW, baseY);
+          ctx.quadraticCurveTo(cx - moundW * 0.65, baseY - moundH * 0.95, cx - moundW * 0.42, baseY - moundH);
+          ctx.lineTo(cx + moundW * 0.42, baseY - moundH);
+          ctx.quadraticCurveTo(cx + moundW * 0.65, baseY - moundH * 0.95, cx + moundW, baseY);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = ent.plugged ? '#93c5fd' : '#fef3c7';
+          ctx.font = '800 9px Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          const tag = ent.plugged ? 'PLUGGED' : ent.level === 3 ? 'CRATER' : `Lv.${ent.level}`;
+          ctx.fillText(tag, cx, baseY - moundH - 4);
+        } else if (ent.plugged) {
+          ctx.fillStyle = '#93c5fd';
+          ctx.font = '800 9px Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('PLUGGED', cx, baseY - 10);
+        }
+
+        ctx.fillStyle = ent.plugged ? '#78350f' : '#1c1917';
+        ctx.beginPath();
+        ctx.ellipse(cx, baseY, Math.max(4, layout.tileW * 0.34), 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (ent.plugged) {
+          ctx.strokeStyle = '#93c5fd';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        if (!state.isStorm && stormApproach > 0 && ent.level < 3 && !ent.plugged) {
+          const arrowBob = Math.sin(state.time * 8) * 4;
+          const warnY = baseY - (ent.level * 11) - 22 + arrowBob;
+          ctx.save();
+          ctx.fillStyle = ent.level === 0 ? '#60a5fa' : '#93c5fd';
+          ctx.beginPath();
+          ctx.moveTo(cx, warnY + 8);
+          ctx.lineTo(cx - 6, warnY);
+          ctx.lineTo(cx + 6, warnY);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.font = '900 8px Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(ent.level === 0 ? 'FLOODS!' : 'TRICKLE', cx, warnY - 4);
+          ctx.restore();
+        }
+      });
+
+      // --- 2. STRATIFIED EARTH, SOD TURF & ORGANIC BURROW TUNNELS ---
+      const soilGrad = ctx.createLinearGradient(0, layout.gridTop, 0, H);
+      soilGrad.addColorStop(0, '#6b3410');
+      soilGrad.addColorStop(0.28, '#54260b');
+      soilGrad.addColorStop(0.68, '#3b1906');
+      soilGrad.addColorStop(1, '#240e03');
+      ctx.fillStyle = soilGrad;
+      ctx.fillRect(0, layout.gridTop, W, H - layout.gridTop);
+
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.035)';
+      ctx.fillRect(0, layout.gridTop + layout.gridHeight * 0.34, W, layout.gridHeight * 0.16);
+      ctx.fillStyle = 'rgba(12, 10, 9, 0.18)';
+      ctx.fillRect(0, layout.gridTop + layout.gridHeight * 0.74, W, layout.gridHeight * 0.26);
+
+      const sodGrad = ctx.createLinearGradient(0, layout.gridTop, 0, layout.gridTop + 7);
+      sodGrad.addColorStop(0, '#4d7c0f');
+      sodGrad.addColorStop(0.55, '#365314');
+      sodGrad.addColorStop(1, 'rgba(54, 83, 20, 0)');
+      ctx.fillStyle = sodGrad;
+      ctx.fillRect(0, layout.gridTop, W, 7);
+
+      ctx.fillStyle = '#fcd34d';
+      ctx.font = '800 10px Nunito, sans-serif';
+      ctx.textAlign = 'right';
+      ['0m', '1m', '2m', '3m'].forEach((label, idx) => {
+        const ry = layout.gridTop + (idx / 3) * (layout.gridHeight - 12) + 10;
+        ctx.fillText(label, layout.gridLeft - 6, ry);
+      });
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (state.grid[r][c] === 1) continue;
+          const tx = layout.gridLeft + c * layout.tileW;
+          const ty = layout.gridTop + r * layout.tileH;
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
+          ctx.strokeRect(tx, ty, layout.tileW, layout.tileH);
+
+          const hash = (r * 31 + c * 17) % 13;
+          if (hash === 2 || hash === 8) {
+            ctx.fillStyle = 'rgba(254, 243, 199, 0.08)';
+            ctx.beginPath();
+            ctx.ellipse(tx + layout.tileW * 0.36, ty + layout.tileH * 0.58, 2.8, 1.7, 0.25, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (hash === 5 && r >= 5) {
+            ctx.fillStyle = 'rgba(214, 211, 209, 0.09)';
+            ctx.beginPath();
+            ctx.ellipse(tx + layout.tileW * 0.65, ty + layout.tileH * 0.42, 3.4, 2.0, -0.2, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (r === 0 && hash % 3 === 0) {
+            ctx.strokeStyle = 'rgba(163, 230, 53, 0.2)';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(tx + layout.tileW * 0.5, ty);
+            ctx.quadraticCurveTo(tx + layout.tileW * 0.38, ty + 9, tx + layout.tileW * 0.62, ty + 16);
+            ctx.stroke();
+          }
+        }
+      }
+
+      const radCorner = Math.max(4, Math.min(10, Math.min(layout.tileW, layout.tileH) * 0.26));
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (state.grid[r][c] !== 1) continue;
+          const tx = layout.gridLeft + c * layout.tileW;
+          const ty = layout.gridTop + r * layout.tileH;
+
+          const openTop = r > 0 && state.grid[r - 1][c] === 1;
+          const openBottom = r < ROWS - 1 && state.grid[r + 1][c] === 1;
+          const openLeft = c > 0 && state.grid[r][c - 1] === 1;
+          const openRight = c < COLS - 1 && state.grid[r][c + 1] === 1;
+
+          const radii = [
+            (!openTop && !openLeft) ? radCorner : 0,
+            (!openTop && !openRight) ? radCorner : 0,
+            (!openBottom && !openRight) ? radCorner : 0,
+            (!openBottom && !openLeft) ? radCorner : 0
+          ];
+
+          ctx.fillStyle = '#2d1609';
+          ctx.beginPath();
+          ctx.roundRect(tx - 1, ty - 1, layout.tileW + 2, layout.tileH + 2, radii);
+          ctx.fill();
+        }
+      }
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (state.grid[r][c] !== 1) continue;
+          const tx = layout.gridLeft + c * layout.tileW;
+          const ty = layout.gridTop + r * layout.tileH;
+
+          const openTop = r > 0 && state.grid[r - 1][c] === 1;
+          const openBottom = r < ROWS - 1 && state.grid[r + 1][c] === 1;
+          const openLeft = c > 0 && state.grid[r][c - 1] === 1;
+          const openRight = c < COLS - 1 && state.grid[r][c + 1] === 1;
+
+          const insetT = openTop || r === 0 ? 0 : 2;
+          const insetB = openBottom ? 0 : 2;
+          const insetL = openLeft ? 0 : 2;
+          const insetR = openRight ? 0 : 2;
+
+          const radii = [
+            (!openTop && !openLeft && r > 0) ? radCorner : 0,
+            (!openTop && !openRight && r > 0) ? radCorner : 0,
+            (!openBottom && !openRight) ? radCorner : 0,
+            (!openBottom && !openLeft) ? radCorner : 0
+          ];
+
+          ctx.fillStyle = '#170f0a';
+          ctx.beginPath();
+          ctx.roundRect(
+            tx + insetL,
+            ty + insetT,
+            layout.tileW - insetL - insetR + 0.5,
+            layout.tileH - insetT - insetB + 0.5,
+            radii
+          );
+          ctx.fill();
+
+          const room = state.rooms[r][c];
+          if (room) {
+            drawIllustratedRoom(room, tx, ty, layout.tileW, layout.tileH, isRowSubmerged(r), getRoomEfficiency(r, c) < 1);
+          } else if (r > 0 && state.tileLoad && state.tileLoad[r][c] > 0) {
+            const occ = state.tileLoad[r][c];
+            ctx.save();
+            ctx.font = '800 8px Nunito, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillStyle = occ >= TILE_PUP_CAP ? '#fca5a5' : 'rgba(253, 230, 138, 0.55)';
+            ctx.fillText(`${occ}/${TILE_PUP_CAP}`, tx + layout.tileW - 3, ty + layout.tileH - 4);
+            ctx.restore();
+          }
+        }
+      }
+
+      if (state.floodLevel > 0 || state.isStorm) {
+        const waterTopY = layout.gridTop + layout.gridHeight * (1 - state.floodLevel / 100);
+
+        if (state.isStorm) {
+          state.entrances.forEach(ent => {
+            if (ent.plugged || ent.level >= 3) return;
+            const streamX = layout.gridLeft + (ent.col + 0.5) * layout.tileW;
+            const streamW = ent.level === 0 ? 7 : ent.level === 1 ? 3.5 : 2;
+            const targetY = state.floodLevel > 0
+              ? Math.min(layout.gridTop + layout.gridHeight, waterTopY + 4)
+              : layout.gridTop + layout.gridHeight * 0.45;
+
+            ctx.save();
+            ctx.strokeStyle = 'rgba(96, 165, 250, 0.72)';
+            ctx.lineWidth = streamW;
+            ctx.setLineDash([8, 5]);
+            ctx.lineDashOffset = -state.time * 110;
+            ctx.beginPath();
+            ctx.moveTo(streamX, layout.surfaceHeight + 2);
+            ctx.lineTo(streamX, targetY);
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        if (state.floodLevel > 0) {
+          for (let r = 0; r < ROWS; r++) {
+            const tileTop = layout.gridTop + r * layout.tileH;
+            const tileBottom = tileTop + layout.tileH;
+            if (tileBottom <= waterTopY) continue;
+
+            const fillTop = Math.max(tileTop, waterTopY);
+            const fillH = tileBottom - fillTop;
+
+            for (let c = 0; c < COLS; c++) {
+              if (state.grid[r][c] !== 1) continue;
+              const tx = layout.gridLeft + c * layout.tileW;
+
+              ctx.fillStyle = 'rgba(29, 78, 216, 0.56)';
+              ctx.fillRect(tx, fillTop, layout.tileW + 0.5, fillH + 0.5);
+
+              if (waterTopY >= tileTop && waterTopY < tileBottom) {
+                const wave = Math.sin(state.time * 6 + c * 1.1) * 1.6;
+                ctx.strokeStyle = 'rgba(147, 197, 253, 0.9)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(tx, waterTopY + wave);
+                ctx.lineTo(tx + layout.tileW, waterTopY - wave);
+                ctx.stroke();
+              }
+            }
+          }
+        }
+      }
+
+      state.airParticles.forEach(p => {
+        const startX = layout.gridLeft + (p.fromCol + 0.5) * layout.tileW;
+        const endX = layout.gridLeft + (p.toCol + 0.5) * layout.tileW;
+        const px = startX + (endX - startX) * p.progress;
+        const dip = Math.sin(p.progress * Math.PI) * (layout.gridHeight * 0.55);
+        const py = layout.surfaceHeight + dip;
+
+        ctx.fillStyle = 'rgba(103, 232, 249, 0.85)';
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      if (sanct > 0) {
+        const tg = ctx.createLinearGradient(0, 0, 0, H);
+        const sy = Math.min(1, layout.surfaceHeight / H);
+        tg.addColorStop(0, 'rgba(147, 51, 234, 0.30)');
+        tg.addColorStop(sy, 'rgba(147, 51, 234, 0.24)');
+        tg.addColorStop(1, 'rgba(126, 34, 206, 0.13)');
+        ctx.save(); ctx.globalAlpha = sanct; ctx.fillStyle = tg; ctx.fillRect(0, 0, W, H); ctx.restore();
+      }
+      drawTrees();
+      drawSpires();
+
+      // --- 3. REALISTIC VECTOR PRAIRIE DOGS ---
+      const hasUnalarmedPredator = state.predators.some(p => !p.scared);
+      state.dogs.forEach(dog => {
+        const dx = layout.gridLeft + dog.x * layout.tileW;
+        const dy = dog.y < 0
+          ? layout.surfaceHeight + dog.y * 55
+          : layout.gridTop + dog.y * layout.tileH;
+        let facing = dog.targetX >= dog.x ? 1 : -1;
+        const isShoo = dog.role === 'sentinel' && state.shoo && state.shoo.t > 0;
+        if (isShoo) {
+          const k = state.shoo.t / state.shoo.max;
+          facing = state.shoo.dir;
+          ctx.save();
+          ctx.globalAlpha = 0.18 + 0.4 * k;
+          ctx.fillStyle = state.shoo.color;
+          ctx.beginPath();
+          ctx.arc(dx, dy - 12, 15 + (1 - k) * 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          ctx.save();
+          const sc = 1 + 0.13 * Math.abs(Math.sin(k * Math.PI * 3));
+          ctx.translate(dx, dy);
+          ctx.scale(sc, sc);
+          ctx.translate(-dx, -dy);
+        }
+        drawRealisticPrairieDog(dx, dy, dog.role, dog.state, facing, state.time + dog.id * 10);
+        if (isShoo) ctx.restore();
+        if (dog.role === 'forager' && dog.life !== undefined && dog.life < 99) {
+          const bw = 24;
+          ctx.save();
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+          ctx.fillRect(dx - bw / 2 - 1, dy - 39, bw + 2, 6);
+          ctx.fillStyle = dog.life > 50 ? '#4ade80' : dog.life > 25 ? '#facc15' : '#ef4444';
+          ctx.fillRect(dx - bw / 2, dy - 38, bw * Math.max(0, dog.life) / 100, 4);
+          ctx.restore();
+        }
+        if (dog.sick > 0) drawHealBadge(dx, dy, dog);
+
+        if (hasUnalarmedPredator && dog.role === 'forager' && dog.state !== 'hiding' && dog.y < 0.2) {
+          const bob = Math.sin(state.time * 12) * 3;
+          ctx.fillStyle = dog.overflowed ? '#fb923c' : '#ef4444';
+          ctx.font = '900 13px Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(dog.overflowed ? '!' : '!', dx, dy - 26 + bob);
+        }
+      });
+
+      // --- 4. REALISTIC VECTOR PREDATORS ---
+      state.predators.forEach(p => {
+        const dir = p.vx >= 0 ? 1 : -1;
+        if (p.purpleBurn && !state.paused && Math.random() < 0.45) {
+          const flameX = p.species === 'hawk'
+            ? p.x - dir * 14
+            : p.species === 'coyote'
+            ? p.x - dir * 26
+            : p.x + dir * 1;
+          const flameY = p.species === 'hawk'
+            ? p.y - 6
+            : p.species === 'coyote'
+            ? layout.surfaceHeight - 10
+            : layout.surfaceHeight - 40;
+          state.particles.push({
+            x: flameX + (Math.random() - 0.5) * 6,
+            y: flameY + (Math.random() - 0.5) * 4,
+            vx: -dir * (18 + Math.random() * 25),
+            vy: -175 - Math.random() * 35,
+            size: 2.2 + Math.random() * 2.2,
+            color: Math.random() < 0.5 ? '#c084fc' : '#f5d0fe',
+            life: 0.35,
+            maxLife: 0.35
+          });
+        }
+        if (p.species === 'hawk') {
+          drawRealisticHawk(p.x, p.y, layout.surfaceHeight, dir, state.time, p.scared, p.purpleBurn);
+        } else if (p.species === 'coyote') {
+          drawRealisticCoyote(p.x, layout.surfaceHeight, dir, p.walkPhase, p.scared, 1.0, p.purpleBurn);
+        } else {
+          drawRealisticHuman(p.x, layout.surfaceHeight, dir, p.walkPhase, p.scared, p.purpleBurn);
+        }
+
+        ctx.fillStyle = p.purpleBurn ? '#f0abfc' : p.scared ? '#6ee7b7' : '#fef08a';
+        ctx.font = '800 9px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        const tagY = p.species === 'hawk' ? p.y - 20 : layout.surfaceHeight - 46;
+        const statusTag = p.purpleBurn ? '🔥 WEAKENED • LIMPING!' : p.scared ? 'FLEEING!' : `${p.species.toUpperCase()} • ${p.trait}`;
+        ctx.fillText(statusTag, p.x, tagY);
+      });
+
+      // --- 5. ALARM SONAR RINGS ---
+      state.sonarRings.forEach(ring => {
+        ctx.strokeStyle = ring.color;
+        ctx.globalAlpha = ring.alpha;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      });
+      drawShooArrows();
+
+      drawTutorialHighlights(W, H);
+      drawHoverPreview(W, H);
+      drawParticles();
+      drawPopups();
+    }
+
+    function drawIllustratedRoom(room, tx, ty, w, h, roomFlooded, penalized = false) {
+      const cx = tx + w * 0.5;
+      const cy = ty + h * 0.5;
+
+      ctx.save();
+      if (room === 'nursery') {
+        const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(w, h) * 0.65);
+        glow.addColorStop(0, roomFlooded ? 'rgba(239, 68, 68, 0.35)' : 'rgba(251, 191, 36, 0.34)');
+        glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(tx + 1, ty + 1, w - 2, h - 2);
+
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.ellipse(cx, ty + h - 5, w * 0.38, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - w * 0.28, ty + h - 6);
+        ctx.lineTo(cx + w * 0.25, ty + h - 4);
+        ctx.stroke();
+      } else if (room === 'toilet') {
+        const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(w, h) * 0.6);
+        glow.addColorStop(0, roomFlooded ? 'rgba(239, 68, 68, 0.35)' : penalized ? 'rgba(250, 204, 21, 0.25)' : 'rgba(16, 185, 129, 0.28)');
+        glow.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(tx + 1, ty + 1, w - 2, h - 2);
+      } else if (room === 'hospital') {
+        const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(w, h) * 0.6);
+        glow.addColorStop(0, roomFlooded ? 'rgba(239, 68, 68, 0.35)' : 'rgba(251, 113, 133, 0.32)');
+        glow.addColorStop(1, 'rgba(251, 113, 133, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(tx + 1, ty + 1, w - 2, h - 2);
+      } else if (room === 'listen') {
+        const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(w, h) * 0.6);
+        glow.addColorStop(0, roomFlooded ? 'rgba(239, 68, 68, 0.35)' : 'rgba(56, 189, 248, 0.3)');
+        glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(tx + 1, ty + 1, w - 2, h - 2);
+
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(cx, ty + 5, w * 0.28, 0.2 * Math.PI, 0.8 * Math.PI);
+        ctx.stroke();
+      }
+
+      ctx.font = `${Math.max(12, Math.floor(h * 0.48))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const icon = room === 'nursery' ? '🪺' : room === 'toilet' ? '🚽' : room === 'hospital' ? '🏥' : '👂';
+      ctx.fillText(icon, cx, cy - 1);
+
+      if (roomFlooded) {
+        ctx.fillStyle = 'rgba(185, 28, 28, 0.92)';
+        ctx.fillRect(tx + 2, ty + 2, w - 4, 11);
+        ctx.fillStyle = '#fef2f2';
+        ctx.font = '900 7px Nunito, sans-serif';
+        ctx.fillText('FLOODED', cx, ty + 8);
+      } else if (penalized) {
+        ctx.fillStyle = 'rgba(180, 83, 9, 0.88)';
+        ctx.fillRect(tx + 2, ty + 2, w - 4, 10);
+        ctx.fillStyle = '#fef3c7';
+        ctx.font = '900 6.5px Nunito, sans-serif';
+        ctx.fillText('50% ODOR', cx, ty + 7.5);
+      }
+      ctx.restore();
+    }
+
+    function drawHoverPreview(W, H) {
+      if (!state || !state.hoverPos || state.paused) return;
+      const { x, y } = state.hoverPos;
+
+      if (state.view === 'town') {
+        const padX = Math.max(24, W * 0.08);
+        const padY = 64;
+        const mapW = W - padX * 2;
+        const mapH = H - padY - 24;
+        const cellW = mapW / state.townCols;
+        const cellH = mapH / state.townRows;
+        const c = Math.floor((x - padX) / cellW);
+        const r = Math.floor((y - padY) / cellH);
+        if (c >= 0 && c < state.townCols && r >= 0 && r < state.townRows) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.75)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(padX + c * cellW + 2, padY + r * cellH + 2, cellW - 4, cellH - 4, 8);
+          ctx.stroke();
+          ctx.restore();
+        }
+        return;
+      }
+
+      const col = Math.floor((x - layout.gridLeft) / layout.tileW);
+      if (col < 0 || col >= COLS) return;
+
+      if (y < layout.surfaceHeight) {
+        const gx = layout.gridLeft + col * layout.tileW;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(gx + 2, layout.surfaceHeight - 34, layout.tileW - 4, 34, 6);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      const row = Math.floor((y - layout.gridTop) / layout.tileH);
+      if (row < 0 || row >= ROWS) return;
+      const tx = layout.gridLeft + col * layout.tileW;
+      const ty = layout.gridTop + row * layout.tileH;
+
+      let valid = false;
+      if (state.tool === 'dig') {
+        valid = state.grid[row][col] === 0 && hasAdjacentTunnel(row, col);
+      } else if (state.tool === 'nursery') {
+        valid = roomPlacementValid('nursery', row, col);
+      } else if (state.tool === 'toilet') {
+        valid = roomPlacementValid('toilet', row, col);
+      } else if (state.tool === 'hospital') {
+        valid = roomPlacementValid('hospital', row, col);
+      } else if (state.tool === 'listen') {
+        valid = roomPlacementValid('listen', row, col);
+      }
+
+      ctx.save();
+      ctx.strokeStyle = valid ? 'rgba(110, 231, 183, 0.85)' : 'rgba(252, 165, 165, 0.45)';
+      ctx.fillStyle = valid ? 'rgba(110, 231, 183, 0.14)' : 'rgba(252, 165, 165, 0.08)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawParticles() {
+      if (!state || !state.particles) return;
+      state.particles.forEach(pt => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, pt.life / pt.maxLife));
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    function drawTutorialHighlights(W, H) {
+      if (!state || !state.tutorial || !state.tutorial.active) return;
+      const step = state.tutorial.step;
+      const pulse = 0.55 + 0.45 * Math.sin(state.time * 6);
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(253, 224, 71, ${pulse})`;
+      ctx.fillStyle = `rgba(253, 224, 71, ${pulse * 0.18})`;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+
+      if (step === 0) {
+        let targetCol = 10;
+        for (let c = 0; c < COLS; c++) {
+          if (state.grass[c].height > 0.5 && !state.entrances.some(e => e.col === c)) {
+            targetCol = c;
+            break;
+          }
+        }
+        const gx = layout.gridLeft + targetCol * layout.tileW;
+        ctx.strokeRect(gx - 2, layout.surfaceHeight - 36, layout.tileW + 4, 36);
+        ctx.fillRect(gx - 2, layout.surfaceHeight - 36, layout.tileW + 4, 36);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 10px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('CLICK GRASS', gx + layout.tileW * 0.5, layout.surfaceHeight - 42);
+      } else if (step === 2) {
+        let tr = 3, tc = 6;
+        outer: for (let r = 1; r < ROWS; r++) {
+          for (let c = 1; c < COLS - 1; c++) {
+            if (state.grid[r][c] === 0 && hasAdjacentTunnel(r, c)) {
+              tr = r; tc = c;
+              break outer;
+            }
+          }
+        }
+        const tx = layout.gridLeft + tc * layout.tileW;
+        const ty = layout.gridTop + tr * layout.tileH;
+        ctx.strokeRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
+        ctx.fillRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 10px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('DIG HERE', tx + layout.tileW * 0.5, ty - 4);
+      } else if (step === 3) {
+        const ent = state.entrances.find(e => e.level < 3) || state.entrances[0];
+        if (ent) {
+          const ex = layout.gridLeft + ent.col * layout.tileW;
+          ctx.strokeRect(ex - 4, layout.surfaceHeight - 38, layout.tileW + 8, 44);
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#fde047';
+          ctx.font = '900 10px Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('PACK CRATER (Lv.3)', ex + layout.tileW * 0.5, layout.surfaceHeight - 44);
+        }
+      } else if (step === 4) {
+        const targetCol = 8;
+        let targetRow = 0;
+        for (let r = 2; r >= 0; r--) {
+          if (state.grid[r][targetCol] === 0) {
+            targetRow = r;
+          }
+        }
+        const tx = layout.gridLeft + targetCol * layout.tileW;
+        const ty = layout.gridTop + targetRow * layout.tileH;
+        ctx.strokeRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
+        ctx.fillRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = '900 10px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(targetRow === 0 ? 'DIG 2ND EXIT' : 'DIG TOWARD SURFACE', tx + layout.tileW * 0.5, ty - 4);
+      } else if (step === 5) {
+        let tr = 2, tc = 6;
+        outerRoom: for (let r = 1; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (state.grid[r][c] === 1 && !state.rooms[r][c]) {
+              tr = r; tc = c;
+              break outerRoom;
+            }
+          }
+        }
+        const tx = layout.gridLeft + tc * layout.tileW;
+        const ty = layout.gridTop + tr * layout.tileH;
+        ctx.strokeRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
+        ctx.fillRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = '900 10px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('PLACE ROOM HERE', tx + layout.tileW * 0.5, ty - 4);
+      }
+
+      ctx.restore();
+    }
+
