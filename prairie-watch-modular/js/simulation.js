@@ -1,0 +1,1121 @@
+    // ============================================================================
+    // 6. MAIN SIMULATION LOOP
+    // ============================================================================
+    function updateTownPopulation() {
+      let total = state.dogs.length;
+      for (let r = 0; r < state.townRows; r++) {
+        for (let c = 0; c < state.townCols; c++) {
+          if (state.townGrid[r][c].verified) {
+            total += Math.floor(state.townGrid[r][c].pop);
+          }
+        }
+      }
+      state.townPopulation = total;
+      if (state.townPopulation >= TOWN_GOAL) {
+        const reached = TOWN_GOAL;
+        state.era += 1;
+        TOWN_GOAL = Math.round((TOWN_GOAL * 2.2) / 500) * 500;
+        state.food += 25;
+        state.dirt += 10;
+        gain(60, 25);
+        for (let r = 0; r < state.townRows; r++) {
+          for (let c = 0; c < state.townCols; c++) {
+            const cell = state.townGrid[r][c];
+            if (!cell.hasMound && Math.random() < 0.3) {
+              cell.hasMound = true;
+              cell.pop = 18 + Math.floor(Math.random() * 24 * state.era);
+            }
+          }
+        }
+        sfx.playMilestone();
+        toast(`🏆 Era ${state.era} begins! ${reached.toLocaleString()} reached. New goal: ${TOWN_GOAL.toLocaleString()}. New colonies appeared on the map.`);
+      }
+    }
+
+    function updateParticlesAndAmbient(dt) {
+      state.particles.forEach(pt => {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 155 * dt;
+        pt.life -= dt;
+      });
+      state.particles = state.particles.filter(pt => pt.life > 0);
+
+      state.ambientMotes.forEach(m => {
+        m.x += m.speed * dt;
+        m.phase += dt * 2.4;
+        if (m.x > 1.04) m.x = -0.04;
+      });
+    }
+
+    function update(dt) {
+      if (!state || !state.running || state.paused) return;
+
+      updateParticlesAndAmbient(dt);
+
+      if (state.tutorial && state.tutorial.active) {
+        if (state.bernoulliActive && state.entrances.filter(e => !e.plugged).length >= 2) {
+          if (Math.random() < dt * 8) {
+            const sorted = state.entrances.filter(e => !e.plugged).sort((a, b) => a.level - b.level);
+            state.airParticles.push({
+              progress: 0,
+              fromCol: sorted[0].col,
+              toCol: sorted[sorted.length - 1].col
+            });
+          }
+          state.airParticles.forEach(p => { p.progress += dt * 0.65; });
+          state.airParticles = state.airParticles.filter(p => p.progress < 1);
+        }
+
+        state.predators.forEach(p => {
+          p.walkPhase += dt * (p.purpleBurn ? 3.2 : p.scared ? 14 : 6);
+          if (p.scared) {
+            p.x += p.vx * dt;
+          }
+        });
+        state.predators = state.predators.filter(p => p.x > -90 && p.x < layout.width + 90);
+
+        const tutEntrances = state.entrances.length > 0 ? state.entrances : [{ col: 6, level: 1 }];
+        state.dogs.forEach(dog => {
+          if (dog.role === 'sentinel') {
+            const bestEnt = [...tutEntrances].sort((a, b) => b.level - a.level)[0] || { col: 6, level: 1 };
+            dog.x += ((bestEnt.col + 0.5) - dog.x) * Math.min(1, dt * 4);
+            dog.y = -0.15 - bestEnt.level * 0.14;
+            return;
+          }
+          if (dog.hideTimer > 0) {
+            dog.state = 'hiding';
+            const ent = tutEntrances.reduce(
+              (best, e) => Math.abs(e.col + 0.5 - dog.x) < Math.abs(best.col + 0.5 - dog.x) ? e : best,
+              tutEntrances[0]
+            );
+            dog.x += ((ent.col + 0.5) - dog.x) * Math.min(1, dt * 4.5);
+            dog.y += (2.5 - dog.y) * Math.min(1, dt * 4.5);
+          } else {
+            dog.state = 'foraging';
+            dog.y += (-0.1 - dog.y) * Math.min(1, dt * 3);
+          }
+        });
+
+        state.sonarRings.forEach(r => {
+          r.radius += dt * 240;
+          r.alpha = Math.max(0, 1 - r.radius / r.maxRadius);
+        });
+        state.sonarRings = state.sonarRings.filter(r => r.alpha > 0.02);
+        updateArrows(dt);
+
+        state.townRipples.forEach(r => {
+          r.radius += dt * 190;
+          r.alpha = Math.max(0, 1 - r.radius / r.maxRadius);
+        });
+        state.townRipples = state.townRipples.filter(r => r.alpha > 0.02);
+
+        for (let r = 0; r < state.townRows; r++) {
+          for (let c = 0; c < state.townCols; c++) {
+            const cell = state.townGrid[r][c];
+            if (cell.teethAnim > 0) cell.teethAnim = Math.max(0, cell.teethAnim - dt);
+          }
+        }
+
+        state.popups.forEach(pop => {
+          pop.y -= dt * 26;
+          pop.life -= dt;
+        });
+        state.popups = state.popups.filter(pop => pop.life > 0);
+        return;
+      }
+
+      state.time += dt;
+      const pace = getPace(state.time);
+      const hdt = dt * pace;
+      state.pace = pace;
+      const stageMarks = [[300, '⏱️ The prairie is waking up. Things start to speed up.'], [360, '⏱️ Minute 6: storms and predators pick up the pace.'], [540, '⏱️ Minute 9: the prairie moves at full speed.'], [900, '⏱️ Minute 15: a harsh season. Everything is faster now.']];
+      stageMarks.forEach(([t, msg], i) => {
+        if (state.time >= t && (state.paceStage || 0) <= i) { state.paceStage = i + 1; toast(msg); }
+      });
+      updateSanctuary(dt);
+      const rooms = getRoomCounts(false);
+      const entrances = state.entrances;
+
+      // 1. Grass Growth (faster during Purple Dome, and 2x near Magical Trees)
+      const baseGrassMult = sanctuaryProtecting() ? 8 : 1;
+      for (let c = 0; c < COLS; c++) {
+        if (!entrances.some(e => e.col === c)) {
+          const colCenter = layout.gridLeft + (c + 0.5) * layout.tileW;
+          const nearTree = (state.trees || []).some(t => Math.abs((layout.gridLeft + t.x * layout.tileW) - colCenter) <= layout.tileW * 3);
+          const colMult = baseGrassMult * (nearTree ? 2 : 1);
+          state.grass[c].height = Math.min(1, state.grass[c].height + dt * 0.014 * colMult);
+        } else {
+          state.grass[c].height = 0.08;
+        }
+      }
+
+      // 2. Weather & Tiered Flood Physics (with Sump Catch-Basins)
+      if (!(state.sanctuary && state.sanctuary.left > 0 && !state.isStorm)) state.weatherTimer -= hdt;
+      if (state.weatherTimer <= 0) {
+        state.isStorm = !state.isStorm;
+        state.weatherTimer = state.isStorm ? 14 + Math.min(10, state.day * 0.25) : Math.max(24, 42 - state.day * 0.4);
+        if (state.isStorm) {
+          addPopup('⛈️ Prairie Rainstorm! Pack Lv.3 Craters or Mud-Plug vents!', layout.width * 0.5, 65, '#93c5fd');
+          toast('⛈️ Storm! Press B or tap 🏠 Shelter so pups use dry tunnel tiles (10/tile).', 5500);
+        } else {
+          state.stats.storms += 1;
+          gain(10, 2);
+          const hadPlugged = state.entrances.some(e => e.plugged);
+          state.entrances.forEach(e => { e.plugged = false; });
+          recalculateAirflow();
+          if (hadPlugged) {
+            addPopup('☀️ Sun is back! Mud-plugged vents reopened', layout.width * 0.5, 65, '#fde047');
+          }
+        }
+      }
+
+      const sumpCount = getSumpCount();
+      if (state.isStorm) {
+        let totalLeak = 0;
+        entrances.forEach(e => {
+          if (e.plugged || e.level >= 3) return;
+          if (e.level === 0) totalLeak += 4.6;
+          else if (e.level === 1) totalLeak += 1.15;
+          else if (e.level === 2) totalLeak += 0.45;
+        });
+
+        if (totalLeak > 0) {
+          const sumpBuffer = 1 / (1 + sumpCount * 0.08);
+          state.floodLevel = Math.min(100, state.floodLevel + hdt * totalLeak * sumpBuffer);
+        } else {
+          state.floodLevel = Math.max(0, state.floodLevel - dt * (3.2 + sumpCount * 0.4));
+        }
+      } else {
+        state.floodLevel = Math.max(0, state.floodLevel - dt * (5.5 + sumpCount * 0.65));
+      }
+
+      if (state.floodLevel > 4) hint('leak', '💧 Water is leaking in! Low mounds leak fastest and Lv.3 craters keep rain out entirely. (Codex 📚 has details)');
+      if (state.floodLevel > 25) hint('rising', '🌊 Water is rising: pups and diggers retreat to dry tunnels, and diggers stop working in wet rows.');
+      const totalRooms = getRoomCounts(true);
+      if (totalRooms.nursery + totalRooms.toilet + totalRooms.listen + totalRooms.hospital > rooms.nursery + rooms.toilet + rooms.listen + rooms.hospital) {
+        hint('roomflood', '🚨 A room is flooded and offline: no births, cleaning, healing or warnings from it until the water drains.');
+      }
+      if (state.floodLevel > 70) hint('critical', '⚠️ Critical flooding! At 100% the colony drowns. Mud-Plug vents now (Dig tool on the mound).');
+      if (state.floodLevel > 25) state.hadFlood = true;
+      if (state.hadFlood && !state.isStorm && state.floodLevel < 12) {
+        state.hadFlood = false;
+        hint('drain', '💦 Water is draining. Empty tunnels in the bottom two rows act as sumps that slow flooding and speed this up.');
+      }
+      if (state.isStorm && entrances.some(e => e.plugged)) hint('plug', '🪨 Plugged vents stop airflow, so oxygen will fall. Unplug when the sun returns (it happens automatically).');
+
+      // 3. Oxygen & Bernoulli Airflow
+      if (state.bernoulliActive) {
+        state.oxygen = Math.min(100, state.oxygen + dt * 11);
+        const openEnts = entrances.filter(e => !e.plugged);
+        if (Math.random() < dt * 8 && openEnts.length >= 2) {
+          const sorted = [...openEnts].sort((a, b) => a.level - b.level);
+          state.airParticles.push({
+            progress: 0,
+            fromCol: sorted[0].col,
+            toCol: sorted[sorted.length - 1].col
+          });
+        }
+      } else {
+        state.oxygen = Math.max(0, state.oxygen - hdt * 1.15);
+      }
+
+      state.o2WarnCd = Math.max(0, (state.o2WarnCd || 0) - dt);
+      if (state.oxygen <= 45 && !state.bernoulliActive) {
+        const critical = state.oxygen <= 20;
+        if (state.o2WarnCd <= 0) {
+          state.o2WarnCd = critical ? 7 : 14;
+          const openEnts = entrances.filter(e => !e.plugged);
+          let fix;
+          if (entrances.some(e => e.plugged)) fix = 'A vent is mud-plugged: unplug it (Dig tool on the mound) once the rain stops.';
+          else if (openEnts.length < 2) fix = 'Dig a 2nd exit on the surface, then shape one mound to Lv.1 and the other to Lv.3.';
+          else fix = 'Make two open exits differ by 2+ levels: pack one mound to Lv.3 (Pack D) and flatten another to Lv.1 (Flat S).';
+          toast(`${critical ? '🚨 OXYGEN CRITICAL' : '⚠️ Oxygen low'} (${Math.round(state.oxygen)}%): at 0% the colony suffocates and the game ends! ${fix}`, 7500);
+          addPopup(critical ? '🚨 O₂ CRITICAL!' : '⚠️ O₂ low', layout.width * 0.5, layout.surfaceHeight - 30, critical ? '#fca5a5' : '#fde68a');
+        }
+      } else if (state.oxygen > 55 || state.bernoulliActive) {
+        state.o2WarnCd = 0;
+      }
+
+      state.airParticles.forEach(p => { p.progress += dt * 0.65; });
+      state.airParticles = state.airParticles.filter(p => p.progress < 1);
+
+      // 4. Hygiene (Toilet Coverage Cap + Nursery Waste), Compost & Coterie Growth
+      const toiletCap = rooms.toiletEff * TOILET_PUP_CAP;
+      const nurseryWaste = rooms.nurseryEff * 0.25;
+      if (toiletCap >= state.dogs.length && rooms.toiletEff > 0) {
+        state.hygiene = Math.min(100, state.hygiene + dt * (5.5 * rooms.toiletEff - nurseryWaste * 0.35));
+      } else if (rooms.toiletEff > 0) {
+        const uncoveredPups = Math.max(0, state.dogs.length - toiletCap);
+        state.hygiene = Math.max(20, state.hygiene + dt * (2.0 * rooms.toiletEff - uncoveredPups * 0.22 - nurseryWaste * 0.4));
+      } else if (state.dogs.length > 3) {
+        state.hygiene = Math.max(20, state.hygiene - dt * (0.65 * (state.dogs.length - 3) + nurseryWaste * 0.4));
+      }
+
+      // Clean Toilets periodically compost waste into bonus food
+      if (rooms.toiletEff > 0 && state.hygiene >= 95) {
+        state.compostTimer = (state.compostTimer || 0) + dt;
+        if (state.compostTimer >= 20) {
+          state.compostTimer = 0;
+          const compostGain = Math.max(2, Math.round(2 * rooms.toiletEff));
+          state.food += compostGain;
+          addPopup(`♻️ Toilet Compost +${compostGain}🌾`, layout.width * 0.5, layout.gridTop + 26, '#6ee7b7');
+        }
+      } else {
+        state.compostTimer = 0;
+      }
+
+      state.hungerTimer += dt;
+      if (state.hungerTimer >= 18) {
+        state.hungerTimer = 0;
+        if (!sanctuaryProtecting()) {
+          const consumption = Math.max(1, Math.floor(state.dogs.length * 0.25));
+          state.food = Math.max(0, state.food - consumption);
+        }
+      }
+
+      const maxPop = getMaxCoterieCapacity();
+      if (rooms.nursery === 0 && state.dogs.length < maxPop && state.food >= 14) {
+        state.nurseryHintCd = (state.nurseryHintCd || 0) - dt;
+        if (state.nurseryHintCd <= 0) {
+          state.nurseryHintCd = 60;
+          toast('🪺 No pups without a Nursery! Dig 2m+ deep and build one (F).');
+        }
+      }
+      let birthStatus = '';
+      if (rooms.nursery === 0) birthStatus = 'needs a Nursery';
+      else if (state.dogs.length >= maxPop) birthStatus = 'colony full: build more nurseries';
+      else if (state.food < 14) birthStatus = 'needs 14+ food';
+      else if (state.oxygen <= 30) birthStatus = 'air too stale: open a 2nd exit';
+      else if (state.hygiene <= 40) birthStatus = 'too dirty: build a Toilet';
+      state.birthStatus = birthStatus;
+      if (birthStatus && rooms.nursery > 0) {
+        state.birthHintCd = (state.birthHintCd || 0) - dt;
+        if (state.birthHintCd <= 0) { state.birthHintCd = 40; toast(`🍼 No pups right now: ${birthStatus}.`, 5000); }
+      }
+      // Each active Nursery incubates up to 1 pup in parallel
+      if (rooms.nurseryEff > 0 && state.dogs.length < maxPop && state.food >= 14 && state.oxygen > 30 && state.hygiene > 40) {
+        const activeIncubators = Math.min(Math.ceil(rooms.nurseryEff), maxPop - state.dogs.length);
+        state.breedTimer += dt * (0.55 + rooms.nurseryEff * 0.95);
+        if (state.breedTimer >= 16) {
+          state.breedTimer = 0;
+          const birthsNow = Math.min(activeIncubators, Math.max(1, Math.floor(state.food / 5)));
+          state.food -= birthsNow * 5;
+          for (let b = 0; b < birthsNow; b++) {
+            spawnPrairieDog('forager');
+            state.stats.births += 1;
+            gain(8, 0);
+          }
+          sfx.playBuild();
+          addPopup(birthsNow > 1 ? `🐹 ${birthsNow} Pups Born in Nurseries!` : '🐹 New Pup Born in Nursery!', layout.width * 0.5, layout.gridTop + 50, '#fde047');
+        }
+      }
+
+      // 5. Prairie Dog AI + 10-Pup-Per-Tile Tunnel Capacity & Overflow
+      const speedMult = (0.65 + (state.oxygen / 100) * 0.35) * (0.7 + (state.hygiene / 100) * 0.3);
+      const waterRowStart = ROWS - (state.floodLevel / 100) * ROWS;
+      const dryFloorRow = state.floodLevel > 4 ? Math.max(0.45, waterRowStart - 0.75) : ROWS - 0.5;
+
+      const dryTiles = getDryTunnelTiles();
+      const tileLoad = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+      const tileBuckets = new Map();
+      dryTiles.forEach(t => tileBuckets.set(`${t.r},${t.c}`, []));
+
+      const hidingForagers = state.dogs.filter(d => {
+        if (d.role !== 'forager') return false;
+        if (state.sealed && d.lock === 'in') d.hideTimer = 9999;
+        if (state.sealed && d.lock === 'out') d.hideTimer = 0;
+        if (d.hideTimer > 0) d.hideTimer = Math.max(0, d.hideTimer - dt);
+        return d.hideTimer > 0;
+      });
+
+      // Assign hiding foragers to dry tunnel tiles (max 10 pups per tile)
+      hidingForagers.forEach(dog => {
+        if (state.sealed && dog.lock === 'out') {
+          dog.state = 'foraging';
+          dog.overflowed = false;
+          return;
+        }
+        let chosen = null;
+        if (dog.assignedTile) {
+          const match = dryTiles.find(t => t.r === dog.assignedTile.r && t.c === dog.assignedTile.c && t.load < TILE_PUP_CAP);
+          if (match) chosen = match;
+        }
+        if (!chosen) {
+          const avail = dryTiles.filter(t => t.load < TILE_PUP_CAP);
+          if (avail.length > 0) {
+            avail.sort((a, b) => (a.load - b.load) || (Math.abs(a.x - dog.x) - Math.abs(b.x - dog.x)));
+            chosen = avail[0];
+          }
+        }
+        if (chosen) {
+          chosen.load += 1;
+          dog.assignedTile = { r: chosen.r, c: chosen.c };
+          dog.state = 'hiding';
+          dog.overflowed = false;
+          tileBuckets.get(`${chosen.r},${chosen.c}`)?.push(dog);
+        } else {
+          // Not enough dry tunnel tiles remaining: forced outside at the entrance
+          dog.assignedTile = null;
+          dog.state = 'foraging';
+          dog.hideTimer = 0;
+          dog.overflowed = true;
+        }
+      });
+
+      // Spread pups neatly around their assigned tunnel tile center
+      tileBuckets.forEach((group, key) => {
+        const [rStr, cStr] = key.split(',');
+        const r = Number(rStr), c = Number(cStr);
+        tileLoad[r][c] = group.length;
+        group.forEach((dog, idx) => {
+          const jitterX = ((idx % 4) - 1.5) * 0.16;
+          const jitterY = (Math.floor(idx / 4) - 0.5) * 0.16;
+          dog.targetHideX = c + 0.5 + jitterX;
+          dog.targetHideY = r + 0.5 + jitterY;
+        });
+      });
+      state.tileLoad = tileLoad;
+
+      const overflowCount = hidingForagers.filter(d => d.overflowed).length;
+      state.overflowWarnCd = Math.max(0, (state.overflowWarnCd || 0) - dt);
+      if (overflowCount > 0 && state.overflowWarnCd <= 0) {
+        state.overflowWarnCd = 10;
+        toast(`⚠️ Tunnel capacity full (${TILE_PUP_CAP}/tile)! ${overflowCount} pup${overflowCount > 1 ? 's' : ''} forced outside—dig more dry tunnels!`, 5500);
+        addPopup(`⚠️ ${overflowCount} outside (tunnels full!)`, layout.width * 0.5, layout.surfaceHeight - 36, '#fca5a5');
+      }
+
+      state.dogs.forEach(dog => {
+        if (dog.role === 'sentinel') {
+          const bestEnt = [...entrances].sort((a, b) => b.level - a.level)[0] || { col: 6, level: 1 };
+          dog.x += ((bestEnt.col + 0.5) - dog.x) * Math.min(1, dt * 4);
+          dog.y = -0.15 - bestEnt.level * 0.14;
+          return;
+        }
+
+        if (dog.role === 'digger') {
+          if (state.floodLevel > 8 && dog.y > dryFloorRow) {
+            dog.y += (dryFloorRow - dog.y) * Math.min(1, dt * 5);
+          }
+          dog.biteTimer -= dt;
+          if (dog.biteTimer <= 0) {
+            dog.biteTimer = 3.2 / speedMult;
+            const candidates = [];
+            for (let r = 2; r < ROWS; r++) {
+              if (state.floodLevel > 25 && (r + 0.5) >= waterRowStart) continue;
+              for (let c = 1; c < COLS - 1; c++) {
+                if (state.grid[r][c] === 0 && hasAdjacentTunnel(r, c)) {
+                  candidates.push({ r, c });
+                }
+              }
+            }
+            if (candidates.length > 0) {
+              const pick = candidates[Math.floor(Math.random() * candidates.length)];
+              state.grid[pick.r][pick.c] = 1;
+              state.dirt += scaled(2);
+              dog.x = pick.c + 0.5;
+              dog.y = pick.r + 0.5;
+            }
+          }
+          return;
+        }
+
+        if (dog.state === 'hiding' && dog.targetHideX !== undefined) {
+          dog.x += (dog.targetHideX - dog.x) * Math.min(1, dt * 4.5);
+          dog.y += (dog.targetHideY - dog.y) * Math.min(1, dt * 4.5);
+        } else {
+          dog.assignedTile = null;
+          dog.state = 'foraging';
+          dog.y += (-0.1 - dog.y) * Math.min(1, dt * 3);
+          const dx = dog.targetX - dog.x;
+          const dogPx = layout.gridLeft + dog.x * layout.tileW;
+          const underTree = (state.trees || []).some(t => Math.abs((layout.gridLeft + t.x * layout.tileW) - dogPx) <= layout.tileW * 3);
+          const shadeSpeed = underTree ? 1.15 : 1.0;
+
+          if (Math.abs(dx) < 0.15) {
+            const sanctFoodBoost = sanctuaryProtecting() ? 3 : 1;
+            dog.biteTimer -= dt * speedMult * sanctFoodBoost * shadeSpeed;
+            if (dog.biteTimer <= 0) {
+              dog.biteTimer = 2.6;
+              const col = Math.max(0, Math.min(COLS - 1, Math.floor(dog.x)));
+              if (state.grass[col].height > 0.25) {
+                state.grass[col].height = Math.max(0.15, state.grass[col].height - 0.25);
+                state.food += levelMult() * sanctFoodBoost;
+              }
+              dog.targetX = 1 + Math.random() * (COLS - 2);
+            }
+          } else {
+            dog.x += Math.sign(dx) * Math.min(Math.abs(dx), dt * 2.2 * speedMult * shadeSpeed * (dog.sick > 0 ? 0.45 : 1));
+          }
+        }
+      });
+
+      // 5b. Rain sickness & hospital care (4 beds per Hospital, 4🌾 per pup, hygiene penalty <50%)
+      state.sickToastCd = Math.max(0, (state.sickToastCd || 0) - dt);
+      state.sickRemindCd = Math.max(0, (state.sickRemindCd || 0) - dt);
+      let sickTotal = 0;
+      let activeBedsUsed = 0;
+      const maxBeds = rooms.hospitalEff * HOSPITAL_BED_CAP;
+      const hygieneHealMult = state.hygiene < 50 ? 0.5 : 1.0;
+
+      state.dogs.forEach(dog => {
+        if (dog.role === 'sentinel') return;
+        if (dog.sick > 0) {
+          sickTotal++;
+          state.hygiene = Math.max(20, state.hygiene - dt * 0.4);
+          const underground = dog.y > 1.0 && dog.lock !== 'out';
+          if (state.healOrder && rooms.hospitalEff > 0 && underground && activeBedsUsed < maxBeds) {
+            if (!dog.healPaid) {
+              if (state.food >= 4) {
+                state.food -= 4;
+                dog.healPaid = true;
+                addPopup('-4🌾 Healing', layout.gridLeft + dog.x * layout.tileW, layout.gridTop + dog.y * layout.tileH - 16, '#fda4af');
+              } else {
+                dog.healing = false;
+                if (state.sickToastCd <= 0) {
+                  state.sickToastCd = 10;
+                  toast('🌾 Need 4 food per pup to start Hospital healing!', 4000);
+                }
+                return;
+              }
+            }
+            activeBedsUsed++;
+            dog.sick = Math.max(0, dog.sick - dt * (1 + rooms.hospitalEff * 3) * hygieneHealMult);
+            dog.hideTimer = Math.max(dog.hideTimer || 0, 1);
+            dog.healing = true;
+            if (dog.sick === 0) {
+              dog.healing = false;
+              dog.healPaid = false;
+              sickTotal--;
+              addPopup('💚 Pup healed!', layout.gridLeft + dog.x * layout.tileW, layout.surfaceHeight - 20, '#86efac');
+              gain(3, 0);
+            }
+          } else {
+            dog.healing = false;
+          }
+          return;
+        }
+        dog.healing = false;
+        const dogPx = layout.gridLeft + dog.x * layout.tileW;
+        const underPurpleDome = sanctuaryProtecting() && sanctuaryZoneHit(dogPx);
+        const outside = dog.state !== 'hiding' && dog.y < 0.2;
+        if (state.isStorm && outside && !underPurpleDome) {
+          dog.wet = (dog.wet || 0) + hdt;
+          if (dog.wet > 3) {
+            dog.sick = 40;
+            dog.wet = 0;
+            if (state.sickToastCd <= 0) {
+              state.sickToastCd = 12;
+              toast(rooms.hospital > 0
+                ? `🤢 Pups got sick in the rain! Hospitals treat ${HOSPITAL_BED_CAP} pups per room (4🌾 each)—shelter them (B) and press V or right-click 🏥.`
+                : '🤢 Pups got sick in the rain! Build a 🏥 Hospital (K), shelter pups (B), then press V or right-click 🏥 to heal.', 8000);
+            }
+          }
+        } else {
+          dog.wet = Math.max(0, (dog.wet || 0) - dt);
+        }
+      });
+
+      if (sickTotal === 0) {
+        state.healOrder = false;
+      } else if (rooms.hospitalEff > 0 && state.autoHeal && !state.healOrder) {
+        if (state.dogs.some(d => d.sick > 0 && d.y > 1.0 && d.lock !== 'out')) {
+          state.healOrder = true;
+          addPopup('🏥 Auto-healing sheltered pups!', layout.width * 0.5, layout.surfaceHeight - 30, '#fda4af');
+        }
+      } else if (!state.healOrder && state.sickRemindCd <= 0 && rooms.hospital > 0) {
+        state.sickRemindCd = 30;
+        addPopup('🤢 Sick pups: press V or right-click 🏥', layout.width * 0.5, layout.surfaceHeight - 30, '#bef264');
+      }
+
+      // Sealed burrow: every hole is Lv.3 -> nobody can enter or leave
+      const sealedNow = shelterSealed();
+      if (sealedNow && !state.sealed) {
+        state.sealed = true;
+        let inCount = 0, outCount = 0;
+        state.dogs.forEach(d => {
+          if (d.role !== 'forager') return;
+          const inside = d.state === 'hiding' || d.y > 0.2 || d.hideTimer > 0;
+          d.lock = inside ? 'in' : 'out';
+          d.lockedFor = 0;
+          if (inside) { d.hideTimer = 9999; inCount++; } else { outCount++; }
+        });
+        if (inCount > 0) { state.stats.shelters += 1; gain(5, 1); }
+        toast(`🔒 Burrow sealed: nobody goes in or out (even on alarms). ${inCount} pup${inCount === 1 ? '' : 's'} inside, ${outCount} locked outside. Flatten a hole to Lv.2 or lower to reopen.`, 6500);
+      } else if (!sealedNow && state.sealed) {
+        state.sealed = false;
+        state.dogs.forEach(d => { if (d.lock === 'in') d.hideTimer = 0; d.lock = null; d.lockedFor = 0; });
+        addPopup('🌾 A hole is open again', layout.width * 0.5, layout.surfaceHeight - 30, '#fde68a');
+      }
+      state.sheltered = !!state.sealed;
+      let hungryCount = 0;
+      state.dogs.forEach(d => {
+        if (d.role !== 'forager') return;
+        if (d.life === undefined) d.life = 100;
+        if (state.sealed && d.lock === 'in') {
+          d.lockedFor = (d.lockedFor || 0) + dt;
+          if (d.lockedFor > 15) { d.life -= dt * 2.5; hungryCount++; }
+        } else {
+          d.life = Math.min(100, d.life + dt * 6);
+        }
+      });
+      if (hungryCount > 0 && !sanctuaryProtecting()) {
+        state.food = Math.max(0, state.food - dt * 0.03 * hungryCount);
+        state.shelterWarnCd = (state.shelterWarnCd || 0) - dt;
+        if (state.shelterWarnCd <= 0) {
+          state.shelterWarnCd = 20;
+          toast(`🍽️ Hungry pups are losing life! Every hole is a Lv.3 crater (columns ${entrances.map(e => e.col + 1).join(', ')}). Flatten one with Flat (S) to Lv.2 or lower.`, 6500);
+          addPopup('🍽️ Hungry pups!', layout.width * 0.5, layout.surfaceHeight - 30, '#fca5a5');
+        }
+      }
+      const starved = state.dogs.filter(d => d.role === 'forager' && d.life <= 0);
+      if (starved.length) {
+        state.dogs = state.dogs.filter(d => !(d.role === 'forager' && d.life <= 0));
+        state.stats.deaths += starved.length;
+        state.streak = 0;
+        toast(`💀 ${starved.length} pup${starved.length > 1 ? 's' : ''} starved inside. Flatten a hole so pups can get out!`, 5500);
+      }
+      const shelterBtn = document.getElementById('btn-shelter');
+      if (shelterBtn) shelterBtn.classList.toggle('storm-pulse', state.isStorm && state.dogs.some(d => d.role === 'forager' && d.state !== 'hiding' && d.y < 0.2));
+
+      // 6. Predators
+      state.predatorSpawnTimer -= sanctuaryProtecting() ? dt * 1.6 : hdt;
+      if (state.predatorSpawnTimer <= 0) {
+        spawnPredator();
+        state.predatorSpawnTimer = sanctuaryProtecting()
+          ? 7.5
+          : Math.max(14.0, 26.0 - state.dogs.length * 0.25) * Math.max(0.7, 1 - (state.day - 1) * 0.005);
+      }
+
+      state.predators.forEach(p => {
+        p.walkPhase += dt * (p.purpleBurn ? 3.2 : p.scared ? 14 : 6);
+        let speedFactor = 1;
+        if (p.species === 'coyote' && !p.scared) {
+          const col = Math.max(0, Math.min(COLS - 1, Math.floor((p.x - layout.gridLeft) / layout.tileW)));
+          if (state.grass[col] && state.grass[col].height > 0.65) {
+            speedFactor = 1.25;
+          }
+        }
+        p.x += p.vx * speedFactor * dt * (p.scared ? 1 : pace);
+        if (!p.scared && sanctuaryProtecting() && sanctuaryZoneHit(p.x)) banishPredator(p);
+
+        if (!p.scared && !p.attacked) {
+          state.dogs.forEach(dog => {
+            if (dog.role === 'forager' && dog.state !== 'hiding' && dog.y < 0.2) {
+              const dogPx = layout.gridLeft + dog.x * layout.tileW;
+              if (Math.abs(dogPx - p.x) < 20) {
+                p.attacked = true;
+                sfx.playDanger();
+                state.streak = 0;
+                if (state.dogs.length > 2) {
+                  state.dogs = state.dogs.filter(d => d.id !== dog.id);
+                  addPopup(`💥 ${p.species.toUpperCase()} caught an exposed forager!`, dogPx, layout.surfaceHeight - 25, '#f87171');
+                } else {
+                  state.food = Math.max(0, state.food - 6);
+                  addPopup(`💥 ${p.species.toUpperCase()} raided food (-6🌾)!`, dogPx, layout.surfaceHeight - 25, '#f87171');
+                }
+              }
+            }
+          });
+        }
+      });
+
+      state.predators = state.predators.filter(p => p.x > -90 && p.x < layout.width + 90);
+
+      // 7. Visual FX
+      state.sonarRings.forEach(r => {
+        r.radius += dt * 240;
+        r.alpha = Math.max(0, 1 - r.radius / r.maxRadius);
+      });
+      state.sonarRings = state.sonarRings.filter(r => r.alpha > 0.02);
+      updateArrows(dt);
+
+      if (state.isStorm) {
+        state.rainDrops.forEach(d => {
+          d.y += d.speed * dt * 2.2;
+          d.x -= dt * 0.18;
+          if (d.y > 1) { d.y = 0; d.x = Math.random(); }
+          if (d.x < 0) d.x += 1;
+        });
+      }
+
+      state.popups.forEach(pop => {
+        pop.y -= dt * 26;
+        pop.life -= dt;
+      });
+      state.popups = state.popups.filter(pop => pop.life > 0);
+
+      // 8. Town Map Passive Simulation
+      state.townTickTimer += dt;
+      if (state.townTickTimer >= 1.5) {
+        state.townTickTimer = 0;
+        let linkedCount = 0;
+        for (let r = 0; r < state.townRows; r++) {
+          for (let c = 0; c < state.townCols; c++) {
+            const cell = state.townGrid[r][c];
+            if (cell.verified) {
+              linkedCount++;
+              cell.pop += 0.35 + rooms.nursery * 0.25 + (state.bernoulliActive ? 0.3 : 0);
+            }
+          }
+        }
+        const townFoodMult = sanctuaryProtecting() ? 3 : 1;
+        state.food += Math.floor(linkedCount * 0.35 * townFoodMult);
+        updateTownPopulation();
+      }
+
+      state.townRipples.forEach(r => {
+        r.radius += dt * 190;
+        r.alpha = Math.max(0, 1 - r.radius / r.maxRadius);
+      });
+      state.townRipples = state.townRipples.filter(r => r.alpha > 0.02);
+
+      state.townCoyotes.forEach(coy => {
+        coy.x += coy.vx * dt;
+        coy.y += coy.vy * dt;
+        if (coy.x < 0.05 || coy.x > 0.95) coy.vx *= -1;
+        if (coy.y < 0.12 || coy.y > 0.92) coy.vy *= -1;
+
+        const c = Math.floor(coy.x * state.townCols);
+        const r = Math.floor(coy.y * state.townRows);
+        if (r >= 0 && r < state.townRows && c >= 0 && c < state.townCols && state.townGrid[r][c].verified) {
+          coy.vx *= -1;
+          coy.vy *= -1;
+          coy.x += coy.vx * dt * 4;
+          coy.y += coy.vy * dt * 4;
+        }
+      });
+
+      for (let r = 0; r < state.townRows; r++) {
+        for (let c = 0; c < state.townCols; c++) {
+          const cell = state.townGrid[r][c];
+          if (cell.teethAnim > 0) cell.teethAnim = Math.max(0, cell.teethAnim - dt);
+        }
+      }
+
+      // 8b. Days & random prairie events (endless)
+      state.dayTimer += dt;
+      if (state.dayTimer >= 30) {
+        state.dayTimer = 0;
+        state.day += 1;
+        gain(2, 0);
+        bestDay = Math.max(bestDay, state.day);
+      }
+      state.eventTimer -= hdt;
+      if (state.eventTimer <= 0) {
+        state.eventTimer = 42 + Math.random() * 30;
+        runRandomEvent();
+      }
+
+      updateTrees(dt);
+      updateSpires(dt);
+
+      // 9. Game Over Checks
+      if (state.oxygen <= 0) {
+        triggerGameOver('Your burrow ran out of fresh air! Build a Tall Crater (Lv.3) + Low Mound (Lv.1) for Bernoulli airflow.');
+      } else if (state.floodLevel >= 100) {
+        triggerGameOver('Rainwater flooded your entire burrow! Pack Lv.3 Crater Mounds or Mud-Plug vents during storms.');
+      }
+
+      updateHUD();
+      updateObjectivesUI();
+    }
+
+    const PACE_POINTS = [[0, 0.35], [600, 0.35], [900, 0.45], [1200, 0.55], [1500, 0.65]];
+    function getPace(t) {
+      if (t >= PACE_POINTS[PACE_POINTS.length - 1][0]) return PACE_POINTS[PACE_POINTS.length - 1][1];
+      for (let i = 1; i < PACE_POINTS.length; i++) {
+        const [t1, v1] = PACE_POINTS[i];
+        if (t < t1) {
+          const [t0, v0] = PACE_POINTS[i - 1];
+          return v0 + (v1 - v0) * ((t - t0) / (t1 - t0));
+        }
+      }
+      return 1;
+    }
+
+    function levelMult() {
+      return 1 + Math.max(0, ((state && state.level) || 1) - 1) * 0.25;
+    }
+    function scaled(n) {
+      return Math.max(n, Math.round(n * levelMult()));
+    }
+
+    function gain(xp, gold) {
+      if (!state) return;
+      state.xp += xp;
+      state.gold += gold;
+    }
+    function tradeGold() {
+      if (!state || !state.running || state.paused) return;
+      if (state.gold < 25) { toast('🪙 You need 25 gold coins to trade. Earn them from goals, storms and correct alarms.', 3500); return; }
+      state.gold -= 25;
+      state.food += 20;
+      state.dirt += 10;
+      state.dogs.forEach(d => { d.life = 100; d.sick = 0; d.healPaid = false; });
+      sfx.playBuild();
+      toast('🪙 Traded 25 gold: +20🌾, +10🧱 and every pup is healed.', 3500);
+      updateHUD();
+    }
+
+    const COLONY_LEVELS = [
+      { title: 'Settling In', goals: [
+        { label: 'Trim 10 tall grass patches for sightlines', test: s => s.grass.filter(g => g.height < 0.35).length >= 10, prog: s => `${Math.min(10, s.grass.filter(g => g.height < 0.35).length)}/10` },
+        { label: 'Dig down to 3m depth (bottom row)', test: s => s.grid[7].some(v => v === 1) },
+        { label: 'Pack a floodproof Lv.3 Crater Mound', test: s => s.entrances.some(e => e.level >= 3) } ] },
+      { title: 'Fresh Air & Chambers', goals: [
+        { label: 'Open 2 exits (Lv.1 + Lv.3) for Bernoulli airflow', test: s => s.bernoulliActive },
+        { label: 'Build a Dry-Grass Nursery at 2m+ depth', test: s => getRoomCounts(true).nursery >= 1 },
+        { label: 'Build a Toilet Room to keep hygiene high', test: s => getRoomCounts(true).toilet >= 1 } ] },
+      { title: 'Lookout & Family', goals: [
+        { label: 'Sound 3 accurate predator alarms', test: s => (s.stats.alarms || 0) >= 3, prog: s => `${Math.min(3, s.stats.alarms || 0)}/3` },
+        { label: 'Build a Listening Room in rows 2–3', test: s => getRoomCounts(true).listen >= 1 },
+        { label: 'Grow the coterie to 6 pups', test: s => s.dogs.length >= 6, prog: s => `${Math.min(6, s.dogs.length)}/6` } ] },
+      { title: 'Weathering the Storm', goals: [
+        { label: 'Build a Hospital to treat rain sickness', test: s => getRoomCounts(true).hospital >= 1 },
+        { label: 'Survive 2 prairie rainstorms', test: s => s.stats.storms >= 2, prog: s => `${Math.min(2, s.stats.storms)}/2` },
+        { label: 'Seal pups underground with Shelter + Lv.3 craters', test: s => s.stats.shelters >= 1 } ] },
+      { title: 'Clan Diplomacy', goals: [
+        { label: 'Link 3 neighbor clans on the Town Map', test: s => s.teethChecksDone >= 3, prog: s => `${Math.min(3, s.teethChecksDone)}/3` },
+        { label: 'Assign 2 Auto-Diggers (key J)', test: s => s.dogs.filter(d => d.role === 'digger').length >= 2, prog: s => `${Math.min(2, s.dogs.filter(d => d.role === 'digger').length)}/2` },
+        { label: 'Grow the coterie to 12 pups', test: s => s.dogs.length >= 12, prog: s => `${Math.min(12, s.dogs.length)}/12` } ] },
+      { title: 'Arcane Grove', goals: [
+        { label: 'Unlock & grow a Magical Tree (3 hospitals or 3 nurseries)', test: s => (s.trees || []).length >= 1 },
+        { label: 'Grow the coterie to 20 pups', test: s => s.dogs.length >= 20, prog: s => `${Math.min(20, s.dogs.length)}/20` },
+        { label: 'Reach 1,500 town population', test: s => s.townPopulation >= 1500, prog: s => `${Math.min(1500, s.townPopulation).toLocaleString()}/1,500` } ] },
+      { title: 'Sanctuary & Radar', goals: [
+        { label: 'Repel 2 predators with the Purple Dome', test: s => (s.stats.burns || 0) >= 2, prog: s => `${Math.min(2, s.stats.burns || 0)}/2` },
+        { label: 'Build a Stone Lookout Spire (1,000🌾, key R)', test: s => (s.spires || []).length >= 1 },
+        { label: 'Link 8 clans on the Town Map', test: s => s.teethChecksDone >= 8, prog: s => `${Math.min(8, s.teethChecksDone)}/8` } ] },
+      { title: 'Prairie Metropolis', goals: [
+        { label: 'Grow a mega-coterie of 35 pups', test: s => s.dogs.length >= 35, prog: s => `${Math.min(35, s.dogs.length)}/35` },
+        { label: 'Reach 5,000 town population', test: s => s.townPopulation >= 5000, prog: s => `${Math.min(5000, s.townPopulation).toLocaleString()}/5,000` },
+        { label: 'Reach Era 2 on the Town Map', test: s => s.era >= 2, prog: s => `Era ${s.era}/2` } ] }
+    ];
+    function goalsForLevel(n) {
+      if (n <= COLONY_LEVELS.length) return COLONY_LEVELS[n - 1];
+      const k = n - COLONY_LEVELS.length;
+      const targetPop = 10000 * k;
+      const targetStorms = 4 + k * 3;
+      const targetCoterie = Math.min(80, 35 + k * 8);
+      return { title: `Prairie Legend ${k}`, goals: [
+        { label: `Reach ${targetPop.toLocaleString()} town population`, test: s => s.townPopulation >= targetPop, prog: s => `${Math.min(targetPop, s.townPopulation).toLocaleString()}/${targetPop.toLocaleString()}` },
+        { label: `Survive ${targetStorms} total storms`, test: s => s.stats.storms >= targetStorms, prog: s => `${Math.min(targetStorms, s.stats.storms)}/${targetStorms}` },
+        { label: `Maintain ${targetCoterie} pups in your coterie`, test: s => s.dogs.length >= targetCoterie, prog: s => `${Math.min(targetCoterie, s.dogs.length)}/${targetCoterie}` } ] };
+    }
+    function progressColonyLevel() {
+      if (!state.running || (state.tutorial && state.tutorial.active)) return;
+      const L = goalsForLevel(state.level);
+      let all = true;
+      L.goals.forEach((g, i) => {
+        const k = state.level + ':' + i;
+        if (!state.goalSticky[k] && g.test(state)) {
+          state.goalSticky[k] = true;
+          gain(10, 3);
+          toast(`✅ Goal complete: ${g.label} (+10 XP, +3 🪙)`, 3500);
+        }
+        if (!state.goalSticky[k]) all = false;
+      });
+      if (all) {
+        const lv = state.level;
+        const xp = 30 + lv * 15, gold = 10 + lv * 5;
+        state.level += 1;
+        gain(xp, gold);
+        sfx.playMilestone();
+        toast(`⭐ Level ${state.level}: ${goalsForLevel(state.level).title}! +${xp} XP, +${gold} 🪙. Food and dirt gains are now x${levelMult().toFixed(2)}.`, 6500);
+      }
+    }
+
+    function hint(key, msg) {
+      if (!state) return;
+      state.seen = state.seen || {};
+      if (state.seen[key]) return;
+      state.seen[key] = true;
+      toast(msg, 7000);
+    }
+
+    const CODEX = [
+      ['🕳️ Tunnel capacity & overflow', `<p>Each <b>empty dry tunnel tile</b> (excluding surface holes and flooded rows) holds up to <b>${TILE_PUP_CAP} sheltering pups</b>.</p>
+        <ul><li>Pups spread across available dry tunnel tiles when hiding or sheltering.</li>
+        <li>If dry tunnel space runs out, <b>excess pups are forced outside</b> and stay exposed to predators and rain sickness.</li>
+        <li>Dig more connected tunnels or clear flooded water to restore shelter capacity.</li></ul>`],
+      ['🪺 Pups, nurseries & spacing', `<p>Pups are born <b>only if you own at least one Nursery</b> (2m+ deep) and have room under your population cap, 14+ food, fresh air, and decent hygiene.</p>
+        <ul><li><b>Spacing rule:</b> leave at least <b>1 empty tunnel tile</b> between Nurseries.</li>
+        <li><b>Parallel births:</b> each active Nursery incubates up to 1 pup at a time and adds <b>+9 capacity</b> (5🌾 per birth), while adding slight waste to hygiene.</li>
+        <li>Colony food drain is small every 18s and paused completely during the purple Magic Sanctuary.</li></ul>`],
+      ['🚽 Toilets, 👂 Listening & 🏥 Hospitals', `<ul><li><b>🚽 Toilet:</b> services up to <b>${TOILET_PUP_CAP} pups</b> each and composts <b>+2🌾</b> every 20s when clean (95%+ hygiene). Placing a Toilet directly next to a Nursery or Hospital cuts its efficiency to 50%.</li>
+        <li><b>👂 Listening Room:</b> detects predators within <b>${LISTENER_RANGE_COLS} columns</b> with direction cues (⬅️ WEST / ➡️ EAST) and shortens post-alarm hiding time from 5.5s to 3.2s.</li>
+        <li><b>🏥 Hospital:</b> holds <b>${HOSPITAL_BED_CAP} treatment beds</b> per room and cures sick sheltered pups for <b>4🌾 each</b> (50% slower if hygiene is below 50%).</li></ul>`],
+      ['🌧️ How flooding works', `<p>Storms warn you on the weather pill, then rain pours into every <b>open surface hole</b>. The water gauge fills the pill and the burrow floods from the <b>bottom up</b>.</p>
+        <ul><li><b>Lv.0 hole:</b> leaks very fast.</li><li><b>Lv.1 low mound:</b> leaks steadily.</li><li><b>Lv.2 mound:</b> leaks slowly.</li><li><b>Lv.3 crater:</b> rain cannot get in.</li></ul>
+        <p>Submerged tiles lose shelter capacity and flooded rooms go offline until water drains.</p>`],
+      ['🛡️ Flood defenses', `<ul><li><b>Pack craters to Lv.3</b> before the storm.</li>
+        <li><b>Mud-Plug:</b> during a storm, click a Lv.1–2 mound with the Dig tool to block it. The plug opens when the sun returns.</li>
+        <li><b>Sumps:</b> empty dug tunnels in the bottom two rows catch water and slow flooding.</li></ul>`],
+      ['🤢 Rain sickness & shelter seal', `<p>Pups outside in a storm for ~3s get <b>sick</b> (slower speed, hygiene drain) and never recover alone.</p>
+        <ul><li>Press <b>B</b> or tap <b>🏠 Shelter</b> to send pups into dry tunnel tiles.</li>
+        <li>With <b>Auto-heal</b> ON (or via <b>V</b> / right-click / long-press on 🏥), sheltered sick pups are treated for 4🌾 each.</li>
+        <li><b>Sealed burrow rule:</b> when <b>every hole is Lv.3</b>, nobody can enter or leave; sealed pups get hungry after 15s and lose life until a hole is flattened to Lv.2 or lower.</li></ul>`],
+      ['💨 Oxygen (O₂)', `<p>The O₂ bar drains without airflow; at <b>0%</b> the colony ends.</p>
+        <ul><li>Keep two <b>open</b> exits differing by 2+ mound levels (for example Lv.1 + Lv.3) for Bernoulli airflow.</li>
+        <li>Mud-plugged vents pause airflow until reopened.</li></ul>`],
+      ['🌳 Magical Trees & 🔮 Purple Dome', `<p>Build <b>3 hospitals or 3 nurseries</b> to unlock a <b>Magical Tree</b> (max 2; keep 2+ cols from holes and 4+ cols apart).</p>
+        <ul><li>Boosts nearby grass growth <b>2×</b> and zaps a predator within 5 cols every 12s while it has Magic Power.</li>
+        <li>Every <b>3 minutes</b> (with a 3-2-1 countdown), the <b>50-second purple sky</b> arrives: grass grows <b>8× faster</b>, foragers gather <b>3× food</b>, no food is eaten, and predators touching the dome catch <b>purple fire</b> and flee slowly!</li>
+        <li>Trees slowly drain Magic Power in normal skies and recharge from sky light beams during the purple dome.</li></ul>`],
+      ['🗼 Stone Lookout Spire', `<p>Unlocks at <b>600🌾</b> and costs <b>1,000🌾 &amp; 50🧱</b> (key <b>R</b>, max 1; keep 2+ cols from holes).</p>
+        <ul><li>Auto-alarms predators in radar range (12 cols, or 7 cols if grass beside it is &gt;80% tall), spending 8% energy per alarm.</li>
+        <li>Drains slowly in normal skies and recharges from the purple dome <b>only when positioned inside a Magical Tree's dome range</b>.</li></ul>`],
+      ['🌅 Sky cycle, pace & eras', `<p>The cosmetic sky loops every <b>200 seconds</b> through <b>dawn, day, sunset, and night</b>, overridden during the 50s purple sky or storms.</p>
+        <ul><li>Hazard pace starts gentle (0.35×) and scales gradually.</li>
+        <li>Reach the Town Map population goal to advance <b>Eras</b> for bonus supplies and new colonies.</li></ul>`],
+      ['⭐ Levels, XP & gold', `<p>Finish a Colony Level's goals to level up, earn XP &amp; 🪙 Gold, and boost resource harvests by +25% per level.</p>
+        <ul><li>Tap the 🪙 pill to trade 25 gold for +20🌾, +10🧱 and full pup healing.</li></ul>`],
+      ['⌨️ Keyboard shortcuts', `<ul><li><b>A</b> Dig · <b>S</b> Flat · <b>D</b> Pack</li>
+        <li><b>F</b> Nursery · <b>G</b> Toilet · <b>H</b> Listen · <b>K</b> Hospital · <b>J</b> Diggers · <b>T</b> Tree · <b>R</b> Spire</li>
+        <li><b>1 / 2 / 3</b> Hawk, Coyote, Human alarms · <b>V</b> Heal sick pups</li>
+        <li><b>Drag &amp; drop</b> a room, Tree, or Spire to move it; <b>right-click</b> (or <b>long-press</b> on mobile) for info &amp; removal.</li>
+        <li><b>B</b> Shelter · <b>M</b> Town map · <b>P</b> Pause · <b>C</b> Codex</li></ul>`]
+    ];
+    let codexOpen = false, codexPage = 0, codexWasPaused = false;
+    function renderCodex() {
+      const [t, body] = CODEX[codexPage];
+      setText('codex-count', `FIELD GUIDE ${codexPage + 1}/${CODEX.length}`);
+      setText('codex-title', t);
+      document.getElementById('codex-body').innerHTML = body;
+      document.getElementById('codex-body').scrollTop = 0;
+      document.getElementById('codex-dots').innerHTML = CODEX.map((_, i) => `<i class="${i === codexPage ? 'on' : ''}"></i>`).join('');
+      document.getElementById('codex-prev').style.visibility = codexPage === 0 ? 'hidden' : 'visible';
+      document.getElementById('codex-next').textContent = codexPage === CODEX.length - 1 ? 'Done ✓' : 'Next ▶';
+    }
+    function openCodex(page) {
+      if (!state) return;
+      if (!codexOpen) { codexWasPaused = state.paused; state.paused = true; syncPauseUI(); }
+      codexOpen = true;
+      codexPage = page || 0;
+      document.getElementById('codex-overlay').classList.remove('hidden');
+      renderCodex();
+    }
+    function closeCodex() {
+      if (!codexOpen) return;
+      codexOpen = false;
+      document.getElementById('codex-overlay').classList.add('hidden');
+      if (state) { state.paused = codexWasPaused; syncPauseUI(); }
+    }
+    function stepCodex(d) {
+      const n = codexPage + d;
+      if (n >= CODEX.length) return closeCodex();
+      codexPage = Math.max(0, n);
+      renderCodex();
+    }
+
+    function shelterSealed() {
+      return state.entrances.length > 0 && state.entrances.every(e => e.level >= 3);
+    }
+
+    const ROOM_COST = { nursery: { food: 12, dirt: 4 }, toilet: { food: 8, dirt: 4 }, listen: { food: 8, dirt: 4 }, hospital: { food: 10, dirt: 5 } };
+    const ROOM_NAMES = { nursery: '🪺 Nursery', toilet: '🚽 Toilet', listen: '👂 Listening Room', hospital: '🏥 Hospital' };
+    let menuCtx = null;
+
+    function closeRoomMenu() {
+      menuCtx = null;
+      const m = document.getElementById('room-menu');
+      if (m) m.classList.remove('show');
+    }
+    function roomCellAt(clientX, clientY) {
+      if (!state || state.view !== 'burrow') return null;
+      const cell = burrowCellAt(clientX, clientY);
+      return (cell && state.rooms[cell.row][cell.col]) ? cell : null;
+    }
+    function startHealOrder() {
+      closeRoomMenu();
+      if (!state || !state.running || state.paused) return;
+      const rooms = getRoomCounts(false);
+      if (rooms.hospital === 0) { toast('🌊 Your hospital is flooded and offline. Wait for the water to drain.', 4500); return; }
+      const sick = state.dogs.filter(d => d.sick > 0);
+      if (sick.length === 0) { toast('💚 No sick pups right now.', 2500); return; }
+      state.healOrder = true;
+      const outside = sick.filter(d => !(d.y > 1.0 && d.lock !== 'out')).length;
+      if (outside > 0) {
+        toast(`💊 Healing ordered (4🌾/pup). ${outside} sick pup${outside > 1 ? 's are' : ' is'} still outside: press 🏠 Shelter (B) to bring them in.`, 7000);
+      } else {
+        toast('💊 Healing started (4🌾/pup): sick pups are being treated in the shelter.', 4000);
+      }
+      sfx.playBuild();
+      addPopup('💊 Healing!', layout.width * 0.5, layout.surfaceHeight - 30, '#fda4af');
+    }
+    function removeRoomAt(row, col) {
+      closeRoomMenu();
+      if (!state || !state.running || state.paused) return;
+      const room = state.rooms[row][col];
+      if (!room) return;
+      const cost = ROOM_COST[room];
+      const rf = Math.floor(cost.food / 2), rd = Math.floor(cost.dirt / 2);
+      state.rooms[row][col] = null;
+      state.food += rf;
+      state.dirt += rd;
+      const px = layout.gridLeft + (col + 0.5) * layout.tileW, py = layout.gridTop + (row + 0.5) * layout.tileH;
+      sfx.playBuild();
+      spawnParticles(px, py, ['#a8a29e', '#d6d3d1', '#78716c'], 12, 0.9);
+      addPopup(`Removed ${ROOM_NAMES[room]} (+${rf}🌾 +${rd}🧱)`, px, py, '#fde68a');
+      updateHUD();
+      updateObjectivesUI();
+    }
+    function healProgressHtml() {
+      const sickEntries = state.dogs
+        .map((d, idx) => ({ d, pupNum: idx + 1 }))
+        .filter(({ d }) => d.sick > 0);
+      if (!sickEntries.length) return '';
+      return sickEntries.map(({ d, pupNum }) => {
+        const { p, stage } = healStage(d);
+        const mark = stage === 0
+          ? '<span style="color:#facc15;font-size:15px;line-height:1">●</span>'
+          : `<span style="color:#4ade80;font-weight:900;letter-spacing:1px">${'+'.repeat(stage)}</span>`;
+        const underground = d.y > 1.0 && d.lock !== 'out';
+        const status = d.healing ? 'healing' : (!underground ? 'outside: needs shelter' : (state.healOrder ? 'waiting/bed cap' : 'sick'));
+        return `<div style="display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:11px;padding:2px 0"><span>🤒 Pup #${pupNum} ${mark}</span><span style="opacity:.75">${Math.round(p * 100)}% · ${status}</span></div>`;
+      }).join('');
+    }
+    function refreshRoomMenuProgress() {
+      if (!menuCtx || !state) return;
+      if (state.rooms[menuCtx.row][menuCtx.col] !== menuCtx.room) { closeRoomMenu(); return; }
+      const el = document.getElementById('rm-progress');
+      if (el) el.innerHTML = healProgressHtml();
+    }
+    function roomInfoText(room) {
+      const rooms = getRoomCounts(true);
+      const live = getRoomCounts(false);
+      const off = live[room] < rooms[room] ? ' (some are flooded and offline)' : '';
+      if (room === 'nursery') return `Houses ${NURSERY_CAPACITY} pups each (1 incubator/room, leave 1 tile gap). Colony ${state.dogs.length}/${getMaxCoterieCapacity()} with ${rooms.nursery} nurser${rooms.nursery === 1 ? 'y' : 'ies'}.${state.birthStatus ? ' Births: ' + state.birthStatus + '.' : ' Births are on.'}${off}`;
+      if (room === 'toilet') return `Services up to ${TOILET_PUP_CAP} pups each (${rooms.toiletEff * TOILET_PUP_CAP} total) & composts +2🌾 when 95%+ clean. Hygiene: ${Math.round(state.hygiene)}%.${off}`;
+      if (room === 'listen') return `Detects predators within ${LISTENER_RANGE_COLS} cols with direction cues & cuts post-alarm hide time to 3.2s.${off}`;
+      if (room === 'hospital') return `${HOSPITAL_BED_CAP} beds per room (${live.hospitalEff * HOSPITAL_BED_CAP} active beds). Heals sheltered sick pups for 4🌾 each${state.hygiene < 50 ? ' (50% speed: low hygiene)' : ''}.${off}`;
+      return '';
+    }
+    function openRoomMenu(clientX, clientY, cell) {
+      if (!state || !state.running || state.paused || state.view !== 'burrow' || !cell) return false;
+      const room = state.rooms[cell.row][cell.col];
+      const menu = document.getElementById('room-menu');
+      if (!room || !menu) return false;
+      menuCtx = { room, row: cell.row, col: cell.col };
+      const cost = ROOM_COST[room];
+      const rf = Math.floor(cost.food / 2), rd = Math.floor(cost.dirt / 2);
+      let html = `<div class="rm-title">${ROOM_NAMES[room]}</div><div class="rm-sub">${roomInfoText(room)}</div>`;
+      if (room === 'hospital') {
+        const sick = state.dogs.filter(d => d.sick > 0);
+        const flooded = getRoomCounts(false).hospital === 0;
+        html += `<button type="button" id="rm-heal" style="margin-bottom:6px" ${(flooded || sick.length === 0) ? 'disabled' : ''}>💊 Heal pups [V]${sick.length ? ` (${sick.length})` : ''}${state.healOrder ? ' · active' : ''}</button>`;
+        html += `<button type="button" id="rm-autoheal" class="rm-cancel" style="margin-bottom:6px">🩺 Auto-heal in shelter: ${state.autoHeal ? 'ON' : 'OFF'}</button>`;
+        if (sick.length === 0) html += '<div class="rm-sub">No sick pups right now.</div>';
+        html += `<div id="rm-progress" style="max-height:130px;overflow-y:auto;margin-bottom:4px;padding-right:2px">${healProgressHtml()}</div>`;
+      }
+      html += `<button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove room (+${rf}🌾 +${rd}🧱)</button>`;
+      html += '<button type="button" class="rm-cancel" id="rm-cancel">Close</button>';
+      menu.innerHTML = html;
+      menu.classList.add('show');
+      const mw = menu.offsetWidth, mh = menu.offsetHeight;
+      menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX - mw / 2)) + 'px';
+      menu.style.top = Math.max(8, Math.min(window.innerHeight - mh - 8, clientY - mh - 12 < 8 ? clientY + 12 : clientY - mh - 12)) + 'px';
+      document.getElementById('rm-heal')?.addEventListener('click', startHealOrder);
+      document.getElementById('rm-autoheal')?.addEventListener('click', () => {
+        state.autoHeal = !state.autoHeal;
+        toast(`🩺 Hospital Auto-Heal ${state.autoHeal ? 'enabled' : 'disabled'}.`, 2500);
+        openRoomMenu(clientX, clientY, cell);
+      });
+      document.getElementById('rm-cancel')?.addEventListener('click', closeRoomMenu);
+      const rmBtn = document.getElementById('rm-remove');
+      let armed = false;
+      rmBtn?.addEventListener('click', () => {
+        if (!armed) {
+          armed = true;
+          rmBtn.textContent = '⚠️ Tap again to confirm removal';
+          rmBtn.style.borderColor = '#ef4444';
+          rmBtn.style.color = '#fecaca';
+          return;
+        }
+        removeRoomAt(cell.row, cell.col);
+      });
+      return true;
+    }
+
+    function shelterPups() {
+      if (!state || !state.running || state.paused) return;
+      if (state.sealed) {
+        toast('🔒 Every hole is a Lv.3 crater: nobody can go in or out. Flatten one hole to Lv.2 or lower (S) to reopen.', 5000);
+        return;
+      }
+      const foragers = state.dogs.filter(d => d.role === 'forager');
+      if (foragers.length === 0) { addPopup('No foragers outside to shelter', layout.width * 0.5, layout.surfaceHeight - 20, '#fca5a5'); return; }
+      const stormSecs = state.isStorm ? state.weatherTimer / Math.max(0.3, state.pace || 1) + 1 : 0;
+      const duration = Math.min(60, Math.max(8, stormSecs));
+      foragers.forEach(d => { d.state = 'hiding'; d.hideTimer = duration; });
+      sfx.playAlarm('human', false);
+      const sentinel = state.dogs.find(d => d.role === 'sentinel');
+      const sx = sentinel ? layout.gridLeft + sentinel.x * layout.tileW : layout.width * 0.5;
+      state.sonarRings.push({ x: sx, y: layout.surfaceHeight - 14, radius: 8, maxRadius: 190, color: '#60a5fa', alpha: 0.95 });
+      const cap = getTunnelShelterCapacity();
+      addPopup(`🏠 Sheltering (${foragers.length} pups / ${cap} tunnel slots)`, sx, layout.surfaceHeight - 34, '#93c5fd');
+      if (state.tutorial) state.tutorial.shelterCount = (state.tutorial.shelterCount || 0) + 1;
+      updateHUD();
+      checkTutorialProgress();
+    }
+
+    const ROOM_ICONS = { nursery: '🪺', toilet: '🚽', listen: '👂', hospital: '🏥' };
+    function roomPlacementValid(type, r, c, ignoreCell = null) {
+      if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return false;
+      if (state.grid[r][c] !== 1) return false;
+      const existing = state.rooms[r][c];
+      if (existing && !(ignoreCell && ignoreCell.row === r && ignoreCell.col === c)) return false;
+      if (type === 'nursery') {
+        if (r < 4) return false;
+        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        const touchesNursery = dirs.some(([dr, dc]) => {
+          const nr = r + dr, nc = c + dc;
+          if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return false;
+          if (ignoreCell && ignoreCell.row === nr && ignoreCell.col === nc) return false;
+          return state.rooms[nr][nc] === 'nursery';
+        });
+        if (touchesNursery) return false;
+        return true;
+      }
+      if (type === 'listen') return r >= 1 && r <= 2;
+      return r >= 1;
+    }
+    function burrowCellAt(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const col = Math.floor((clientX - rect.left - layout.gridLeft) / layout.tileW);
+      const row = Math.floor((clientY - rect.top - layout.gridTop) / layout.tileH);
+      return (row < 0 || row >= ROWS || col < 0 || col >= COLS) ? null : { row, col };
+    }
+
+    function runRandomEvent() {
+      const events = [
+        () => { state.food += 15 + state.era * 5; toast('🌼 Clover bloom! Fresh forage: bonus food.'); },
+        () => {
+          if (state.dogs.length < getMaxCoterieCapacity()) { spawnPrairieDog('forager'); toast('🐹 A wandering pup joins your coterie.'); }
+          else { state.dirt += 6; toast('⛏️ Loose soil after a gopher visit: +6 dirt.'); }
+        },
+        () => {
+          spawnPredator(); spawnPredator(); toast('⚠️ Hunting party! Two predators at once. Sound the alarms.');
+        },
+        () => { state.oxygen = Math.max(20, state.oxygen - 18); toast('🌪️ Dust devil! Burrow air is thinner for a moment.'); },
+        () => { state.floodLevel = Math.max(0, state.floodLevel - 30); state.oxygen = Math.min(100, state.oxygen + 15); toast('🍃 Cool breeze clears the tunnels.'); },
+        () => { state.hygiene = Math.max(25, state.hygiene - 22); state.food = Math.max(0, state.food - 6); toast('🪰 Flea outbreak! A Toilet Room helps you recover.'); },
+        () => { state.weatherTimer = Math.min(state.weatherTimer, 3); if (!state.isStorm) toast('🌩️ Sudden front rolling in. Storm imminent.'); },
+        () => { state.streak += 3; state.dirt += 4; toast('📣 Neighbor clans echo your calls: streak +3.'); }
+      ];
+      events[Math.floor(Math.random() * events.length)]();
+    }
+
+    function triggerGameOver(reason) {
+      bestDay = Math.max(bestDay, state.day);
+      reason += `  You lasted ${state.day} days and reached Era ${state.era}. Best run: Day ${bestDay}.`;
+      state.running = false;
+      clearSave();
+      lsSet(BEST_KEY, String(bestDay));
+      sfx.playDanger();
+      const reasonEl = document.getElementById('gameover-reason');
+      if (reasonEl) reasonEl.textContent = reason;
+      document.getElementById('gameover-overlay')?.classList.remove('hidden');
+    }
+
