@@ -1,4 +1,4 @@
-    // ============================================================================
+// ============================================================================
     // 6. MAIN SIMULATION LOOP
     // ============================================================================
     function updateTownPopulation() {
@@ -298,21 +298,18 @@
         state.birthHintCd = (state.birthHintCd || 0) - dt;
         if (state.birthHintCd <= 0) { state.birthHintCd = 40; toast(`🍼 No pups right now: ${birthStatus}.`, 5000); }
       }
-      // Each active Nursery incubates up to 1 pup in parallel
-      if (rooms.nurseryEff > 0 && state.dogs.length < maxPop && state.food >= 14 && state.oxygen > 30 && state.hygiene > 40) {
-        const activeIncubators = Math.min(Math.ceil(rooms.nurseryEff), maxPop - state.dogs.length);
-        state.breedTimer += dt * (0.55 + rooms.nurseryEff * 0.95);
-        if (state.breedTimer >= 16) {
+      // Calm, steady nursery growth (at most 1 pup per cycle)
+      if (rooms.nurseryEff > 0 && state.dogs.length < maxPop && state.food >= 16 && state.oxygen > 30 && state.hygiene > 40) {
+        const nurseryPace = 0.32 + Math.min(3, rooms.nurseryEff) * 0.22;
+        state.breedTimer += dt * nurseryPace;
+        if (state.breedTimer >= 28) {
           state.breedTimer = 0;
-          const birthsNow = Math.min(activeIncubators, Math.max(1, Math.floor(state.food / 5)));
-          state.food -= birthsNow * 5;
-          for (let b = 0; b < birthsNow; b++) {
-            spawnPrairieDog('forager');
-            state.stats.births += 1;
-            gain(8, 0);
-          }
+          state.food -= 6;
+          spawnPrairieDog('forager');
+          state.stats.births += 1;
+          gain(8, 0);
           sfx.playBuild();
-          addPopup(birthsNow > 1 ? `🐹 ${birthsNow} Pups Born in Nurseries!` : '🐹 New Pup Born in Nursery!', layout.width * 0.5, layout.gridTop + 50, '#fde047');
+          addPopup('🐹 New Pup Born in Nursery!', layout.width * 0.5, layout.gridTop + 50, '#fde047');
         }
       }
 
@@ -326,11 +323,21 @@
       const tileBuckets = new Map();
       dryTiles.forEach(t => tileBuckets.set(`${t.r},${t.c}`, []));
 
+      const activePredatorNow = state.predators.some(p => !p.scared);
       const hidingForagers = state.dogs.filter(d => {
         if (d.role !== 'forager') return false;
         if (state.sealed && d.lock === 'in') d.hideTimer = 9999;
         if (state.sealed && d.lock === 'out') d.hideTimer = 0;
+        if (!state.sealed && !d.healing && !state.isStorm && !activePredatorNow && d.hideTimer > 3.5) {
+          d.hideTimer = 3.5;
+        }
         if (d.hideTimer > 0) d.hideTimer = Math.max(0, d.hideTimer - dt);
+        if (d.hideTimer <= 0 && d.state === 'hiding') {
+          d.state = 'foraging';
+          d.assignedTile = null;
+          d.targetHideX = undefined;
+          d.targetHideY = undefined;
+        }
         return d.hideTimer > 0;
       });
 
@@ -425,11 +432,13 @@
           return;
         }
 
-        if (dog.state === 'hiding' && dog.targetHideX !== undefined) {
+        if (dog.state === 'hiding' && dog.hideTimer > 0 && dog.targetHideX !== undefined) {
           dog.x += (dog.targetHideX - dog.x) * Math.min(1, dt * 4.5);
           dog.y += (dog.targetHideY - dog.y) * Math.min(1, dt * 4.5);
         } else {
           dog.assignedTile = null;
+          dog.targetHideX = undefined;
+          dog.targetHideY = undefined;
           dog.state = 'foraging';
           dog.y += (-0.1 - dog.y) * Math.min(1, dt * 3);
           const dx = dog.targetX - dog.x;
@@ -1119,8 +1128,3 @@
       clearSave();
       lsSet(BEST_KEY, String(bestDay));
       sfx.playDanger();
-      const reasonEl = document.getElementById('gameover-reason');
-      if (reasonEl) reasonEl.textContent = reason;
-      document.getElementById('gameover-overlay')?.classList.remove('hidden');
-    }
-
