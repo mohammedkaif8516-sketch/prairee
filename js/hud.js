@@ -57,6 +57,9 @@
       const lvEl = document.getElementById('hud-level');
       if (lvEl && lvEl.parentElement) lvEl.parentElement.title = `Colony level. Complete each level's goals to advance. Resource yield from grass, digging and alarms is x${levelMult().toFixed(2)} (+25% per level).`;
       setText('hud-gold', state.gold);
+      setText('hud-diamonds', state.diamonds || 0);
+      const deaths = (state.witchCycle && state.witchCycle.cycleDeaths) || 0;
+      setText('hud-deaths', `${deaths}/${WITCH_TRIGGER_DEATHS}`);
       setText('hud-day', `D${state.day}·E${state.era} · ×${(state.pace || 0.35).toFixed(2)}` + (state.sanctuary && state.sanctuary.left > 0 ? ` · 🔮${Math.ceil(state.sanctuary.left)}s` : ''));
 
       const o2Bar = document.getElementById('hud-o2-bar');

@@ -201,6 +201,19 @@
           addPopup('🏥 Hospital Built!', x, y, '#fda4af');
           toast(`🏥 Hospital built (${HOSPITAL_BED_CAP} beds, 4🌾 per pup). Shelter sick pups, then press V or right-click / long-press the Hospital to heal.`, 7000);
         }
+      } else if (state.tool === 'talisman') {
+        if (row < 1 || state.grid[row][col] !== 1 || state.rooms[row][col] || (state.talismans && state.talismans[row][col])) {
+          addPopup('Click an empty dug tunnel!', x, y, '#fca5a5');
+        } else if (state.food < TALISMAN_COST.food || state.dirt < TALISMAN_COST.dirt) {
+          addPopup(`Need ${TALISMAN_COST.food}🌾 & ${TALISMAN_COST.dirt}🧱!`, x, y, '#fca5a5');
+        } else {
+          state.food -= TALISMAN_COST.food;
+          state.dirt -= TALISMAN_COST.dirt;
+          state.talismans[row][col] = true;
+          sfx.playBuild();
+          spawnParticles(x, y, ['#fde047', '#f87171', '#ffffff'], 14, 0.95);
+          addPopup('📕 Talisman Book Placed!', x, y, '#fde047');
+        }
       } else if (state.tool === 'pack' || state.tool === 'flatten') {
         addPopup('Click a surface hole entrance to shape mounds!', x, layout.surfaceHeight - 12, '#fde68a');
       }

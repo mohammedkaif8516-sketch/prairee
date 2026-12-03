@@ -56,6 +56,13 @@
         highlightSelector: '[data-tool="hospital"]'
       },
       {
+        title: 'Step 8b: Place a Talisman Book Ward',
+        desc: 'If 10 pups die, a Dark Witch Sky summons Ghost Pups that march through tunnels toward Nurseries. Place a 📕 Talisman (key U, 20🌾 + 6🧱) in a tunnel to banish a Ghost Pup on contact.',
+        tool: 'talisman',
+        view: 'burrow',
+        highlightSelector: '[data-tool="talisman"]'
+      },
+      {
         title: 'Step 9: Send Pups Inside When a Storm Hits',
         desc: 'When rain starts, press B or tap 🏠 SHELTER. Pups spread across dry tunnel tiles (10/tile); if tunnels are full, excess pups remain outside.',
         tool: null,

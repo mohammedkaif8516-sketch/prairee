@@ -52,6 +52,30 @@
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, W, layout.surfaceHeight);
 
+      const wc = state.witchCycle || {};
+      const witchFade = wc.skyFade || 0;
+      if (witchFade > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = witchFade;
+        const wg = ctx.createLinearGradient(0, 0, 0, layout.surfaceHeight);
+        wg.addColorStop(0, '#06020d');
+        wg.addColorStop(0.52, '#240b4c');
+        wg.addColorStop(1, '#581c87');
+        ctx.fillStyle = wg;
+        ctx.fillRect(0, 0, W, layout.surfaceHeight);
+
+        for (let i = 0; i < 20; i++) {
+          const sx = (((i * 89 + state.time * (12 + (i % 4) * 4)) % (W + 40)) + (W + 40)) % (W + 40) - 20;
+          const sy = 12 + ((i * 37) % 100) / 100 * (layout.surfaceHeight - 24);
+          const tw = 0.35 + 0.65 * Math.abs(Math.sin(state.time * 3.1 + i));
+          ctx.fillStyle = i % 2 === 0 ? `rgba(232, 121, 249, ${tw * 0.75})` : `rgba(103, 232, 249, ${tw * 0.65})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, (i % 3 === 0) ? 2.0 : 1.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       const sanct = sanctuaryFactor();
       if (sanct > 0) {
         const pg = ctx.createLinearGradient(0, 0, 0, layout.surfaceHeight);
@@ -385,6 +409,8 @@
           const room = state.rooms[r][c];
           if (room) {
             drawIllustratedRoom(room, tx, ty, layout.tileW, layout.tileH, isRowSubmerged(r), getRoomEfficiency(r, c) < 1);
+          } else if (state.talismans && state.talismans[r][c]) {
+            drawTalismans();
           } else if (r > 0 && state.tileLoad && state.tileLoad[r][c] > 0) {
             const occ = state.tileLoad[r][c];
             ctx.save();
@@ -475,6 +501,8 @@
       }
       drawTrees();
       drawSpires();
+      drawTalismans();
+      drawWitchAndGhosts();
 
       // --- 3. REALISTIC VECTOR PRAIRIE DOGS ---
       const hasUnalarmedPredator = state.predators.some(p => !p.scared);
@@ -708,6 +736,8 @@
         valid = roomPlacementValid('hospital', row, col);
       } else if (state.tool === 'listen') {
         valid = roomPlacementValid('listen', row, col);
+      } else if (state.tool === 'talisman') {
+        valid = row >= 1 && state.grid[row][col] === 1 && !state.rooms[row][col] && !(state.talismans && state.talismans[row][col]);
       }
 
       ctx.save();

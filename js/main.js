@@ -228,7 +228,7 @@
         if (!state || state.paused) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const k = e.key.toLowerCase();
-        const keyTools = { a: 'dig', s: 'flatten', d: 'pack', f: 'nursery', g: 'toilet', h: 'listen', k: 'hospital' };
+        const keyTools = { a: 'dig', s: 'flatten', d: 'pack', f: 'nursery', g: 'toilet', h: 'listen', k: 'hospital', u: 'talisman' };
         if (keyTools[k]) { selectTool(keyTools[k]); return; }
         if (k === 't') { if (state && state.treeUnlocked) selectTool('tree'); else toast('🌳 Magical Trees unlock after you build 3 hospitals or 3 nurseries.', 4000); return; }
         if (k === 'r') { if (state && state.spireUnlocked) selectTool('spire'); else toast('🗼 Stone Lookout Spire unlocks once you reach 600🌾 food.', 4000); return; }
@@ -258,7 +258,7 @@
     // ============================================================================
     const SAVE_KEY = 'prairieWatchEndless_save_v1';
     const BEST_KEY = 'prairieWatchEndless_bestDay';
-    const TRANSIENT_KEYS = new Set(['popups', 'particles', 'sonarRings', 'airParticles', 'ambientMotes', 'hoverPos', 'rainDrops', 'drag', 'predators', 'lastAlarm', 'arrows', 'shoo', 'treeDrag', 'spireDrag', 'tileLoad']);
+    const TRANSIENT_KEYS = new Set(['popups', 'particles', 'sonarRings', 'airParticles', 'ambientMotes', 'hoverPos', 'rainDrops', 'drag', 'predators', 'lastAlarm', 'arrows', 'shoo', 'treeDrag', 'spireDrag', 'tileLoad', 'witchCycle']);
 
     function lsGet(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
     function lsSet(key, val) { try { window.localStorage.setItem(key, val); return true; } catch (e) { return false; } }
@@ -289,6 +289,12 @@
         if (!Array.isArray(sv.townGrid)) return false;
 
         Object.keys(sv).forEach(k => { if (!TRANSIENT_KEYS.has(k)) state[k] = sv[k]; });
+        if (!Array.isArray(state.talismans)) {
+          state.talismans = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+        }
+        if (!state.witchCycle) {
+          state.witchCycle = { cycleDeaths: 0, pendingTimer: 0, warned10s: false, active: false, timeLeft: 0, witch: null, ghosts: [], ghostSummoned: false, skyFade: 0 };
+        }
         if (typeof data.townGoal === 'number' && data.townGoal > 0) TOWN_GOAL = data.townGoal;
         if (typeof data.bestDay === 'number') bestDay = Math.max(bestDay, data.bestDay);
 

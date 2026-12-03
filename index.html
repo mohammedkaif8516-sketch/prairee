@@ -42,6 +42,8 @@
       </div>
       <div class="stat-pill" title="Colony level. Complete each level's goals to advance."><span>⭐</span><span id="hud-level">Lv 1</span></div>
       <div id="pill-gold" class="stat-pill" style="cursor:pointer" title="Gold coins. Tap to trade 25 🪙 for +20🌾, +10🧱 and to heal every pup."><span>🪙</span><span id="hud-gold">0</span></div>
+      <div class="stat-pill" title="Diamonds earned by defeating the Witch (+25 💎)"><span>💎</span><span id="hud-diamonds">0</span></div>
+      <div class="stat-pill" title="Pups lost since the last Witch cycle (10 triggers Dark Witch Sky after 25s)"><span>💀</span><span id="hud-deaths">0/10</span></div>
 
       <div class="meter-box" title="Burrow Oxygen. If it hits 0% the game ends! Keep two open exits whose mounds differ by 2+ levels (e.g. Lv.1 + Lv.3) for Bernoulli airflow.">
         <span style="color:#7dd3fc;">O₂</span>
@@ -167,6 +169,9 @@
       </button>
       <button class="game-btn tool-btn" data-tool="hospital" title="Hospital (10🌾, 5🧱, 4 beds). Cures sheltered sick pups for 4🌾 each.">
         🏥 Hospital ·10🌾 <span class="kh">K</span>
+      </button>
+      <button class="game-btn tool-btn" data-tool="talisman" title="Talisman Book (20🌾, 6🧱, key U): place in an empty dug tunnel to banish a Ghost Pup before it reaches a Nursery.">
+        📕 Talisman ·20🌾 <span class="kh">U</span>
       </button>
       <button id="btn-tree" class="game-btn tool-btn hidden" data-tool="tree" title="Magical Tree (25🌾, 12🧱), max 2. Shoots predators within 5 columns & recharges from purple sky.">
         🌳 0/2 ·25🌾 <span class="kh">T</span>

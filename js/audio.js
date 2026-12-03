@@ -134,6 +134,32 @@
         this.playTone(1567.98, 1174.66, 0.32, 'triangle', 0.08, 0.12);
       }
 
+      playWitchSkyStart() {
+        this.playTone(196.00, 98.00, 1.15, 'sawtooth', 0.09, 0);
+        this.playTone(277.18, 261.63, 0.85, 'triangle', 0.08, 0.12);
+        this.playTone(369.99, 349.23, 0.75, 'sine', 0.07, 0.28);
+      }
+
+      playGhostSummon() {
+        [587.33, 698.46, 880.00, 1046.50].forEach((freq, i) => {
+          this.playTone(freq, freq * 1.02, 0.35, 'sine', 0.06, i * 0.08);
+        });
+      }
+
+      playWitchHex() {
+        this.playTone(740, 220, 0.26, 'sawtooth', 0.11, 0);
+        this.playTone(440, 146.83, 0.30, 'triangle', 0.09, 0.06);
+      }
+
+      playWitchHit() {
+        this.playTone(880, 1244.51, 0.11, 'triangle', 0.10, 0);
+      }
+
+      playTalismanWard() {
+        this.playTone(587.33, 880.00, 0.14, 'sine', 0.12, 0);
+        this.playTone(880.00, 1318.51, 0.20, 'triangle', 0.11, 0.08);
+      }
+
       toggleMute() {
         this.muted = !this.muted;
         return this.muted;
