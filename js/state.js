@@ -14,6 +14,7 @@ const WITCH_TRIGGER_DEATHS = 10;
 const WITCH_SUMMON_DELAY = 25;
 const WITCH_WARN_BEFORE = 10;
 const WITCH_SKY_DURATION = 30;
+const WITCH_POST_BUFFER = 5; 
 // ---- Witch Sky pacing & FX tuning ----
 const WITCH_ENTRY_DUR = 5.0; // seconds she takes to glide in
 const WITCH_SWEEP_SPEED = 0.16; // was 0.45 (lower = slower patrol)
@@ -190,7 +191,7 @@ function initGame(skipTutorial = false) {
     spireUnlocked: false,
     spireDrag: null,
     sanctuary: { nextAt: SANCT_PERIOD, left: 0 },
-    witchCycle: {
+      witchCycle: {
       cycleDeaths: 0,
       pendingTimer: 0,
       warned10s: false,
@@ -200,6 +201,7 @@ function initGame(skipTutorial = false) {
       ghosts: [],
       ghostSummoned: false,
       skyFade: 0,
+      witchEndAt: 0,
     },
     o2WarnCd: 0,
     compostTimer: 0,
@@ -216,7 +218,7 @@ function initGame(skipTutorial = false) {
     entrances: [{ col: startCol, level: 1, plugged: false }],
     dogs: [],
     predators: [],
-    predatorSpawnTimer: 9.0,
+    predatorSpawnTimer: 4.0,
     lastAlarm: { type: null, time: 0 },
 
     sonarRings: [],

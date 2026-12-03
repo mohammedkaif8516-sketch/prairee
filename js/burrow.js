@@ -303,18 +303,10 @@
     function updateSanctuary(dt) {
       let sc = state.sanctuary;
       if (!sc) sc = state.sanctuary = { nextAt: (Math.floor(state.time / SANCT_PERIOD) + 1) * SANCT_PERIOD, left: 0 };
-        if (sc.left > 0) {
-    sc.warnedSec = null;
-    const protectedNow = sanctuaryProtecting();
-    const wc = state.witchCycle;
-    if (wc && (wc.active || wc.pendingTimer > 0)) {
-      sc.left = 0;
-      sc.nextAt = state.time + SANCT_PERIOD;
-      if (protectedNow && typeof sfx !== 'undefined' && sfx.playSanctuaryEnd) sfx.playSanctuaryEnd();
-      addPopup('🌑 Witch sky overrides sanctuary!', layout.width * 0.5, 60, '#c084fc');
-      return;
-    }
-    sc.left = Math.max(0, sc.left - dt);
+      if (sc.left > 0) {
+        sc.warnedSec = null;
+        const protectedNow = sanctuaryProtecting();
+        sc.left = Math.max(0, sc.left - dt);
         if (protectedNow && state.view === 'burrow') {
           sc.chimeCd = (sc.chimeCd || 0) - dt;
           if (sc.chimeCd <= 0) {

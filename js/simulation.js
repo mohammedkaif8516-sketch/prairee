@@ -877,8 +877,7 @@ function update(dt) {
       }
     }
     p.x += p.vx * speedFactor * dt * (p.scared ? 1 : pace);
-    if (!p.scared && sanctuaryProtecting() && sanctuaryZoneHit(p.x))
-      banishPredator(p);
+            if (!p.scared && sanctuaryProtecting() && !(state.witchCycle && (state.witchCycle.active || state.witchCycle.pendingTimer > 0)) && sanctuaryZoneHit(p.x)) banishPredator(p);
 
     if (!p.scared && !p.attacked) {
       state.dogs.forEach((dog) => {
@@ -1931,24 +1930,17 @@ function updateWitchCycle(dt) {
     return;
   }
 
-  wc.timeLeft = Math.max(0, wc.timeLeft - dt);
+    wc.timeLeft = Math.max(0, wc.timeLeft - dt);
   if (wc.timeLeft <= 0 || !wc.witch || wc.witch.hp <= 0) {
     if (wc.active && (!wc.witch || wc.witch.hp > 0)) {
       wc.cycleDeaths = 0;
       wc.pendingTimer = 0;
       wc.warned10s = false;
-      toast(
-        "🌅 Dark Witch Sky ended. Normal sky returns and death count resets to 0.",
-        6500,
-      );
-      addPopup(
-        "🌅 Normal sky · Deaths reset to 0",
-        layout.width * 0.5,
-        44,
-        "#fde68a",
-      );
+      toast('🌅 Dark Witch Sky ended. Normal sky returns and death count resets to 0.', 6500);
+      addPopup('🌅 Normal sky · Deaths reset to 0', layout.width * 0.5, 44, '#fde68a');
     }
     wc.active = false;
+    wc.witchEndAt = state.time;          
     wc.witch = null;
     wc.ghosts = [];
     wc.summon = null;
@@ -2029,18 +2021,21 @@ function updateWitchCycle(dt) {
     const nurseries = getNurseryTargets();
     const openEntrances = state.entrances.filter((e) => !e.plugged);
     const plan = [];
-    if (nurseries.length > 0 && openEntrances.length > 0) {
-      const count = Math.min(MAX_GHOST_PUPS, nurseries.length);
+    if (nurseries.length >= 2 && openEntrances.length > 0) {
+      const count = Math.min(MAX_GHOST_PUPS, Math.floor(nurseries.length / 2));
       for (let i = 0; i < count; i++) {
         const target = nurseries[i % nurseries.length];
-        const closestEnt = [...openEntrances].sort(
+        const sortedEnts = [...openEntrances].sort(
           (a, b) => Math.abs(a.col - target.c) - Math.abs(b.col - target.c),
-        )[0];
-        const path = findTunnelPathToNursery(
-          closestEnt.col,
-          target.r,
-          target.c,
         );
+        let path = null;
+        for (const ent of sortedEnts) {
+          const p = findTunnelPathToNursery(ent.col, target.r, target.c);
+          if (p && p.length > 0) {
+            path = p;
+            break;
+          }
+        }
         if (path && path.length > 0) {
           const randCol = Math.max(
             1,
