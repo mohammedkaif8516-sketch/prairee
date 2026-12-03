@@ -1160,368 +1160,568 @@
     }
 
     function updateWitchCycle(dt) {
-      if (!state.witchCycle) {
-        state.witchCycle = { cycleDeaths: 0, pendingTimer: 0, warned10s: false, active: false, timeLeft: 0, witch: null, ghosts: [], ghostSummoned: false };
-      }
-      const wc = state.witchCycle;
+  if (!state.witchCycle) {
+    state.witchCycle = { cycleDeaths: 0, pendingTimer: 0, warned10s: false, active: false, timeLeft: 0, witch: null, ghosts: [], ghostSummoned: false, skyFade: 0, fx: [], summon: null, flashT: 0, nextFlash: 3 };
+  }
+  const wc = state.witchCycle;
+  if (!wc.fx) wc.fx = [];
+  const targetFade = wc.active ? 1 : 0;
+  wc.skyFade = (wc.skyFade || 0) + (targetFade - (wc.skyFade || 0)) * Math.min(1, dt * 1.6);
 
-      if (wc.pendingTimer > 0 && !wc.active) {
-        wc.pendingTimer = Math.max(0, wc.pendingTimer - dt);
-        if (!wc.warned10s && wc.pendingTimer <= WITCH_WARN_BEFORE) {
-          wc.warned10s = true;
-          toast('⚠️ SHELTER ALL PUPS UNDERGROUND! Dark Witch Sky & Witch arrive in 10s—pups outside will be killed!', 8000);
-          addPopup('⚠️ SHELTER ALL PUPS UNDERGROUND!', layout.width * 0.5, 48, '#f87171');
+  if (wc.pendingTimer > 0 && !wc.active) {
+    wc.pendingTimer = Math.max(0, wc.pendingTimer - dt);
+    if (!wc.warned10s && wc.pendingTimer <= WITCH_WARN_BEFORE) {
+      wc.warned10s = true;
+      toast('⚠️ SHELTER ALL PUPS UNDERGROUND! Dark Witch Sky & Witch arrive in 10s—pups outside will be killed!', 8000);
+      addPopup('⚠️ SHELTER ALL PUPS UNDERGROUND!', layout.width * 0.5, 48, '#f87171');
+    }
+    // Omen: dark wisps creep in from the left during the warning
+    if (wc.warned10s && Math.random() < dt * 6) {
+      wc.fx.push({ type: 'wisp', x: -10, y: 20 + Math.random() * (layout.surfaceHeight - 40), vx: 30 + Math.random() * 40, vy: (Math.random() - 0.5) * 10, t: 0, dur: 2.2, r: 2 + Math.random() * 2, color: '#a855f7' });
+    }
+    if (wc.fx.length) {
+      wc.fx.forEach(f => { f.t += dt; if (f.type === 'wisp') { f.x += f.vx * dt; f.y += f.vy * dt; } });
+      wc.fx = wc.fx.filter(f => f.t < f.dur);
+    }
+    if (wc.pendingTimer <= 0) {
+      wc.active = true;
+      wc.timeLeft = WITCH_SKY_DURATION;
+      wc.ghostSummoned = false;
+      wc.ghosts = [];
+      wc.summon = null;
+      wc.fx = [];
+      wc.flashT = 0;
+      wc.nextFlash = 2.5;
+      wc.witch = {
+        x: -90, y: -40, startX: -90, startY: -40,
+        entryT: 0, appear: 0,
+        sweepPhase: -Math.PI / 2,
+        hp: WITCH_MAX_HP, maxHp: WITCH_MAX_HP,
+        attackCd: 3.0, phase: 0, hitFlash: 0,
+        castAnim: 0, castGlow: 0, casting: false, castWait: 0,
+        dir: 1, tilt: 0
+      };
+      wc.fx.push({ type: 'ring', x: layout.gridLeft + layout.tileW * 0.75, y: Math.max(36, layout.surfaceHeight - 56), t: 0, dur: 2.4, maxR: 120, color: '#c084fc' });
+      if (typeof sfx !== 'undefined' && sfx.playWitchSkyStart) sfx.playWitchSkyStart();
+      toast('🧙‍♀️ Dark Witch Sky! A Witch glides in on her broom and will summon up to 4 Ghost Pups toward Nurseries!', 8000);
+      addPopup('🧙‍♀️ DARK WITCH SKY!', layout.width * 0.5, 42, '#c084fc');
+    }
+    return;
+  }
+
+  if (!wc.active) { if (wc.fx.length) wc.fx.length = 0; return; }
+
+  wc.timeLeft = Math.max(0, wc.timeLeft - dt);
+  if (wc.timeLeft <= 0 || !wc.witch || wc.witch.hp <= 0) {
+    if (wc.active && (!wc.witch || wc.witch.hp > 0)) {
+      wc.cycleDeaths = 0;
+      wc.pendingTimer = 0;
+      wc.warned10s = false;
+      toast('🌅 Dark Witch Sky ended. Normal sky returns and death count resets to 0.', 6500);
+      addPopup('🌅 Normal sky · Deaths reset to 0', layout.width * 0.5, 44, '#fde68a');
+    }
+    wc.active = false;
+    wc.witch = null;
+    wc.ghosts = [];
+    wc.summon = null;
+    wc.fx = [];
+    return;
+  }
+
+  const w = wc.witch;
+  w.phase += dt * 2.6;
+  w.hitFlash = Math.max(0, (w.hitFlash || 0) - dt);
+  w.castAnim = Math.max(0, (w.castAnim || 0) - dt);
+  w.entryT = Math.min(1, (w.entryT || 0) + dt / WITCH_ENTRY_DUR);
+  w.appear = Math.min(1, w.entryT * 3);
+
+  // ---- Slow graceful patrol (slower still while casting) ----
+  w.sweepPhase += dt * WITCH_SWEEP_SPEED * (w.casting ? 0.3 : 1);
+  const spanW = Math.max(120, layout.gridWidth - layout.tileW * 1.5);
+  const patrolX = layout.gridLeft + layout.tileW * 0.75 + ((Math.sin(w.sweepPhase) + 1) * 0.5) * spanW;
+  const patrolY = Math.max(34, layout.surfaceHeight - 54 + Math.sin(w.phase * 0.8) * 7);
+  const prevX = w.x;
+  if (w.entryT < 1) {
+    const e = easeInOut(w.entryT);
+    w.x = w.startX + (patrolX - w.startX) * e;
+    w.y = w.startY + (patrolY - w.startY) * e - Math.sin(e * Math.PI) * 18;
+  } else {
+    w.x = patrolX; w.y = patrolY;
+  }
+  const vxNow = (w.x - prevX) / Math.max(dt, 0.001);
+  if (Math.abs(vxNow) > 3) w.dir = vxNow >= 0 ? 1 : -1;
+  w.tilt += (Math.max(-0.22, Math.min(0.22, vxNow / 160)) - w.tilt) * Math.min(1, dt * 3);
+  w.castGlow += ((w.casting ? 1 : 0) - w.castGlow) * Math.min(1, dt * 3.5);
+
+  // Broom trail: sparks + magic dust
+  if (!state.paused && Math.random() < dt * 22) {
+    state.particles.push({
+      x: w.x - w.dir * 24, y: w.y + 9 + (Math.random() - 0.5) * 4,
+      vx: -w.dir * (8 + Math.random() * 12), vy: 8 + Math.random() * 14,
+      size: 1.4 + Math.random() * 1.6,
+      color: Math.random() < 0.55 ? '#c084fc' : (Math.random() < 0.5 ? '#67e8f9' : '#fde047'),
+      life: 0.7, maxLife: 0.7
+    });
+  }
+  if (w.entryT < 1 && Math.random() < dt * 14) {
+    wc.fx.push({ type: 'wisp', x: w.x - w.dir * 20, y: w.y + 4, vx: -w.dir * 14, vy: -6 - Math.random() * 10, t: 0, dur: 1.2, r: 2.2, color: '#e879f9' });
+  }
+
+  // ---- Summoning ritual: arrive, pause, raise hands, ghosts appear one by one ----
+  if (w.entryT >= 1) w.castWait += dt;
+  if (!wc.ghostSummoned && w.entryT >= 1 && w.castWait >= WITCH_CAST_WAIT) {
+    wc.ghostSummoned = true;
+    const nurseries = getNurseryTargets();
+    const openEntrances = state.entrances.filter(e => !e.plugged);
+    const plan = [];
+    if (nurseries.length > 0 && openEntrances.length > 0) {
+      const count = Math.min(MAX_GHOST_PUPS, nurseries.length);
+      for (let i = 0; i < count; i++) {
+        const target = nurseries[i % nurseries.length];
+        const closestEnt = [...openEntrances].sort((a, b) => Math.abs(a.col - target.c) - Math.abs(b.col - target.c))[0];
+        const path = findTunnelPathToNursery(closestEnt.col, target.r, target.c);
+        if (path && path.length > 0) {
+          const randCol = Math.max(1, Math.min(COLS - 2, Math.floor(Math.random() * COLS)));
+          plan.push({
+            target, path,
+            gx: layout.gridLeft + (randCol + 0.5) * layout.tileW,
+            gy: Math.max(30, layout.surfaceHeight - 30 - Math.random() * 18),
+            spawnAt: GHOST_RUNE_WARMUP + plan.length * GHOST_SPAWN_GAP,
+            warmed: false, spawned: false
+          });
         }
-        if (wc.pendingTimer <= 0) {
-          wc.active = true;
-          wc.timeLeft = WITCH_SKY_DURATION;
-          wc.ghostSummoned = false;
-          wc.ghosts = [];
-          wc.witch = {
-            x: layout.gridLeft + layout.tileW * 0.75,
-            y: Math.max(36, layout.surfaceHeight - 54),
-            hp: WITCH_MAX_HP,
-            maxHp: WITCH_MAX_HP,
-            attackCd: 1.5,
-            phase: 0
-          };
-          toast('🧙‍♀️ Dark Witch Sky (30s)! A Witch enters on her broom and summons up to 4 Ghost Pups toward Nurseries!', 8000);
-          addPopup('🧙‍♀️ DARK WITCH SKY!', layout.width * 0.5, 42, '#c084fc');
-        }
-        return;
       }
+    }
+    if (plan.length) {
+      wc.summon = { clock: 0, plan, endAt: plan[plan.length - 1].spawnAt + 0.9 };
+      w.casting = true;
+      w.castAnim = 1.2;
+      addPopup('🔮 The Witch raises her hands...', w.x, w.y - 26, '#f0abfc');
+    }
+  }
 
-      if (!wc.active) return;
-
-      wc.timeLeft = Math.max(0, wc.timeLeft - dt);
-      if (wc.timeLeft <= 0 || !wc.witch || wc.witch.hp <= 0) {
-        if (wc.active && (!wc.witch || wc.witch.hp > 0)) {
-          wc.cycleDeaths = 0;
-          wc.pendingTimer = 0;
-          wc.warned10s = false;
-          toast('🌅 Dark Witch Sky ended (30s). Normal sky returns and death count resets to 0.', 6500);
-          addPopup('🌅 Normal sky · Deaths reset to 0', layout.width * 0.5, 44, '#fde68a');
-        }
-        wc.active = false;
-        wc.witch = null;
-        wc.ghosts = [];
-        return;
+  if (wc.summon) {
+    const s = wc.summon;
+    s.clock += dt;
+    const hands = witchHandPositions(w);
+    s.plan.forEach((p, idx) => {
+      if (!p.warmed && s.clock >= p.spawnAt - GHOST_RUNE_WARMUP) {
+        p.warmed = true;
+        wc.fx.push({ type: 'rune', x: p.gx, y: p.gy, t: 0, dur: GHOST_RUNE_WARMUP + 1.1, r: 26 });
+        const h = hands[idx % 2];
+        wc.fx.push({ type: 'ring', x: h.x, y: h.y, t: 0, dur: 0.7, maxR: 22, color: '#f0abfc' });
       }
-
-      const w = wc.witch;
-      w.phase += dt * 4.5;
-      const spanW = Math.max(120, layout.gridWidth - layout.tileW * 1.5);
-      w.x = layout.gridLeft + layout.tileW * 0.75 + ((Math.sin(state.time * 0.45) + 1) * 0.5) * spanW;
-      w.y = Math.max(34, layout.surfaceHeight - 54 + Math.sin(w.phase * 0.8) * 7);
-
-      if (!wc.ghostSummoned) {
-        wc.ghostSummoned = true;
-        const nurseries = getNurseryTargets();
-        const openEntrances = state.entrances.filter(e => !e.plugged);
-        if (nurseries.length > 0 && openEntrances.length > 0) {
-          const count = Math.min(MAX_GHOST_PUPS, nurseries.length);
-          for (let i = 0; i < count; i++) {
-            const target = nurseries[i % nurseries.length];
-            const closestEnt = [...openEntrances].sort((a, b) => Math.abs(a.col - target.c) - Math.abs(b.col - target.c))[0];
-            const path = findTunnelPathToNursery(closestEnt.col, target.r, target.c);
-            if (path && path.length > 0) {
-              const randCol = Math.max(1, Math.min(COLS - 2, Math.floor(Math.random() * COLS)));
-              wc.ghosts.push({
-                id: Math.random(),
-                x: layout.gridLeft + (randCol + 0.5) * layout.tileW,
-                y: Math.max(24, layout.surfaceHeight - 26 - Math.random() * 24),
-                path,
-                stepIdx: 0,
-                targetNursery: target,
-                speed: 2.3 + Math.random() * 0.7
-              });
-            }
-          }
-          if (wc.ghosts.length > 0) {
-            addPopup(`👻 Witch summoned ${wc.ghosts.length} Ghost Pups!`, w.x, w.y - 20, '#a5f3fc');
-          }
-        }
-      }
-
-      w.attackCd = Math.max(0, (w.attackCd || 0) - dt);
-      if (w.attackCd <= 0) {
-        const witchCol = Math.floor((w.x - layout.gridLeft) / layout.tileW);
-        const exposedPups = state.dogs.filter(d => {
-          if (d.role !== 'forager' || d.state === 'hiding' || d.y > 0.2) return false;
-          const dCol = Math.floor((layout.gridLeft + d.x * layout.tileW - layout.gridLeft) / layout.tileW);
-          return Math.abs(dCol - witchCol) <= WITCH_RANGE_COLS;
+      if (!p.spawned && s.clock >= p.spawnAt) {
+        p.spawned = true;
+        w.castAnim = 0.8;
+        spawnParticles(p.gx, p.gy, ['#67e8f9', '#e0f2fe', '#c084fc', '#ffffff'], 18, 0.8);
+        wc.fx.push({ type: 'ring', x: p.gx, y: p.gy, t: 0, dur: 1.0, maxR: 48, color: '#67e8f9' });
+        wc.ghosts.push({
+          id: Math.random(), x: p.gx, y: p.gy, path: p.path, stepIdx: 0, targetNursery: p.target,
+          speed: GHOST_SPEED_MIN + Math.random() * GHOST_SPEED_VAR,
+          bobPhase: Math.random() * Math.PI * 2,
+          appear: 0, moveMul: 0, trailCd: 0
         });
-        if (exposedPups.length > 0) {
-          w.attackCd = 1.6;
-          const victim = exposedPups[0];
-          const vx = layout.gridLeft + victim.x * layout.tileW;
-          const vy = layout.surfaceHeight - 10;
-          spawnParticles(vx, vy, ['#c084fc', '#ef4444', '#ffffff'], 14, 0.9);
-          addPopup('⚡ Witch cursed an exposed pup!', vx, vy - 18, '#f87171');
-          state.dogs = state.dogs.filter(d => d.id !== victim.id);
-          state.stats.deaths = (state.stats.deaths || 0) + 1;
-          state.streak = 0;
-        }
+        if (typeof sfx !== 'undefined' && sfx.playGhostSummon) sfx.playGhostSummon();
+        if (wc.ghosts.length === s.plan.length) addPopup(`👻 Witch summoned ${wc.ghosts.length} Ghost Pups!`, w.x, w.y - 26, '#a5f3fc');
       }
+    });
+    if (s.clock >= s.endAt) { w.casting = false; wc.summon = null; }
+  }
 
-      // Structures outside Witch's 3-col range shoot at her (alarm sentinel never attacks Witch)
-      (state.trees || []).forEach(t => {
-        const tx = layout.gridLeft + t.x * layout.tileW;
-        if (isWitchSuppressingStructure(tx)) return;
-        t.witchCd = Math.max(0, (t.witchCd || 0) - dt);
-        if (t.witchCd <= 0 && (t.magicPower === undefined || t.magicPower > 0)) {
-          t.witchCd = 2.4;
-          fireStructureArrowAtWitch(tx, layout.surfaceHeight - 54, '#c4b5fd');
-        }
-      });
+  // ---- Hex attack (bolt drawn as an FX in the draw function) ----
+  w.attackCd = Math.max(0, (w.attackCd || 0) - dt);
+  if (w.attackCd <= 0 && w.entryT >= 0.95) {
+    const witchCol = Math.floor((w.x - layout.gridLeft) / layout.tileW);
+    const exposedPups = state.dogs.filter(d => {
+      if (d.role !== 'forager' || d.state === 'hiding' || d.y > 0.2) return false;
+      const dCol = Math.floor(d.x);
+      return Math.abs(dCol - witchCol) <= WITCH_RANGE_COLS;
+    });
+    if (exposedPups.length > 0) {
+      w.attackCd = 2.4;
+      w.castAnim = 0.9;
+      const victim = exposedPups[0];
+      const vx = layout.gridLeft + victim.x * layout.tileW;
+      const vy = layout.surfaceHeight - 10;
+      const h = witchHandPositions(w)[1];
+      wc.fx.push({ type: 'bolt', x1: h.x, y1: h.y, x2: vx, y2: vy - 8, t: 0, dur: 0.45, seed: Math.random() * 100 });
+      if (typeof sfx !== 'undefined' && sfx.playWitchHex) sfx.playWitchHex();
+      spawnParticles(vx, vy, ['#c084fc', '#ef4444', '#ffffff'], 14, 0.9);
+      addPopup('⚡ Witch hexed an exposed pup!', vx, vy - 18, '#f87171');
+      state.dogs = state.dogs.filter(d => d.id !== victim.id);
+      if (typeof recordPupDeath === 'function') recordPupDeath();
+      else state.stats.deaths = (state.stats.deaths || 0) + 1;
+      state.streak = 0;
+    }
+  }
 
-      (state.spires || []).forEach(s => {
-        const sx = layout.gridLeft + s.x * layout.tileW;
-        if (isWitchSuppressingStructure(sx)) return;
-        s.witchCd = Math.max(0, (s.witchCd || 0) - dt);
-        if (s.witchCd <= 0 && (s.energy === undefined || s.energy > 0)) {
-          s.witchCd = 2.2;
-          fireStructureArrowAtWitch(sx, layout.surfaceHeight - 74, '#fbbf24');
-        }
-      });
+  // ---- Structures outside the Witch's range shoot at her (only once she's on screen) ----
+  if (w.entryT >= 0.5) {
+    (state.trees || []).forEach(t => {
+      const tx = layout.gridLeft + t.x * layout.tileW;
+      if (isWitchSuppressingStructure(tx)) return;
+      t.witchCd = Math.max(0, (t.witchCd || 0) - dt);
+      if (t.witchCd <= 0 && (t.magicPower === undefined || t.magicPower > 0)) {
+        t.witchCd = 2.4;
+        fireStructureArrowAtWitch(tx, layout.surfaceHeight - 54, '#c4b5fd');
+      }
+    });
+    (state.spires || []).forEach(s => {
+      const sx = layout.gridLeft + s.x * layout.tileW;
+      if (isWitchSuppressingStructure(sx)) return;
+      s.witchCd = Math.max(0, (s.witchCd || 0) - dt);
+      if (s.witchCd <= 0 && (s.energy === undefined || s.energy > 0)) {
+        s.witchCd = 2.2;
+        fireStructureArrowAtWitch(sx, layout.surfaceHeight - 74, '#fbbf24');
+      }
+    });
+  }
 
-      const survivingGhosts = [];
-      wc.ghosts.forEach(g => {
-        g.bobPhase = (g.bobPhase || 0) + dt * 5.2;
-        const node = g.path[g.stepIdx];
-        if (!node) return;
-        const goalX = layout.gridLeft + (node.c + 0.5) * layout.tileW;
-        const goalY = node.r === 0 && g.stepIdx === 0 && Math.abs(g.x - goalX) > layout.tileW * 0.6
-          ? Math.max(24, layout.surfaceHeight - 24)
-          : (node.r === 0 ? layout.surfaceHeight + 4 : layout.gridTop + (node.r + 0.5) * layout.tileH);
+  // ---- Ghost pups: materialize, then follow tunnel path (your original logic + moveMul) ----
+  const survivingGhosts = [];
+  wc.ghosts.forEach(g => {
+    if (g.appear === undefined) { g.appear = 1; g.moveMul = 1; g.trailCd = 0; }
+    g.appear = Math.min(1, g.appear + dt / GHOST_FADE_IN);
+    g.moveMul = easeInOut(Math.max(0, (g.appear - 0.55) / 0.45)); // can't move until mostly solid
+    g.bobPhase = (g.bobPhase || 0) + dt * 2.4;
+    g.trailCd -= dt;
+    if (g.trailCd <= 0 && g.appear > 0.3) {
+      g.trailCd = 0.1;
+      wc.fx.push({ type: 'wisp', x: g.x + (Math.random() - 0.5) * 6, y: g.y + 4, vx: (Math.random() - 0.5) * 6, vy: 6 + Math.random() * 8, t: 0, dur: 0.9, r: 1.8 + Math.random() * 1.4, color: Math.random() < 0.6 ? '#a5f3fc' : '#c4b5fd' });
+    }
 
-        const dx = goalX - g.x;
-        const dy = goalY - g.y;
-        const dist = Math.hypot(dx, dy);
-        const moveStep = g.speed * layout.tileW * dt;
+    const node = g.path[g.stepIdx];
+    if (!node) return;
+    const goalX = layout.gridLeft + (node.c + 0.5) * layout.tileW;
+    const goalY = node.r === 0 && g.stepIdx === 0 && Math.abs(g.x - goalX) > layout.tileW * 0.6
+      ? Math.max(24, layout.surfaceHeight - 24)
+      : (node.r === 0 ? layout.surfaceHeight + 4 : layout.gridTop + (node.r + 0.5) * layout.tileH);
 
-        if (dist <= Math.max(4, moveStep)) {
-          g.x = goalX;
-          g.y = goalY;
+    const dx = goalX - g.x;
+    const dy = goalY - g.y;
+    const dist = Math.hypot(dx, dy);
+    const moveStep = g.speed * g.moveMul * layout.tileW * dt;
 
-          if (state.talismans && state.talismans[node.r] && state.talismans[node.r][node.c]) {
+    if (dist <= Math.max(4, moveStep) && g.moveMul > 0) {
+      g.x = goalX;
+      g.y = goalY;
+
+      if (state.talismans && state.talismans[node.r] && state.talismans[node.r][node.c]) {
         state.talismans[node.r][node.c] = false;
         if (typeof sfx !== 'undefined' && sfx.playTalismanWard) sfx.playTalismanWard();
         spawnParticles(g.x, g.y, ['#fde047', '#67e8f9', '#f59e0b', '#ffffff'], 22, 1.05);
+        wc.fx.push({ type: 'ring', x: g.x, y: g.y, t: 0, dur: 0.9, maxR: 40, color: '#fde047' });
         addPopup('📕 Talisman sealed Ghost! Both vanish', g.x, g.y - 12, '#fde047');
         return;
       }
 
-          if (node.r === g.targetNursery.r && node.c === g.targetNursery.c) {
-            if (state.rooms[node.r][node.c] === 'nursery') {
-              state.rooms[node.r][node.c] = null;
-              recalculateAirflow();
-              spawnParticles(g.x, g.y, ['#a855f7', '#78350f', '#fca5a5'], 18, 0.95);
-              addPopup('👻 Ghost Pup destroyed a Nursery!', g.x, g.y - 12, '#f87171');
-              toast('👻 A Ghost Pup reached and destroyed a Nursery! Place a 📕 Talisman (U) in a tunnel before Nurseries to stop them.', 6500);
-            }
-            return;
-          }
-
-          g.stepIdx = Math.min(g.path.length - 1, g.stepIdx + 1);
-        } else {
-          g.x += (dx / dist) * moveStep;
-          g.y += (dy / dist) * moveStep;
+      if (node.r === g.targetNursery.r && node.c === g.targetNursery.c) {
+        if (state.rooms[node.r][node.c] === 'nursery') {
+          state.rooms[node.r][node.c] = null;
+          recalculateAirflow();
+          spawnParticles(g.x, g.y, ['#a855f7', '#78350f', '#fca5a5'], 18, 0.95);
+          wc.fx.push({ type: 'ring', x: g.x, y: g.y, t: 0, dur: 1.0, maxR: 52, color: '#f87171' });
+          addPopup('👻 Ghost Pup destroyed a Nursery!', g.x, g.y - 12, '#f87171');
+          toast('👻 A Ghost Pup reached and destroyed a Nursery! Place a 📕 Talisman (U) in a tunnel before Nurseries to stop them.', 6500);
         }
-
-        survivingGhosts.push(g);
-      });
-      wc.ghosts = survivingGhosts;
-    }
-
-    function drawWitchAndGhosts() {
-      const wc = state && state.witchCycle;
-      if (!wc || !wc.active) return;
-
-      if (wc.witch && wc.witch.hp > 0) {
-        const w = wc.witch;
-        const dir = w.dir || 1;
-        const rangePx = layout.tileW * (WITCH_RANGE_COLS + 0.5);
-        const pulse = 0.88 + 0.12 * Math.sin(state.time * 5);
-
-        ctx.save();
-        const zoneGrad = ctx.createLinearGradient(0, 0, 0, layout.surfaceHeight);
-        zoneGrad.addColorStop(0, 'rgba(147, 51, 234, 0.24)');
-        zoneGrad.addColorStop(0.75, 'rgba(217, 70, 239, 0.12)');
-        zoneGrad.addColorStop(1, 'rgba(239, 68, 68, 0.22)');
-        ctx.fillStyle = zoneGrad;
-        ctx.fillRect(w.x - rangePx, 0, rangePx * 2, layout.surfaceHeight);
-
-        ctx.strokeStyle = 'rgba(232, 121, 249, 0.45)';
-        ctx.setLineDash([5, 5]);
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(w.x - rangePx, 8);
-        ctx.lineTo(w.x - rangePx, layout.surfaceHeight);
-        ctx.moveTo(w.x + rangePx, 8);
-        ctx.lineTo(w.x + rangePx, layout.surfaceHeight);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        ctx.translate(w.x, w.y);
-
-        const aura = ctx.createRadialGradient(0, -4, 3, 0, -4, 32 * pulse);
-        aura.addColorStop(0, w.hitFlash > 0 ? 'rgba(255, 255, 255, 0.75)' : 'rgba(192, 132, 252, 0.42)');
-        aura.addColorStop(0.6, 'rgba(107, 33, 168, 0.16)');
-        aura.addColorStop(1, 'rgba(59, 7, 100, 0)');
-        ctx.fillStyle = aura;
-        ctx.beginPath();
-        ctx.arc(0, -4, 32 * pulse, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.scale(dir, 1);
-
-        ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 3.4;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-22, 10);
-        ctx.lineTo(19, 6);
-        ctx.stroke();
-
-        ctx.fillStyle = '#fbbf24';
-        ctx.fillRect(-19, 8.2, 2.2, 3.4);
-
-        ctx.fillStyle = '#d97706';
-        ctx.beginPath();
-        ctx.moveTo(-21, 10);
-        ctx.lineTo(-31, 5.5);
-        ctx.lineTo(-28, 10.5);
-        ctx.lineTo(-32, 14.5);
-        ctx.lineTo(-21, 11.5);
-        ctx.closePath();
-        ctx.fill();
-
-        const cloakGrad = ctx.createLinearGradient(0, -6, -6, 10);
-        cloakGrad.addColorStop(0, w.hitFlash > 0 ? '#ffffff' : '#6b21a8');
-        cloakGrad.addColorStop(1, '#2e1065');
-        ctx.fillStyle = cloakGrad;
-        ctx.beginPath();
-        ctx.moveTo(-5, -5);
-        ctx.quadraticCurveTo(-11, 4, -8, 10);
-        ctx.lineTo(6, 9);
-        ctx.quadraticCurveTo(7, 1, 4, -5);
-        ctx.closePath();
-        ctx.fill();
-
-        const wandLift = (w.castAnim || 0) > 0 ? -6 : 0;
-        ctx.strokeStyle = '#f5d0fe';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(4, -2);
-        ctx.lineTo(13, -11 + wandLift);
-        ctx.stroke();
-        ctx.fillStyle = '#67e8f9';
-        ctx.beginPath();
-        ctx.arc(14, -12 + wandLift, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = w.hitFlash > 0 ? '#ffffff' : '#f3e8ff';
-        ctx.beginPath();
-        ctx.arc(2, -9.5, 4.8, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#f43f5e';
-        ctx.beginPath();
-        ctx.arc(4.2, -9.8, 1.35, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#2e1065';
-        ctx.beginPath();
-        ctx.ellipse(1, -13, 10.5, 2.4, -0.06, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(-6, -13);
-        ctx.quadraticCurveTo(-2, -23, 1, -29);
-        ctx.quadraticCurveTo(5, -21, 7.5, -13);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#c084fc';
-        ctx.fillRect(-5.2, -15.2, 12.2, 2.2);
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 1.1;
-        ctx.strokeRect(1.5, -15.5, 3, 2.8);
-
-        ctx.scale(dir, 1);
-
-        const bw = 42;
-        ctx.fillStyle = 'rgba(15, 7, 28, 0.85)';
-        ctx.beginPath();
-        ctx.roundRect(-bw / 2 - 2, -37, bw + 4, 7, 3.5);
-        ctx.fill();
-
-        const hpGrad = ctx.createLinearGradient(-bw / 2, 0, bw / 2, 0);
-        hpGrad.addColorStop(0, '#c084fc');
-        hpGrad.addColorStop(1, '#f472b6');
-        ctx.fillStyle = hpGrad;
-        ctx.beginPath();
-        ctx.roundRect(-bw / 2, -35.8, bw * Math.max(0, w.hp / w.maxHp), 4.6, 2.3);
-        ctx.fill();
-
-        ctx.fillStyle = '#f5d0fe';
-        ctx.font = '900 9px Nunito, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`🧙‍♀️ ${w.hp}/${w.maxHp} · ${Math.ceil(wc.timeLeft)}s`, 0, -42);
-        ctx.restore();
+        return;
       }
 
-      (wc.ghosts || []).forEach(g => {
-        const bob = Math.sin(g.bobPhase || state.time * 5) * 3;
-        const wave = Math.sin((g.bobPhase || state.time * 6) * 1.4) * 1.6;
-        ctx.save();
-        ctx.globalAlpha = 0.84;
-        ctx.translate(g.x, g.y + bob);
-
-        const wispGlow = ctx.createRadialGradient(0, -3, 1, 0, -3, 15);
-        wispGlow.addColorStop(0, 'rgba(165, 243, 252, 0.55)');
-        wispGlow.addColorStop(0.55, 'rgba(168, 85, 247, 0.24)');
-        wispGlow.addColorStop(1, 'rgba(103, 232, 249, 0)');
-        ctx.fillStyle = wispGlow;
-        ctx.beginPath();
-        ctx.arc(0, -3, 15, 0, Math.PI * 2);
-        ctx.fill();
-
-        const bodyGrad = ctx.createLinearGradient(0, -12, 0, 6);
-        bodyGrad.addColorStop(0, '#e0f2fe');
-        bodyGrad.addColorStop(0.65, '#bae6fd');
-        bodyGrad.addColorStop(1, 'rgba(192, 132, 252, 0.2)');
-        ctx.fillStyle = bodyGrad;
-        ctx.beginPath();
-        ctx.arc(0, -5, 7.5, Math.PI, 0);
-        ctx.lineTo(7.5, 2);
-        ctx.quadraticCurveTo(5 + wave, 6, 3.5, 2.5);
-        ctx.quadraticCurveTo(1.5 - wave, 7, 0, 3);
-        ctx.quadraticCurveTo(-2 + wave, 7, -3.5, 2.5);
-        ctx.quadraticCurveTo(-5.5 - wave, 6, -7.5, 2);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#bae6fd';
-        ctx.beginPath();
-        ctx.ellipse(-4.5, -11.5, 1.8, 2.6, -0.25, 0, Math.PI * 2);
-        ctx.ellipse(2.5, -11.5, 1.8, 2.6, 0.25, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#0f172a';
-        ctx.beginPath();
-        ctx.arc(-2, -6, 1.8, 0, Math.PI * 2);
-        ctx.arc(3.2, -6, 1.8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#67e8f9';
-        ctx.beginPath();
-        ctx.arc(-1.7, -6.3, 0.65, 0, Math.PI * 2);
-        ctx.arc(3.5, -6.3, 0.65, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.restore();
-      });
+      g.stepIdx = Math.min(g.path.length - 1, g.stepIdx + 1);
+    } else if (dist > 0) {
+      g.x += (dx / dist) * moveStep;
+      g.y += (dy / dist) * moveStep;
     }
+
+    survivingGhosts.push(g);
+  });
+  wc.ghosts = survivingGhosts;
+
+  // ---- Ambient sky: lightning flashes ----
+  wc.flashT = Math.max(0, (wc.flashT || 0) - dt);
+  wc.nextFlash -= dt;
+  if (wc.nextFlash <= 0) { wc.flashT = 0.4; wc.nextFlash = 4 + Math.random() * 5; }
+
+  // ---- FX integration ----
+  wc.fx.forEach(f => {
+    f.t += dt;
+    if (f.type === 'wisp') { f.x += f.vx * dt; f.y += f.vy * dt; }
+  });
+  wc.fx = wc.fx.filter(f => f.t < f.dur);
+}
+
+   function drawWitchAndGhosts() {
+  const wc = state && state.witchCycle;
+  if (!wc) return;
+  const t = state.time;
+
+  // Omen wisps during the pre-arrival warning
+  if (!wc.active) {
+    (wc.fx || []).forEach(f => {
+      if (f.type !== 'wisp') return;
+      const p = Math.min(1, f.t / f.dur);
+      ctx.save();
+      ctx.globalAlpha = Math.sin(p * Math.PI) * 0.7;
+      ctx.fillStyle = f.color;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+    return;
+  }
+
+  // ---- Sky: drifting fog + lightning flash ----
+  ctx.save();
+  const fogA = 0.16 * (wc.skyFade || 0);
+  for (let i = 0; i < 3; i++) {
+    const fy = layout.surfaceHeight - 14 - i * 22;
+    const off = (t * (6 + i * 3) + i * 160) % (layout.width + 240) - 120;
+    const fg = ctx.createRadialGradient(off, fy, 4, off, fy, 150);
+    fg.addColorStop(0, `rgba(168, 85, 247, ${fogA})`);
+    fg.addColorStop(1, 'rgba(88, 28, 135, 0)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(off - 150, fy - 40, 300, 80);
+  }
+  if (wc.flashT > 0) {
+    ctx.fillStyle = `rgba(233, 213, 255, ${Math.min(0.28, wc.flashT * 0.8) * Math.abs(Math.sin(wc.flashT * 28))})`;
+    ctx.fillRect(0, 0, layout.width, layout.surfaceHeight);
+  }
+  ctx.restore();
+
+  // ---- Summoning beams from her hands to each opening rune ----
+  if (wc.witch && wc.summon) {
+    const hands = witchHandPositions(wc.witch);
+    wc.summon.plan.forEach((p, idx) => {
+      if (!p.warmed || p.spawned) return;
+      const h = hands[idx % 2];
+      const prog = Math.min(1, (wc.summon.clock - (p.spawnAt - GHOST_RUNE_WARMUP)) / GHOST_RUNE_WARMUP);
+      const cx = (h.x + p.gx) * 0.5, cy = Math.min(h.y, p.gy) - 20;
+      ctx.save();
+      ctx.globalAlpha = 0.25 + 0.5 * prog;
+      ctx.strokeStyle = '#f0abfc'; ctx.lineWidth = 1.6; ctx.setLineDash([4, 5]); ctx.lineDashOffset = -t * 40;
+      ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.quadraticCurveTo(cx, cy, p.gx, p.gy); ctx.stroke();
+      ctx.setLineDash([]);
+      for (let k = 0; k < 3; k++) {
+        const u = (t * 0.9 + k / 3 + idx * 0.2) % 1, iu = 1 - u;
+        const bx = iu * iu * h.x + 2 * iu * u * cx + u * u * p.gx;
+        const by = iu * iu * h.y + 2 * iu * u * cy + u * u * p.gy;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    });
+  }
+
+  // ---- FX: runes, rings, wisps, bolts ----
+  (wc.fx || []).forEach(f => {
+    const p = Math.min(1, f.t / f.dur);
+    ctx.save();
+    if (f.type === 'rune') {
+      const grow = easeOutCubic(Math.min(1, p * 2.2));
+      const a = Math.sin(p * Math.PI) * 0.95;
+      const r = f.r * grow;
+      ctx.globalAlpha = a;
+      ctx.translate(f.x, f.y);
+      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 1.4);
+      glow.addColorStop(0, 'rgba(165, 243, 252, 0.45)'); glow.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, r * 1.4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#e9d5ff'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([3, 4]); ctx.strokeStyle = '#67e8f9';
+      ctx.save(); ctx.rotate(-t * 1.6); ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      ctx.setLineDash([]);
+      ctx.save(); ctx.rotate(t * 1.1); ctx.strokeStyle = '#f0abfc'; ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const ang = -Math.PI / 2 + (i * 4 * Math.PI) / 5;
+        const px = Math.cos(ang) * r * 0.7, py = Math.sin(ang) * r * 0.7;
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      }
+      ctx.closePath(); ctx.stroke(); ctx.restore();
+    } else if (f.type === 'ring') {
+      ctx.globalAlpha = (1 - p) * 0.85;
+      ctx.strokeStyle = f.color; ctx.lineWidth = 2.4 * (1 - p) + 0.5;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.maxR * easeOutCubic(p), 0, Math.PI * 2); ctx.stroke();
+    } else if (f.type === 'wisp') {
+      ctx.globalAlpha = Math.sin(p * Math.PI) * 0.8;
+      ctx.fillStyle = f.color;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (1 - p * 0.5), 0, Math.PI * 2); ctx.fill();
+    } else if (f.type === 'bolt') {
+      ctx.globalAlpha = 1 - p;
+      const segs = 7;
+      for (const [lw, col] of [[5, 'rgba(192,132,252,0.5)'], [1.8, '#ffffff']]) {
+        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(f.x1, f.y1);
+        for (let i = 1; i <= segs; i++) {
+          const u = i / segs;
+          const jx = i === segs ? 0 : Math.sin(f.seed + i * 12.9 + Math.floor(t * 30)) * 7;
+          const jy = i === segs ? 0 : Math.cos(f.seed + i * 7.3 + Math.floor(t * 30)) * 7;
+          ctx.lineTo(f.x1 + (f.x2 - f.x1) * u + jx, f.y1 + (f.y2 - f.y1) * u + jy);
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  });
+
+  // ---- Witch ----
+  if (wc.witch && wc.witch.hp > 0) {
+    const w = wc.witch;
+    const dir = w.dir || 1;
+    const rangePx = layout.tileW * (WITCH_RANGE_COLS + 0.5);
+    const pulse = 0.88 + 0.12 * Math.sin(t * 5);
+    const cast = w.castGlow || 0;
+    const ap = w.appear === undefined ? 1 : w.appear;
+
+    ctx.save();
+    ctx.globalAlpha = ap;
+
+    if (w.entryT >= 0.9) { // danger zone only once she's in position
+      const zoneGrad = ctx.createLinearGradient(0, 0, 0, layout.surfaceHeight);
+      zoneGrad.addColorStop(0, 'rgba(147, 51, 234, 0.24)');
+      zoneGrad.addColorStop(0.75, 'rgba(217, 70, 239, 0.12)');
+      zoneGrad.addColorStop(1, 'rgba(239, 68, 68, 0.22)');
+      ctx.fillStyle = zoneGrad;
+      ctx.fillRect(w.x - rangePx, 0, rangePx * 2, layout.surfaceHeight);
+      ctx.strokeStyle = 'rgba(232, 121, 249, 0.45)'; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(w.x - rangePx, 8); ctx.lineTo(w.x - rangePx, layout.surfaceHeight);
+      ctx.moveTo(w.x + rangePx, 8); ctx.lineTo(w.x + rangePx, layout.surfaceHeight);
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    ctx.translate(w.x, w.y);
+    ctx.rotate(w.tilt || 0);
+
+    const auraR = (32 + cast * 16) * pulse;
+    const aura = ctx.createRadialGradient(0, -4, 3, 0, -4, auraR);
+    aura.addColorStop(0, w.hitFlash > 0 ? 'rgba(255,255,255,0.75)' : `rgba(192, 132, 252, ${0.42 + cast * 0.25})`);
+    aura.addColorStop(0.6, 'rgba(107, 33, 168, 0.16)');
+    aura.addColorStop(1, 'rgba(59, 7, 100, 0)');
+    ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, -4, auraR, 0, Math.PI * 2); ctx.fill();
+
+    ctx.scale(dir, 1);
+
+    // broom (bristles flutter)
+    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-22, 10); ctx.lineTo(19, 6); ctx.stroke();
+    ctx.fillStyle = '#fbbf24'; ctx.fillRect(-19, 8.2, 2.2, 3.4);
+    const flutter = Math.sin(t * 14) * 1.4;
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.moveTo(-21, 10); ctx.lineTo(-31, 5.5 + flutter); ctx.lineTo(-28, 10.5);
+    ctx.lineTo(-32, 14.5 - flutter); ctx.lineTo(-21, 11.5); ctx.closePath(); ctx.fill();
+
+    // cloak with trailing flap
+    const flap = Math.sin(t * 6) * 2.2;
+    const cloakGrad = ctx.createLinearGradient(0, -6, -6, 10);
+    cloakGrad.addColorStop(0, w.hitFlash > 0 ? '#ffffff' : '#6b21a8'); cloakGrad.addColorStop(1, '#2e1065');
+    ctx.fillStyle = cloakGrad;
+    ctx.beginPath();
+    ctx.moveTo(-5, -5);
+    ctx.quadraticCurveTo(-11 - flap, 4, -9 - flap * 1.4, 11);
+    ctx.lineTo(6, 9);
+    ctx.quadraticCurveTo(7, 1, 4, -5);
+    ctx.closePath(); ctx.fill();
+
+    // arms: relaxed -> both raised while casting
+    const hands = witchHandPositions(w);
+    const hL = { x: (hands[0].x - w.x) * dir, y: hands[0].y - w.y };
+    const hR = { x: (hands[1].x - w.x) * dir, y: hands[1].y - w.y };
+    ctx.strokeStyle = '#4c1d95'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(-1, -3); ctx.lineTo(hL.x, hL.y); ctx.moveTo(3, -3); ctx.lineTo(hR.x, hR.y); ctx.stroke();
+    ctx.fillStyle = '#f3e8ff';
+    [hL, hR].forEach(h => { ctx.beginPath(); ctx.arc(h.x, h.y, 1.8, 0, Math.PI * 2); ctx.fill(); });
+    // wand in right hand
+    ctx.strokeStyle = '#f5d0fe'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(hR.x, hR.y); ctx.lineTo(hR.x + 5, hR.y - 6 - cast * 3); ctx.stroke();
+    // glowing orbs in the hands
+    [hL, hR].forEach((h, i) => {
+      const og = (4 + cast * 9 + (w.castAnim > 0 ? 4 : 0)) * (0.85 + 0.15 * Math.sin(t * 9 + i));
+      const hg = ctx.createRadialGradient(h.x, h.y - 2, 0.5, h.x, h.y - 2, og);
+      hg.addColorStop(0, 'rgba(255,255,255,0.95)'); hg.addColorStop(0.4, 'rgba(103,232,249,0.6)'); hg.addColorStop(1, 'rgba(168,85,247,0)');
+      ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(h.x, h.y - 2, og, 0, Math.PI * 2); ctx.fill();
+    });
+    // swirling energy sparks around raised hands
+    if (cast > 0.1) {
+      for (let k = 0; k < 8; k++) {
+        const a = t * 3 + k * 0.785, rr = 9 + (k % 3) * 3;
+        const h = k % 2 ? hR : hL;
+        ctx.globalAlpha = cast * 0.7 * ap;
+        ctx.fillStyle = k % 2 ? '#fde047' : '#e9d5ff';
+        ctx.beginPath(); ctx.arc(h.x + Math.cos(a) * rr, h.y - 2 + Math.sin(a) * rr * 0.6, 1.2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = ap;
+    }
+
+    // head, eye (glows cyan while casting), hat
+    ctx.fillStyle = w.hitFlash > 0 ? '#ffffff' : '#f3e8ff';
+    ctx.beginPath(); ctx.arc(2, -9.5, 4.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = cast > 0.3 ? '#67e8f9' : '#f43f5e';
+    ctx.beginPath(); ctx.arc(4.2, -9.8, 1.35 + cast * 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2e1065';
+    ctx.beginPath(); ctx.ellipse(1, -13, 10.5, 2.4, -0.06, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-6, -13); ctx.quadraticCurveTo(-2, -23, 1, -29 + Math.sin(t * 4) * 0.8); ctx.quadraticCurveTo(5, -21, 7.5, -13); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c084fc'; ctx.fillRect(-5.2, -15.2, 12.2, 2.2);
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.1; ctx.strokeRect(1.5, -15.5, 3, 2.8);
+
+    ctx.scale(dir, 1);
+    ctx.rotate(-(w.tilt || 0)); // keep the HP bar level and readable
+
+    if (w.entryT >= 0.6) {
+      const bw = 42;
+      ctx.fillStyle = 'rgba(15, 7, 28, 0.85)';
+      ctx.beginPath(); ctx.roundRect(-bw / 2 - 2, -37, bw + 4, 7, 3.5); ctx.fill();
+      const hpGrad = ctx.createLinearGradient(-bw / 2, 0, bw / 2, 0);
+      hpGrad.addColorStop(0, '#c084fc'); hpGrad.addColorStop(1, '#f472b6');
+      ctx.fillStyle = hpGrad;
+      ctx.beginPath(); ctx.roundRect(-bw / 2, -35.8, bw * Math.max(0, w.hp / w.maxHp), 4.6, 2.3); ctx.fill();
+      ctx.fillStyle = '#f5d0fe'; ctx.font = '900 9px Nunito, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`🧙‍♀️ ${w.hp}/${w.maxHp} · ${Math.ceil(wc.timeLeft)}s`, 0, -42);
+    }
+    ctx.restore();
+  }
+
+  // ---- Ghost pups: fade/scale in, flicker while materializing, wavering tails ----
+  (wc.ghosts || []).forEach(g => {
+    const ap = g.appear === undefined ? 1 : g.appear;
+    const e = easeOutCubic(ap);
+    const bob = Math.sin(g.bobPhase || t * 5) * 3;
+    const wave = Math.sin((g.bobPhase || t * 6) * 1.4) * 1.6;
+    const flicker = ap < 1 ? (0.6 + 0.4 * Math.sin(t * 40 + g.id * 9)) : 1;
+    ctx.save();
+    ctx.globalAlpha = 0.84 * e * flicker;
+    ctx.translate(g.x, g.y + bob);
+    ctx.scale(0.45 + 0.55 * e, 0.45 + 0.55 * e);
+
+    const gr = 15 + (1 - ap) * 10;
+    const wispGlow = ctx.createRadialGradient(0, -3, 1, 0, -3, gr);
+    wispGlow.addColorStop(0, 'rgba(165, 243, 252, 0.55)');
+    wispGlow.addColorStop(0.55, 'rgba(168, 85, 247, 0.24)');
+    wispGlow.addColorStop(1, 'rgba(103, 232, 249, 0)');
+    ctx.fillStyle = wispGlow; ctx.beginPath(); ctx.arc(0, -3, gr, 0, Math.PI * 2); ctx.fill();
+
+    const bodyGrad = ctx.createLinearGradient(0, -12, 0, 6);
+    bodyGrad.addColorStop(0, '#e0f2fe'); bodyGrad.addColorStop(0.65, '#bae6fd'); bodyGrad.addColorStop(1, 'rgba(192, 132, 252, 0.2)');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.arc(0, -5, 7.5, Math.PI, 0);
+    ctx.lineTo(7.5, 2);
+    ctx.quadraticCurveTo(5 + wave, 6, 3.5, 2.5);
+    ctx.quadraticCurveTo(1.5 - wave, 7, 0, 3);
+    ctx.quadraticCurveTo(-2 + wave, 7, -3.5, 2.5);
+    ctx.quadraticCurveTo(-5.5 - wave, 6, -7.5, 2);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#bae6fd';
+    ctx.beginPath(); ctx.ellipse(-4.5, -11.5, 1.8, 2.6, -0.25, 0, Math.PI * 2); ctx.ellipse(2.5, -11.5, 1.8, 2.6, 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(-2, -6, 1.8, 0, Math.PI * 2); ctx.arc(3.2, -6, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#67e8f9';
+    ctx.beginPath(); ctx.arc(-1.7, -6.3, 0.65, 0, Math.PI * 2); ctx.arc(3.5, -6.3, 0.65, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  });
+}
+window.drawWitchAndGhosts = drawWitchAndGhosts;
 
     function drawTalismans() {
       if (!state || state.view !== 'burrow' || !state.talismans) return;
