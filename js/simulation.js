@@ -1,1187 +1,1881 @@
 // ============================================================================
-    // 6. MAIN SIMULATION LOOP
-    // ============================================================================
-    function updateTownPopulation() {
-      let total = state.dogs.length;
-      for (let r = 0; r < state.townRows; r++) {
-        for (let c = 0; c < state.townCols; c++) {
-          if (state.townGrid[r][c].verified) {
-            total += Math.floor(state.townGrid[r][c].pop);
-          }
-        }
-      }
-      state.townPopulation = total;
-      if (state.townPopulation >= TOWN_GOAL) {
-        const reached = TOWN_GOAL;
-        state.era += 1;
-        TOWN_GOAL = Math.round((TOWN_GOAL * 2.2) / 500) * 500;
-        state.food += 25;
-        state.dirt += 10;
-        gain(60, 25);
-        for (let r = 0; r < state.townRows; r++) {
-          for (let c = 0; c < state.townCols; c++) {
-            const cell = state.townGrid[r][c];
-            if (!cell.hasMound && Math.random() < 0.3) {
-              cell.hasMound = true;
-              cell.pop = 18 + Math.floor(Math.random() * 24 * state.era);
-            }
-          }
-        }
-        sfx.playMilestone();
-        toast(`🏆 Era ${state.era} begins! ${reached.toLocaleString()} reached. New goal: ${TOWN_GOAL.toLocaleString()}. New colonies appeared on the map.`);
+// 6. MAIN SIMULATION LOOP
+// ============================================================================
+function updateTownPopulation() {
+  let total = state.dogs.length;
+  for (let r = 0; r < state.townRows; r++) {
+    for (let c = 0; c < state.townCols; c++) {
+      if (state.townGrid[r][c].verified) {
+        total += Math.floor(state.townGrid[r][c].pop);
       }
     }
+  }
+  state.townPopulation = total;
+  if (state.townPopulation >= TOWN_GOAL) {
+    const reached = TOWN_GOAL;
+    state.era += 1;
+    TOWN_GOAL = Math.round((TOWN_GOAL * 2.2) / 500) * 500;
+    state.food += 25;
+    state.dirt += 10;
+    gain(60, 25);
+    for (let r = 0; r < state.townRows; r++) {
+      for (let c = 0; c < state.townCols; c++) {
+        const cell = state.townGrid[r][c];
+        if (!cell.hasMound && Math.random() < 0.3) {
+          cell.hasMound = true;
+          cell.pop = 18 + Math.floor(Math.random() * 24 * state.era);
+        }
+      }
+    }
+    sfx.playMilestone();
+    toast(
+      `🏆 Era ${state.era} begins! ${reached.toLocaleString()} reached. New goal: ${TOWN_GOAL.toLocaleString()}. New colonies appeared on the map.`,
+    );
+  }
+}
 
-    function updateParticlesAndAmbient(dt) {
-      state.particles.forEach(pt => {
-        pt.x += pt.vx * dt;
-        pt.y += pt.vy * dt;
-        pt.vy += 155 * dt;
-        pt.life -= dt;
-      });
-      state.particles = state.particles.filter(pt => pt.life > 0);
+function updateParticlesAndAmbient(dt) {
+  state.particles.forEach((pt) => {
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vy += 155 * dt;
+    pt.life -= dt;
+  });
+  state.particles = state.particles.filter((pt) => pt.life > 0);
 
-      state.ambientMotes.forEach(m => {
-        m.x += m.speed * dt;
-        m.phase += dt * 2.4;
-        if (m.x > 1.04) m.x = -0.04;
+  state.ambientMotes.forEach((m) => {
+    m.x += m.speed * dt;
+    m.phase += dt * 2.4;
+    if (m.x > 1.04) m.x = -0.04;
+  });
+}
+
+function update(dt) {
+  if (!state || !state.running || state.paused) return;
+
+  updateParticlesAndAmbient(dt);
+
+  if (state.tutorial && state.tutorial.active) {
+    if (
+      state.bernoulliActive &&
+      state.entrances.filter((e) => !e.plugged).length >= 2
+    ) {
+      if (Math.random() < dt * 8) {
+        const sorted = state.entrances
+          .filter((e) => !e.plugged)
+          .sort((a, b) => a.level - b.level);
+        state.airParticles.push({
+          progress: 0,
+          fromCol: sorted[0].col,
+          toCol: sorted[sorted.length - 1].col,
+        });
+      }
+      state.airParticles.forEach((p) => {
+        p.progress += dt * 0.65;
       });
+      state.airParticles = state.airParticles.filter((p) => p.progress < 1);
     }
 
-    function update(dt) {
-      if (!state || !state.running || state.paused) return;
+    state.predators.forEach((p) => {
+      p.walkPhase += dt * (p.purpleBurn ? 3.2 : p.scared ? 14 : 6);
+      if (p.scared) {
+        p.x += p.vx * dt;
+      }
+    });
+    state.predators = state.predators.filter(
+      (p) => p.x > -90 && p.x < layout.width + 90,
+    );
 
-      updateParticlesAndAmbient(dt);
-
-      if (state.tutorial && state.tutorial.active) {
-        if (state.bernoulliActive && state.entrances.filter(e => !e.plugged).length >= 2) {
-          if (Math.random() < dt * 8) {
-            const sorted = state.entrances.filter(e => !e.plugged).sort((a, b) => a.level - b.level);
-            state.airParticles.push({
-              progress: 0,
-              fromCol: sorted[0].col,
-              toCol: sorted[sorted.length - 1].col
-            });
-          }
-          state.airParticles.forEach(p => { p.progress += dt * 0.65; });
-          state.airParticles = state.airParticles.filter(p => p.progress < 1);
-        }
-
-        state.predators.forEach(p => {
-          p.walkPhase += dt * (p.purpleBurn ? 3.2 : p.scared ? 14 : 6);
-          if (p.scared) {
-            p.x += p.vx * dt;
-          }
-        });
-        state.predators = state.predators.filter(p => p.x > -90 && p.x < layout.width + 90);
-
-        const tutEntrances = state.entrances.length > 0 ? state.entrances : [{ col: 6, level: 1 }];
-        state.dogs.forEach(dog => {
-          if (dog.role === 'sentinel') {
-            const bestEnt = [...tutEntrances].sort((a, b) => b.level - a.level)[0] || { col: 6, level: 1 };
-            dog.x += ((bestEnt.col + 0.5) - dog.x) * Math.min(1, dt * 4);
-            dog.y = -0.15 - bestEnt.level * 0.14;
-            return;
-          }
-          if (dog.hideTimer > 0) {
-            dog.state = 'hiding';
-            const ent = tutEntrances.reduce(
-              (best, e) => Math.abs(e.col + 0.5 - dog.x) < Math.abs(best.col + 0.5 - dog.x) ? e : best,
-              tutEntrances[0]
-            );
-            dog.x += ((ent.col + 0.5) - dog.x) * Math.min(1, dt * 4.5);
-            dog.y += (2.5 - dog.y) * Math.min(1, dt * 4.5);
-          } else {
-            dog.state = 'foraging';
-            dog.y += (-0.1 - dog.y) * Math.min(1, dt * 3);
-          }
-        });
-
-        state.sonarRings.forEach(r => {
-          r.radius += dt * 240;
-          r.alpha = Math.max(0, 1 - r.radius / r.maxRadius);
-        });
-        state.sonarRings = state.sonarRings.filter(r => r.alpha > 0.02);
-        updateArrows(dt);
-
-        state.townRipples.forEach(r => {
-          r.radius += dt * 190;
-          r.alpha = Math.max(0, 1 - r.radius / r.maxRadius);
-        });
-        state.townRipples = state.townRipples.filter(r => r.alpha > 0.02);
-
-        for (let r = 0; r < state.townRows; r++) {
-          for (let c = 0; c < state.townCols; c++) {
-            const cell = state.townGrid[r][c];
-            if (cell.teethAnim > 0) cell.teethAnim = Math.max(0, cell.teethAnim - dt);
-          }
-        }
-
-        state.popups.forEach(pop => {
-          pop.y -= dt * 26;
-          pop.life -= dt;
-        });
-        state.popups = state.popups.filter(pop => pop.life > 0);
+    const tutEntrances =
+      state.entrances.length > 0 ? state.entrances : [{ col: 6, level: 1 }];
+    state.dogs.forEach((dog) => {
+      if (dog.role === "sentinel") {
+        const bestEnt = [...tutEntrances].sort(
+          (a, b) => b.level - a.level,
+        )[0] || { col: 6, level: 1 };
+        dog.x += (bestEnt.col + 0.5 - dog.x) * Math.min(1, dt * 4);
+        dog.y = -0.15 - bestEnt.level * 0.14;
         return;
       }
+      if (dog.hideTimer > 0) {
+        dog.state = "hiding";
+        const ent = tutEntrances.reduce(
+          (best, e) =>
+            Math.abs(e.col + 0.5 - dog.x) < Math.abs(best.col + 0.5 - dog.x)
+              ? e
+              : best,
+          tutEntrances[0],
+        );
+        dog.x += (ent.col + 0.5 - dog.x) * Math.min(1, dt * 4.5);
+        dog.y += (2.5 - dog.y) * Math.min(1, dt * 4.5);
+      } else {
+        dog.state = "foraging";
+        dog.y += (-0.1 - dog.y) * Math.min(1, dt * 3);
+      }
+    });
 
-      state.time += dt;
-      const pace = getPace(state.time);
-      const hdt = dt * pace;
-      state.pace = pace;
-      const stageMarks = [[300, '⏱️ The prairie is waking up. Things start to speed up.'], [360, '⏱️ Minute 6: storms and predators pick up the pace.'], [540, '⏱️ Minute 9: the prairie moves at full speed.'], [900, '⏱️ Minute 15: a harsh season. Everything is faster now.']];
-      stageMarks.forEach(([t, msg], i) => {
-        if (state.time >= t && (state.paceStage || 0) <= i) { state.paceStage = i + 1; toast(msg); }
+    state.sonarRings.forEach((r) => {
+      r.radius += dt * 240;
+      r.alpha = Math.max(0, 1 - r.radius / r.maxRadius);
+    });
+    state.sonarRings = state.sonarRings.filter((r) => r.alpha > 0.02);
+    updateArrows(dt);
+
+    state.townRipples.forEach((r) => {
+      r.radius += dt * 190;
+      r.alpha = Math.max(0, 1 - r.radius / r.maxRadius);
+    });
+    state.townRipples = state.townRipples.filter((r) => r.alpha > 0.02);
+
+    for (let r = 0; r < state.townRows; r++) {
+      for (let c = 0; c < state.townCols; c++) {
+        const cell = state.townGrid[r][c];
+        if (cell.teethAnim > 0)
+          cell.teethAnim = Math.max(0, cell.teethAnim - dt);
+      }
+    }
+
+    state.popups.forEach((pop) => {
+      pop.y -= dt * 26;
+      pop.life -= dt;
+    });
+    state.popups = state.popups.filter((pop) => pop.life > 0);
+    return;
+  }
+
+  state.time += dt;
+  const pace = getPace(state.time);
+  const hdt = dt * pace;
+  state.pace = pace;
+  const stageMarks = [
+    [300, "⏱️ The prairie is waking up. Things start to speed up."],
+    [360, "⏱️ Minute 6: storms and predators pick up the pace."],
+    [540, "⏱️ Minute 9: the prairie moves at full speed."],
+    [900, "⏱️ Minute 15: a harsh season. Everything is faster now."],
+  ];
+  stageMarks.forEach(([t, msg], i) => {
+    if (state.time >= t && (state.paceStage || 0) <= i) {
+      state.paceStage = i + 1;
+      toast(msg);
+    }
+  });
+  updateSanctuary(dt);
+  const rooms = getRoomCounts(false);
+  const entrances = state.entrances;
+
+  // 1. Grass Growth (faster during Purple Dome, and 2x near Magical Trees)
+  const baseGrassMult = sanctuaryProtecting() ? 8 : 1;
+  for (let c = 0; c < COLS; c++) {
+    if (!entrances.some((e) => e.col === c)) {
+      const colCenter = layout.gridLeft + (c + 0.5) * layout.tileW;
+      const nearTree = (state.trees || []).some(
+        (t) =>
+          Math.abs(layout.gridLeft + t.x * layout.tileW - colCenter) <=
+          layout.tileW * 3,
+      );
+      const colMult = baseGrassMult * (nearTree ? 2 : 1);
+      state.grass[c].height = Math.min(
+        1,
+        state.grass[c].height + dt * 0.014 * colMult,
+      );
+    } else {
+      state.grass[c].height = 0.08;
+    }
+  }
+
+  // 2. Weather & Tiered Flood Physics (with Sump Catch-Basins)
+  if (!(state.sanctuary && state.sanctuary.left > 0 && !state.isStorm))
+    state.weatherTimer -= hdt;
+  if (state.weatherTimer <= 0) {
+    state.isStorm = !state.isStorm;
+    state.weatherTimer = state.isStorm
+      ? 14 + Math.min(10, state.day * 0.25)
+      : Math.max(24, 42 - state.day * 0.4);
+    if (state.isStorm) {
+      addPopup(
+        "⛈️ Prairie Rainstorm! Pack Lv.3 Craters or Mud-Plug vents!",
+        layout.width * 0.5,
+        65,
+        "#93c5fd",
+      );
+      toast(
+        "⛈️ Storm! Press B or tap 🏠 Shelter so pups use dry tunnel tiles (10/tile).",
+        5500,
+      );
+    } else {
+      state.stats.storms += 1;
+      gain(10, 2);
+      const hadPlugged = state.entrances.some((e) => e.plugged);
+      state.entrances.forEach((e) => {
+        e.plugged = false;
       });
-      updateSanctuary(dt);
-      const rooms = getRoomCounts(false);
-      const entrances = state.entrances;
-
-      // 1. Grass Growth (faster during Purple Dome, and 2x near Magical Trees)
-      const baseGrassMult = sanctuaryProtecting() ? 8 : 1;
-      for (let c = 0; c < COLS; c++) {
-        if (!entrances.some(e => e.col === c)) {
-          const colCenter = layout.gridLeft + (c + 0.5) * layout.tileW;
-          const nearTree = (state.trees || []).some(t => Math.abs((layout.gridLeft + t.x * layout.tileW) - colCenter) <= layout.tileW * 3);
-          const colMult = baseGrassMult * (nearTree ? 2 : 1);
-          state.grass[c].height = Math.min(1, state.grass[c].height + dt * 0.014 * colMult);
-        } else {
-          state.grass[c].height = 0.08;
-        }
-      }
-
-      // 2. Weather & Tiered Flood Physics (with Sump Catch-Basins)
-      if (!(state.sanctuary && state.sanctuary.left > 0 && !state.isStorm)) state.weatherTimer -= hdt;
-      if (state.weatherTimer <= 0) {
-        state.isStorm = !state.isStorm;
-        state.weatherTimer = state.isStorm ? 14 + Math.min(10, state.day * 0.25) : Math.max(24, 42 - state.day * 0.4);
-        if (state.isStorm) {
-          addPopup('⛈️ Prairie Rainstorm! Pack Lv.3 Craters or Mud-Plug vents!', layout.width * 0.5, 65, '#93c5fd');
-          toast('⛈️ Storm! Press B or tap 🏠 Shelter so pups use dry tunnel tiles (10/tile).', 5500);
-        } else {
-          state.stats.storms += 1;
-          gain(10, 2);
-          const hadPlugged = state.entrances.some(e => e.plugged);
-          state.entrances.forEach(e => { e.plugged = false; });
-          recalculateAirflow();
-          if (!state.sealed) {
-            state.dogs.forEach(d => {
-              if (d.role === 'forager' && !d.healing) d.hideTimer = 0;
-            });
-          }
-          if (hadPlugged) {
-            addPopup('☀️ Sun is back! Pups emerge to forage', layout.width * 0.5, 65, '#fde047');
-          }
-        }
-      }
-
-      const sumpCount = getSumpCount();
-      if (state.isStorm) {
-        let totalLeak = 0;
-        entrances.forEach(e => {
-          if (e.plugged || e.level >= 3) return;
-          if (e.level === 0) totalLeak += 4.6;
-          else if (e.level === 1) totalLeak += 1.15;
-          else if (e.level === 2) totalLeak += 0.45;
+      recalculateAirflow();
+      if (!state.sealed) {
+        state.dogs.forEach((d) => {
+          if (d.role === "forager" && !d.healing) d.hideTimer = 0;
         });
+      }
+      if (hadPlugged) {
+        addPopup(
+          "☀️ Sun is back! Pups emerge to forage",
+          layout.width * 0.5,
+          65,
+          "#fde047",
+        );
+      }
+    }
+  }
 
-        if (totalLeak > 0) {
-          const sumpBuffer = 1 / (1 + sumpCount * 0.08);
-          state.floodLevel = Math.min(100, state.floodLevel + hdt * totalLeak * sumpBuffer);
-        } else {
-          state.floodLevel = Math.max(0, state.floodLevel - dt * (3.2 + sumpCount * 0.4));
+  const sumpCount = getSumpCount();
+  if (state.isStorm) {
+    let totalLeak = 0;
+    entrances.forEach((e) => {
+      if (e.plugged || e.level >= 3) return;
+      if (e.level === 0) totalLeak += 4.6;
+      else if (e.level === 1) totalLeak += 1.15;
+      else if (e.level === 2) totalLeak += 0.45;
+    });
+
+    if (totalLeak > 0) {
+      const sumpBuffer = 1 / (1 + sumpCount * 0.08);
+      state.floodLevel = Math.min(
+        100,
+        state.floodLevel + hdt * totalLeak * sumpBuffer,
+      );
+    } else {
+      state.floodLevel = Math.max(
+        0,
+        state.floodLevel - dt * (3.2 + sumpCount * 0.4),
+      );
+    }
+  } else {
+    state.floodLevel = Math.max(
+      0,
+      state.floodLevel - dt * (5.5 + sumpCount * 0.65),
+    );
+  }
+
+  if (state.floodLevel > 4)
+    hint(
+      "leak",
+      "💧 Water is leaking in! Low mounds leak fastest and Lv.3 craters keep rain out entirely. (Codex 📚 has details)",
+    );
+  if (state.floodLevel > 25)
+    hint(
+      "rising",
+      "🌊 Water is rising: pups and diggers retreat to dry tunnels, and diggers stop working in wet rows.",
+    );
+  const totalRooms = getRoomCounts(true);
+  if (
+    totalRooms.nursery +
+      totalRooms.toilet +
+      totalRooms.listen +
+      totalRooms.hospital >
+    rooms.nursery + rooms.toilet + rooms.listen + rooms.hospital
+  ) {
+    hint(
+      "roomflood",
+      "🚨 A room is flooded and offline: no births, cleaning, healing or warnings from it until the water drains.",
+    );
+  }
+  if (state.floodLevel > 70)
+    hint(
+      "critical",
+      "⚠️ Critical flooding! At 100% the colony drowns. Mud-Plug vents now (Dig tool on the mound).",
+    );
+  if (state.floodLevel > 25) state.hadFlood = true;
+  if (state.hadFlood && !state.isStorm && state.floodLevel < 12) {
+    state.hadFlood = false;
+    hint(
+      "drain",
+      "💦 Water is draining. Empty tunnels in the bottom two rows act as sumps that slow flooding and speed this up.",
+    );
+  }
+  if (state.isStorm && entrances.some((e) => e.plugged))
+    hint(
+      "plug",
+      "🪨 Plugged vents stop airflow, so oxygen will fall. Unplug when the sun returns (it happens automatically).",
+    );
+
+  // 3. Oxygen & Bernoulli Airflow
+  if (state.bernoulliActive) {
+    state.oxygen = Math.min(100, state.oxygen + dt * 11);
+    const openEnts = entrances.filter((e) => !e.plugged);
+    if (Math.random() < dt * 8 && openEnts.length >= 2) {
+      const sorted = [...openEnts].sort((a, b) => a.level - b.level);
+      state.airParticles.push({
+        progress: 0,
+        fromCol: sorted[0].col,
+        toCol: sorted[sorted.length - 1].col,
+      });
+    }
+  } else {
+    state.oxygen = Math.max(0, state.oxygen - hdt * 1.15);
+  }
+
+  state.o2WarnCd = Math.max(0, (state.o2WarnCd || 0) - dt);
+  if (state.oxygen <= 45 && !state.bernoulliActive) {
+    const critical = state.oxygen <= 20;
+    if (state.o2WarnCd <= 0) {
+      state.o2WarnCd = critical ? 7 : 14;
+      const openEnts = entrances.filter((e) => !e.plugged);
+      let fix;
+      if (entrances.some((e) => e.plugged))
+        fix =
+          "A vent is mud-plugged: unplug it (Dig tool on the mound) once the rain stops.";
+      else if (openEnts.length < 2)
+        fix =
+          "Dig a 2nd exit on the surface, then shape one mound to Lv.1 and the other to Lv.3.";
+      else
+        fix =
+          "Make two open exits differ by 2+ levels: pack one mound to Lv.3 (Pack D) and flatten another to Lv.1 (Flat S).";
+      toast(
+        `${critical ? "🚨 OXYGEN CRITICAL" : "⚠️ Oxygen low"} (${Math.round(state.oxygen)}%): at 0% the colony suffocates and the game ends! ${fix}`,
+        7500,
+      );
+      addPopup(
+        critical ? "🚨 O₂ CRITICAL!" : "⚠️ O₂ low",
+        layout.width * 0.5,
+        layout.surfaceHeight - 30,
+        critical ? "#fca5a5" : "#fde68a",
+      );
+    }
+  } else if (state.oxygen > 55 || state.bernoulliActive) {
+    state.o2WarnCd = 0;
+  }
+
+  state.airParticles.forEach((p) => {
+    p.progress += dt * 0.65;
+  });
+  state.airParticles = state.airParticles.filter((p) => p.progress < 1);
+
+  // 4. Hygiene (Toilet Coverage Cap + Nursery Waste), Compost & Coterie Growth
+  const toiletCap = rooms.toiletEff * TOILET_PUP_CAP;
+  const nurseryWaste = rooms.nurseryEff * 0.25;
+  if (toiletCap >= state.dogs.length && rooms.toiletEff > 0) {
+    state.hygiene = Math.min(
+      100,
+      state.hygiene + dt * (5.5 * rooms.toiletEff - nurseryWaste * 0.35),
+    );
+  } else if (rooms.toiletEff > 0) {
+    const uncoveredPups = Math.max(0, state.dogs.length - toiletCap);
+    state.hygiene = Math.max(
+      20,
+      state.hygiene +
+        dt *
+          (2.0 * rooms.toiletEff - uncoveredPups * 0.22 - nurseryWaste * 0.4),
+    );
+  } else if (state.dogs.length > 3) {
+    state.hygiene = Math.max(
+      20,
+      state.hygiene -
+        dt * (0.65 * (state.dogs.length - 3) + nurseryWaste * 0.4),
+    );
+  }
+
+  // Clean Toilets periodically compost waste into bonus food
+  if (rooms.toiletEff > 0 && state.hygiene >= 95) {
+    state.compostTimer = (state.compostTimer || 0) + dt;
+    if (state.compostTimer >= 20) {
+      state.compostTimer = 0;
+      const compostGain = Math.max(2, Math.round(2 * rooms.toiletEff));
+      state.food += compostGain;
+      addPopup(
+        `♻️ Toilet Compost +${compostGain}🌾`,
+        layout.width * 0.5,
+        layout.gridTop + 26,
+        "#6ee7b7",
+      );
+    }
+  } else {
+    state.compostTimer = 0;
+  }
+
+  state.hungerTimer += dt;
+  if (state.hungerTimer >= 18) {
+    state.hungerTimer = 0;
+    if (!sanctuaryProtecting()) {
+      const consumption = Math.max(1, Math.floor(state.dogs.length * 0.25));
+      state.food = Math.max(0, state.food - consumption);
+    }
+  }
+
+  const maxPop = getMaxCoterieCapacity();
+  if (rooms.nursery === 0 && state.dogs.length < maxPop && state.food >= 14) {
+    state.nurseryHintCd = (state.nurseryHintCd || 0) - dt;
+    if (state.nurseryHintCd <= 0) {
+      state.nurseryHintCd = 60;
+      toast("🪺 No pups without a Nursery! Dig 2m+ deep and build one (F).");
+    }
+  }
+  let birthStatus = "";
+  if (rooms.nursery === 0) birthStatus = "needs a Nursery";
+  else if (state.dogs.length >= maxPop)
+    birthStatus = "colony full: build more nurseries";
+  else if (state.food < 14) birthStatus = "needs 14+ food";
+  else if (state.oxygen <= 30) birthStatus = "air too stale: open a 2nd exit";
+  else if (state.hygiene <= 40) birthStatus = "too dirty: build a Toilet";
+  state.birthStatus = birthStatus;
+  if (birthStatus && rooms.nursery > 0) {
+    state.birthHintCd = (state.birthHintCd || 0) - dt;
+    if (state.birthHintCd <= 0) {
+      state.birthHintCd = 40;
+      toast(`🍼 No pups right now: ${birthStatus}.`, 5000);
+    }
+  }
+  // Calm, steady nursery growth (at most 1 pup per cycle)
+  if (
+    rooms.nurseryEff > 0 &&
+    state.dogs.length < maxPop &&
+    state.food >= 16 &&
+    state.oxygen > 30 &&
+    state.hygiene > 40
+  ) {
+    const nurseryPace = 0.5 + Math.min(4, rooms.nurseryEff) * 0.3;
+    state.breedTimer += dt * nurseryPace;
+    if (state.breedTimer >= 20) {
+      state.breedTimer = 0;
+      state.food -= 6;
+      spawnPrairieDog("forager");
+      state.stats.births += 1;
+      gain(8, 0);
+      sfx.playBuild();
+      addPopup(
+        "🐹 New Pup Born in Nursery!",
+        layout.width * 0.5,
+        layout.gridTop + 50,
+        "#fde047",
+      );
+    }
+  }
+
+  // 5. Prairie Dog AI + 10-Pup-Per-Tile Tunnel Capacity & Overflow
+  const speedMult =
+    (0.65 + (state.oxygen / 100) * 0.35) * (0.7 + (state.hygiene / 100) * 0.3);
+  const waterRowStart = ROWS - (state.floodLevel / 100) * ROWS;
+  const dryFloorRow =
+    state.floodLevel > 4 ? Math.max(0.45, waterRowStart - 0.75) : ROWS - 0.5;
+
+  const dryTiles = getDryTunnelTiles();
+  const tileLoad = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+  const tileBuckets = new Map();
+  dryTiles.forEach((t) => tileBuckets.set(`${t.r},${t.c}`, []));
+
+  const activePredatorNow = state.predators.some((p) => !p.scared);
+  const hidingForagers = state.dogs.filter((d) => {
+    if (d.role !== "forager") return false;
+    if (state.sealed && d.lock === "in") d.hideTimer = 9999;
+    if (state.sealed && d.lock === "out") d.hideTimer = 0;
+    if (
+      !state.sealed &&
+      !d.healing &&
+      !state.isStorm &&
+      !activePredatorNow &&
+      d.hideTimer > 3.5
+    ) {
+      d.hideTimer = 3.5;
+    }
+    if (d.hideTimer > 0) d.hideTimer = Math.max(0, d.hideTimer - dt);
+    if (d.hideTimer <= 0) {
+      if (d.state === "hiding") d.state = "foraging";
+      if (!d.sick) d.healing = false;
+      d.assignedTile = null;
+      d.targetHideX = undefined;
+      d.targetHideY = undefined;
+    }
+    return d.hideTimer > 0;
+  });
+
+  // Assign hiding foragers to dry tunnel tiles (max 10 pups per tile)
+  hidingForagers.forEach((dog) => {
+    if (state.sealed && dog.lock === "out") {
+      dog.state = "foraging";
+      dog.overflowed = false;
+      return;
+    }
+    let chosen = null;
+    if (dog.assignedTile) {
+      const match = dryTiles.find(
+        (t) =>
+          t.r === dog.assignedTile.r &&
+          t.c === dog.assignedTile.c &&
+          t.load < TILE_PUP_CAP,
+      );
+      if (match) chosen = match;
+    }
+    if (!chosen) {
+      const avail = dryTiles.filter((t) => t.load < TILE_PUP_CAP);
+      if (avail.length > 0) {
+        avail.sort(
+          (a, b) =>
+            a.load - b.load || Math.abs(a.x - dog.x) - Math.abs(b.x - dog.x),
+        );
+        chosen = avail[0];
+      }
+    }
+    if (chosen) {
+      chosen.load += 1;
+      dog.assignedTile = { r: chosen.r, c: chosen.c };
+      dog.state = "hiding";
+      dog.overflowed = false;
+      tileBuckets.get(`${chosen.r},${chosen.c}`)?.push(dog);
+    } else {
+      // Not enough dry tunnel tiles remaining: forced outside at the entrance
+      dog.assignedTile = null;
+      dog.state = "foraging";
+      dog.hideTimer = 0;
+      dog.overflowed = true;
+    }
+  });
+
+  // Spread pups neatly around their assigned tunnel tile center
+  tileBuckets.forEach((group, key) => {
+    const [rStr, cStr] = key.split(",");
+    const r = Number(rStr),
+      c = Number(cStr);
+    tileLoad[r][c] = group.length;
+    group.forEach((dog, idx) => {
+      const jitterX = ((idx % 4) - 1.5) * 0.16;
+      const jitterY = (Math.floor(idx / 4) - 0.5) * 0.16;
+      dog.targetHideX = c + 0.5 + jitterX;
+      dog.targetHideY = r + 0.5 + jitterY;
+    });
+  });
+  state.tileLoad = tileLoad;
+
+  const overflowCount = hidingForagers.filter((d) => d.overflowed).length;
+  state.overflowWarnCd = Math.max(0, (state.overflowWarnCd || 0) - dt);
+  if (overflowCount > 0 && state.overflowWarnCd <= 0) {
+    state.overflowWarnCd = 10;
+    toast(
+      `⚠️ Tunnel capacity full (${TILE_PUP_CAP}/tile)! ${overflowCount} pup${overflowCount > 1 ? "s" : ""} forced outside—dig more dry tunnels!`,
+      5500,
+    );
+    addPopup(
+      `⚠️ ${overflowCount} outside (tunnels full!)`,
+      layout.width * 0.5,
+      layout.surfaceHeight - 36,
+      "#fca5a5",
+    );
+  }
+
+  state.dogs.forEach((dog) => {
+    if (dog.role === "sentinel") {
+      const bestEnt = [...entrances].sort((a, b) => b.level - a.level)[0] || {
+        col: 6,
+        level: 1,
+      };
+      dog.x += (bestEnt.col + 0.5 - dog.x) * Math.min(1, dt * 4);
+      dog.y = -0.15 - bestEnt.level * 0.14;
+      return;
+    }
+
+    if (dog.role === "digger") {
+      if (state.floodLevel > 8 && dog.y > dryFloorRow) {
+        dog.y += (dryFloorRow - dog.y) * Math.min(1, dt * 5);
+      }
+      dog.biteTimer -= dt;
+      if (dog.biteTimer <= 0) {
+        dog.biteTimer = 3.2 / speedMult;
+        const candidates = [];
+        for (let r = 2; r < ROWS; r++) {
+          if (state.floodLevel > 25 && r + 0.5 >= waterRowStart) continue;
+          for (let c = 1; c < COLS - 1; c++) {
+            if (state.grid[r][c] === 0 && hasAdjacentTunnel(r, c)) {
+              candidates.push({ r, c });
+            }
+          }
+        }
+        if (candidates.length > 0) {
+          const pick =
+            candidates[Math.floor(Math.random() * candidates.length)];
+          state.grid[pick.r][pick.c] = 1;
+          state.dirt += scaled(2);
+          dog.x = pick.c + 0.5;
+          dog.y = pick.r + 0.5;
+        }
+      }
+      return;
+    }
+
+    if (
+      dog.state === "hiding" &&
+      dog.hideTimer > 0 &&
+      dog.targetHideX !== undefined
+    ) {
+      dog.x += (dog.targetHideX - dog.x) * Math.min(1, dt * 4.5);
+      dog.y += (dog.targetHideY - dog.y) * Math.min(1, dt * 4.5);
+    } else {
+      dog.assignedTile = null;
+      dog.targetHideX = undefined;
+      dog.targetHideY = undefined;
+      dog.state = "foraging";
+      dog.y += (-0.1 - dog.y) * Math.min(1, dt * 3);
+      const dx = dog.targetX - dog.x;
+      const dogPx = layout.gridLeft + dog.x * layout.tileW;
+      const underTree = (state.trees || []).some(
+        (t) =>
+          Math.abs(layout.gridLeft + t.x * layout.tileW - dogPx) <=
+          layout.tileW * 3,
+      );
+      const shadeSpeed = underTree ? 1.15 : 1.0;
+
+      if (Math.abs(dx) < 0.15) {
+        const sanctFoodBoost = sanctuaryProtecting() ? 3 : 1;
+        dog.biteTimer -= dt * speedMult * sanctFoodBoost * shadeSpeed;
+        if (dog.biteTimer <= 0) {
+          dog.biteTimer = 2.6;
+          const col = Math.max(0, Math.min(COLS - 1, Math.floor(dog.x)));
+          if (state.grass[col].height > 0.25) {
+            state.grass[col].height = Math.max(
+              0.15,
+              state.grass[col].height - 0.25,
+            );
+            state.food += levelMult() * sanctFoodBoost;
+          }
+          dog.targetX = 1 + Math.random() * (COLS - 2);
         }
       } else {
-        state.floodLevel = Math.max(0, state.floodLevel - dt * (5.5 + sumpCount * 0.65));
+        dog.x +=
+          Math.sign(dx) *
+          Math.min(
+            Math.abs(dx),
+            dt * 2.2 * speedMult * shadeSpeed * (dog.sick > 0 ? 0.45 : 1),
+          );
       }
+    }
+  });
 
-      if (state.floodLevel > 4) hint('leak', '💧 Water is leaking in! Low mounds leak fastest and Lv.3 craters keep rain out entirely. (Codex 📚 has details)');
-      if (state.floodLevel > 25) hint('rising', '🌊 Water is rising: pups and diggers retreat to dry tunnels, and diggers stop working in wet rows.');
-      const totalRooms = getRoomCounts(true);
-      if (totalRooms.nursery + totalRooms.toilet + totalRooms.listen + totalRooms.hospital > rooms.nursery + rooms.toilet + rooms.listen + rooms.hospital) {
-        hint('roomflood', '🚨 A room is flooded and offline: no births, cleaning, healing or warnings from it until the water drains.');
-      }
-      if (state.floodLevel > 70) hint('critical', '⚠️ Critical flooding! At 100% the colony drowns. Mud-Plug vents now (Dig tool on the mound).');
-      if (state.floodLevel > 25) state.hadFlood = true;
-      if (state.hadFlood && !state.isStorm && state.floodLevel < 12) {
-        state.hadFlood = false;
-        hint('drain', '💦 Water is draining. Empty tunnels in the bottom two rows act as sumps that slow flooding and speed this up.');
-      }
-      if (state.isStorm && entrances.some(e => e.plugged)) hint('plug', '🪨 Plugged vents stop airflow, so oxygen will fall. Unplug when the sun returns (it happens automatically).');
+  // 5b. Rain sickness & hospital care (4 beds per Hospital, 4🌾 per pup, hygiene penalty <50%)
+  state.sickToastCd = Math.max(0, (state.sickToastCd || 0) - dt);
+  state.sickRemindCd = Math.max(0, (state.sickRemindCd || 0) - dt);
+  let sickTotal = 0;
+  let activeBedsUsed = 0;
+  const maxBeds = rooms.hospitalEff * HOSPITAL_BED_CAP;
+  const hygieneHealMult = state.hygiene < 50 ? 0.5 : 1.0;
 
-      // 3. Oxygen & Bernoulli Airflow
-      if (state.bernoulliActive) {
-        state.oxygen = Math.min(100, state.oxygen + dt * 11);
-        const openEnts = entrances.filter(e => !e.plugged);
-        if (Math.random() < dt * 8 && openEnts.length >= 2) {
-          const sorted = [...openEnts].sort((a, b) => a.level - b.level);
-          state.airParticles.push({
-            progress: 0,
-            fromCol: sorted[0].col,
-            toCol: sorted[sorted.length - 1].col
-          });
-        }
-      } else {
-        state.oxygen = Math.max(0, state.oxygen - hdt * 1.15);
-      }
-
-      state.o2WarnCd = Math.max(0, (state.o2WarnCd || 0) - dt);
-      if (state.oxygen <= 45 && !state.bernoulliActive) {
-        const critical = state.oxygen <= 20;
-        if (state.o2WarnCd <= 0) {
-          state.o2WarnCd = critical ? 7 : 14;
-          const openEnts = entrances.filter(e => !e.plugged);
-          let fix;
-          if (entrances.some(e => e.plugged)) fix = 'A vent is mud-plugged: unplug it (Dig tool on the mound) once the rain stops.';
-          else if (openEnts.length < 2) fix = 'Dig a 2nd exit on the surface, then shape one mound to Lv.1 and the other to Lv.3.';
-          else fix = 'Make two open exits differ by 2+ levels: pack one mound to Lv.3 (Pack D) and flatten another to Lv.1 (Flat S).';
-          toast(`${critical ? '🚨 OXYGEN CRITICAL' : '⚠️ Oxygen low'} (${Math.round(state.oxygen)}%): at 0% the colony suffocates and the game ends! ${fix}`, 7500);
-          addPopup(critical ? '🚨 O₂ CRITICAL!' : '⚠️ O₂ low', layout.width * 0.5, layout.surfaceHeight - 30, critical ? '#fca5a5' : '#fde68a');
-        }
-      } else if (state.oxygen > 55 || state.bernoulliActive) {
-        state.o2WarnCd = 0;
-      }
-
-      state.airParticles.forEach(p => { p.progress += dt * 0.65; });
-      state.airParticles = state.airParticles.filter(p => p.progress < 1);
-
-      // 4. Hygiene (Toilet Coverage Cap + Nursery Waste), Compost & Coterie Growth
-      const toiletCap = rooms.toiletEff * TOILET_PUP_CAP;
-      const nurseryWaste = rooms.nurseryEff * 0.25;
-      if (toiletCap >= state.dogs.length && rooms.toiletEff > 0) {
-        state.hygiene = Math.min(100, state.hygiene + dt * (5.5 * rooms.toiletEff - nurseryWaste * 0.35));
-      } else if (rooms.toiletEff > 0) {
-        const uncoveredPups = Math.max(0, state.dogs.length - toiletCap);
-        state.hygiene = Math.max(20, state.hygiene + dt * (2.0 * rooms.toiletEff - uncoveredPups * 0.22 - nurseryWaste * 0.4));
-      } else if (state.dogs.length > 3) {
-        state.hygiene = Math.max(20, state.hygiene - dt * (0.65 * (state.dogs.length - 3) + nurseryWaste * 0.4));
-      }
-
-      // Clean Toilets periodically compost waste into bonus food
-      if (rooms.toiletEff > 0 && state.hygiene >= 95) {
-        state.compostTimer = (state.compostTimer || 0) + dt;
-        if (state.compostTimer >= 20) {
-          state.compostTimer = 0;
-          const compostGain = Math.max(2, Math.round(2 * rooms.toiletEff));
-          state.food += compostGain;
-          addPopup(`♻️ Toilet Compost +${compostGain}🌾`, layout.width * 0.5, layout.gridTop + 26, '#6ee7b7');
-        }
-      } else {
-        state.compostTimer = 0;
-      }
-
-      state.hungerTimer += dt;
-      if (state.hungerTimer >= 18) {
-        state.hungerTimer = 0;
-        if (!sanctuaryProtecting()) {
-          const consumption = Math.max(1, Math.floor(state.dogs.length * 0.25));
-          state.food = Math.max(0, state.food - consumption);
-        }
-      }
-
-      const maxPop = getMaxCoterieCapacity();
-      if (rooms.nursery === 0 && state.dogs.length < maxPop && state.food >= 14) {
-        state.nurseryHintCd = (state.nurseryHintCd || 0) - dt;
-        if (state.nurseryHintCd <= 0) {
-          state.nurseryHintCd = 60;
-          toast('🪺 No pups without a Nursery! Dig 2m+ deep and build one (F).');
-        }
-      }
-      let birthStatus = '';
-      if (rooms.nursery === 0) birthStatus = 'needs a Nursery';
-      else if (state.dogs.length >= maxPop) birthStatus = 'colony full: build more nurseries';
-      else if (state.food < 14) birthStatus = 'needs 14+ food';
-      else if (state.oxygen <= 30) birthStatus = 'air too stale: open a 2nd exit';
-      else if (state.hygiene <= 40) birthStatus = 'too dirty: build a Toilet';
-      state.birthStatus = birthStatus;
-      if (birthStatus && rooms.nursery > 0) {
-        state.birthHintCd = (state.birthHintCd || 0) - dt;
-        if (state.birthHintCd <= 0) { state.birthHintCd = 40; toast(`🍼 No pups right now: ${birthStatus}.`, 5000); }
-      }
-      // Calm, steady nursery growth (at most 1 pup per cycle)
-      if (rooms.nurseryEff > 0 && state.dogs.length < maxPop && state.food >= 16 && state.oxygen > 30 && state.hygiene > 40) {
-        const nurseryPace = 0.32 + Math.min(3, rooms.nurseryEff) * 0.22;
-        state.breedTimer += dt * nurseryPace;
-        if (state.breedTimer >= 28) {
-          state.breedTimer = 0;
-          state.food -= 6;
-          spawnPrairieDog('forager');
-          state.stats.births += 1;
-          gain(8, 0);
-          sfx.playBuild();
-          addPopup('🐹 New Pup Born in Nursery!', layout.width * 0.5, layout.gridTop + 50, '#fde047');
-        }
-      }
-
-      // 5. Prairie Dog AI + 10-Pup-Per-Tile Tunnel Capacity & Overflow
-      const speedMult = (0.65 + (state.oxygen / 100) * 0.35) * (0.7 + (state.hygiene / 100) * 0.3);
-      const waterRowStart = ROWS - (state.floodLevel / 100) * ROWS;
-      const dryFloorRow = state.floodLevel > 4 ? Math.max(0.45, waterRowStart - 0.75) : ROWS - 0.5;
-
-      const dryTiles = getDryTunnelTiles();
-      const tileLoad = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
-      const tileBuckets = new Map();
-      dryTiles.forEach(t => tileBuckets.set(`${t.r},${t.c}`, []));
-
-      const activePredatorNow = state.predators.some(p => !p.scared);
-      const hidingForagers = state.dogs.filter(d => {
-        if (d.role !== 'forager') return false;
-        if (state.sealed && d.lock === 'in') d.hideTimer = 9999;
-        if (state.sealed && d.lock === 'out') d.hideTimer = 0;
-        if (!state.sealed && !d.healing && !state.isStorm && !activePredatorNow && d.hideTimer > 3.5) {
-          d.hideTimer = 3.5;
-        }
-        if (d.hideTimer > 0) d.hideTimer = Math.max(0, d.hideTimer - dt);
-        if (d.hideTimer <= 0) {
-          if (d.state === 'hiding') d.state = 'foraging';
-          if (!d.sick) d.healing = false;
-          d.assignedTile = null;
-          d.targetHideX = undefined;
-          d.targetHideY = undefined;
-        }
-        return d.hideTimer > 0;
-      });
-
-      // Assign hiding foragers to dry tunnel tiles (max 10 pups per tile)
-      hidingForagers.forEach(dog => {
-        if (state.sealed && dog.lock === 'out') {
-          dog.state = 'foraging';
-          dog.overflowed = false;
-          return;
-        }
-        let chosen = null;
-        if (dog.assignedTile) {
-          const match = dryTiles.find(t => t.r === dog.assignedTile.r && t.c === dog.assignedTile.c && t.load < TILE_PUP_CAP);
-          if (match) chosen = match;
-        }
-        if (!chosen) {
-          const avail = dryTiles.filter(t => t.load < TILE_PUP_CAP);
-          if (avail.length > 0) {
-            avail.sort((a, b) => (a.load - b.load) || (Math.abs(a.x - dog.x) - Math.abs(b.x - dog.x)));
-            chosen = avail[0];
-          }
-        }
-        if (chosen) {
-          chosen.load += 1;
-          dog.assignedTile = { r: chosen.r, c: chosen.c };
-          dog.state = 'hiding';
-          dog.overflowed = false;
-          tileBuckets.get(`${chosen.r},${chosen.c}`)?.push(dog);
-        } else {
-          // Not enough dry tunnel tiles remaining: forced outside at the entrance
-          dog.assignedTile = null;
-          dog.state = 'foraging';
-          dog.hideTimer = 0;
-          dog.overflowed = true;
-        }
-      });
-
-      // Spread pups neatly around their assigned tunnel tile center
-      tileBuckets.forEach((group, key) => {
-        const [rStr, cStr] = key.split(',');
-        const r = Number(rStr), c = Number(cStr);
-        tileLoad[r][c] = group.length;
-        group.forEach((dog, idx) => {
-          const jitterX = ((idx % 4) - 1.5) * 0.16;
-          const jitterY = (Math.floor(idx / 4) - 0.5) * 0.16;
-          dog.targetHideX = c + 0.5 + jitterX;
-          dog.targetHideY = r + 0.5 + jitterY;
-        });
-      });
-      state.tileLoad = tileLoad;
-
-      const overflowCount = hidingForagers.filter(d => d.overflowed).length;
-      state.overflowWarnCd = Math.max(0, (state.overflowWarnCd || 0) - dt);
-      if (overflowCount > 0 && state.overflowWarnCd <= 0) {
-        state.overflowWarnCd = 10;
-        toast(`⚠️ Tunnel capacity full (${TILE_PUP_CAP}/tile)! ${overflowCount} pup${overflowCount > 1 ? 's' : ''} forced outside—dig more dry tunnels!`, 5500);
-        addPopup(`⚠️ ${overflowCount} outside (tunnels full!)`, layout.width * 0.5, layout.surfaceHeight - 36, '#fca5a5');
-      }
-
-      state.dogs.forEach(dog => {
-        if (dog.role === 'sentinel') {
-          const bestEnt = [...entrances].sort((a, b) => b.level - a.level)[0] || { col: 6, level: 1 };
-          dog.x += ((bestEnt.col + 0.5) - dog.x) * Math.min(1, dt * 4);
-          dog.y = -0.15 - bestEnt.level * 0.14;
-          return;
-        }
-
-        if (dog.role === 'digger') {
-          if (state.floodLevel > 8 && dog.y > dryFloorRow) {
-            dog.y += (dryFloorRow - dog.y) * Math.min(1, dt * 5);
-          }
-          dog.biteTimer -= dt;
-          if (dog.biteTimer <= 0) {
-            dog.biteTimer = 3.2 / speedMult;
-            const candidates = [];
-            for (let r = 2; r < ROWS; r++) {
-              if (state.floodLevel > 25 && (r + 0.5) >= waterRowStart) continue;
-              for (let c = 1; c < COLS - 1; c++) {
-                if (state.grid[r][c] === 0 && hasAdjacentTunnel(r, c)) {
-                  candidates.push({ r, c });
-                }
-              }
-            }
-            if (candidates.length > 0) {
-              const pick = candidates[Math.floor(Math.random() * candidates.length)];
-              state.grid[pick.r][pick.c] = 1;
-              state.dirt += scaled(2);
-              dog.x = pick.c + 0.5;
-              dog.y = pick.r + 0.5;
-            }
-          }
-          return;
-        }
-
-        if (dog.state === 'hiding' && dog.hideTimer > 0 && dog.targetHideX !== undefined) {
-          dog.x += (dog.targetHideX - dog.x) * Math.min(1, dt * 4.5);
-          dog.y += (dog.targetHideY - dog.y) * Math.min(1, dt * 4.5);
-        } else {
-          dog.assignedTile = null;
-          dog.targetHideX = undefined;
-          dog.targetHideY = undefined;
-          dog.state = 'foraging';
-          dog.y += (-0.1 - dog.y) * Math.min(1, dt * 3);
-          const dx = dog.targetX - dog.x;
-          const dogPx = layout.gridLeft + dog.x * layout.tileW;
-          const underTree = (state.trees || []).some(t => Math.abs((layout.gridLeft + t.x * layout.tileW) - dogPx) <= layout.tileW * 3);
-          const shadeSpeed = underTree ? 1.15 : 1.0;
-
-          if (Math.abs(dx) < 0.15) {
-            const sanctFoodBoost = sanctuaryProtecting() ? 3 : 1;
-            dog.biteTimer -= dt * speedMult * sanctFoodBoost * shadeSpeed;
-            if (dog.biteTimer <= 0) {
-              dog.biteTimer = 2.6;
-              const col = Math.max(0, Math.min(COLS - 1, Math.floor(dog.x)));
-              if (state.grass[col].height > 0.25) {
-                state.grass[col].height = Math.max(0.15, state.grass[col].height - 0.25);
-                state.food += levelMult() * sanctFoodBoost;
-              }
-              dog.targetX = 1 + Math.random() * (COLS - 2);
-            }
-          } else {
-            dog.x += Math.sign(dx) * Math.min(Math.abs(dx), dt * 2.2 * speedMult * shadeSpeed * (dog.sick > 0 ? 0.45 : 1));
-          }
-        }
-      });
-
-      // 5b. Rain sickness & hospital care (4 beds per Hospital, 4🌾 per pup, hygiene penalty <50%)
-      state.sickToastCd = Math.max(0, (state.sickToastCd || 0) - dt);
-      state.sickRemindCd = Math.max(0, (state.sickRemindCd || 0) - dt);
-      let sickTotal = 0;
-      let activeBedsUsed = 0;
-      const maxBeds = rooms.hospitalEff * HOSPITAL_BED_CAP;
-      const hygieneHealMult = state.hygiene < 50 ? 0.5 : 1.0;
-
-      state.dogs.forEach(dog => {
-        if (dog.role === 'sentinel') return;
-        if (dog.sick > 0) {
-          sickTotal++;
-          state.hygiene = Math.max(20, state.hygiene - dt * 0.4);
-          const underground = dog.y > 1.0 && dog.lock !== 'out';
-          if (state.healOrder && rooms.hospitalEff > 0 && underground && activeBedsUsed < maxBeds) {
-            if (!dog.healPaid) {
-              if (state.food >= 4) {
-                state.food -= 4;
-                dog.healPaid = true;
-                addPopup('-4🌾 Healing', layout.gridLeft + dog.x * layout.tileW, layout.gridTop + dog.y * layout.tileH - 16, '#fda4af');
-              } else {
-                dog.healing = false;
-                if (state.sickToastCd <= 0) {
-                  state.sickToastCd = 10;
-                  toast('🌾 Need 4 food per pup to start Hospital healing!', 4000);
-                }
-                return;
-              }
-            }
-            activeBedsUsed++;
-            dog.sick = Math.max(0, dog.sick - dt * (1 + rooms.hospitalEff * 3) * hygieneHealMult);
-            dog.hideTimer = Math.max(dog.hideTimer || 0, 1);
-            dog.healing = true;
-            if (dog.sick === 0) {
-              dog.healing = false;
-              dog.healPaid = false;
-              sickTotal--;
-              addPopup('💚 Pup healed!', layout.gridLeft + dog.x * layout.tileW, layout.surfaceHeight - 20, '#86efac');
-              gain(3, 0);
-            }
+  state.dogs.forEach((dog) => {
+    if (dog.role === "sentinel") return;
+    if (dog.sick > 0) {
+      sickTotal++;
+      state.hygiene = Math.max(20, state.hygiene - dt * 0.4);
+      const underground = dog.y > 1.0 && dog.lock !== "out";
+      if (
+        state.healOrder &&
+        rooms.hospitalEff > 0 &&
+        underground &&
+        activeBedsUsed < maxBeds
+      ) {
+        if (!dog.healPaid) {
+          if (state.food >= 4) {
+            state.food -= 4;
+            dog.healPaid = true;
+            addPopup(
+              "-4🌾 Healing",
+              layout.gridLeft + dog.x * layout.tileW,
+              layout.gridTop + dog.y * layout.tileH - 16,
+              "#fda4af",
+            );
           } else {
             dog.healing = false;
-          }
-          return;
-        }
-        dog.healing = false;
-        const dogPx = layout.gridLeft + dog.x * layout.tileW;
-        const underPurpleDome = sanctuaryProtecting() && sanctuaryZoneHit(dogPx);
-        const outside = dog.state !== 'hiding' && dog.y < 0.2;
-        if (state.isStorm && outside && !underPurpleDome) {
-          dog.wet = (dog.wet || 0) + hdt;
-          if (dog.wet > 3) {
-            dog.sick = 40;
-            dog.wet = 0;
             if (state.sickToastCd <= 0) {
-              state.sickToastCd = 12;
-              toast(rooms.hospital > 0
-                ? `🤢 Pups got sick in the rain! Hospitals treat ${HOSPITAL_BED_CAP} pups per room (4🌾 each)—shelter them (B) and press V or right-click 🏥.`
-                : '🤢 Pups got sick in the rain! Build a 🏥 Hospital (K), shelter pups (B), then press V or right-click 🏥 to heal.', 8000);
+              state.sickToastCd = 10;
+              toast("🌾 Need 4 food per pup to start Hospital healing!", 4000);
             }
-          }
-        } else {
-          dog.wet = Math.max(0, (dog.wet || 0) - dt);
-        }
-      });
-
-      if (sickTotal === 0) {
-        state.healOrder = false;
-      } else if (rooms.hospitalEff > 0 && state.autoHeal && !state.healOrder) {
-        if (state.dogs.some(d => d.sick > 0 && d.y > 1.0 && d.lock !== 'out')) {
-          state.healOrder = true;
-          addPopup('🏥 Auto-healing sheltered pups!', layout.width * 0.5, layout.surfaceHeight - 30, '#fda4af');
-        }
-      } else if (!state.healOrder && state.sickRemindCd <= 0 && rooms.hospital > 0) {
-        state.sickRemindCd = 30;
-        addPopup('🤢 Sick pups: press V or right-click 🏥', layout.width * 0.5, layout.surfaceHeight - 30, '#bef264');
-      }
-
-      // Sealed burrow: every hole is Lv.3 -> nobody can enter or leave
-      const sealedNow = shelterSealed();
-      if (sealedNow && !state.sealed) {
-        state.sealed = true;
-        let inCount = 0, outCount = 0;
-        state.dogs.forEach(d => {
-          if (d.role !== 'forager') return;
-          const inside = d.state === 'hiding' || d.y > 0.2 || d.hideTimer > 0;
-          d.lock = inside ? 'in' : 'out';
-          d.lockedFor = 0;
-          if (inside) { d.hideTimer = 9999; inCount++; } else { outCount++; }
-        });
-        if (inCount > 0) { state.stats.shelters += 1; gain(5, 1); }
-        toast(`🔒 Burrow sealed: nobody goes in or out (even on alarms). ${inCount} pup${inCount === 1 ? '' : 's'} inside, ${outCount} locked outside. Flatten a hole to Lv.2 or lower to reopen.`, 6500);
-      } else if (!sealedNow && state.sealed) {
-        state.sealed = false;
-        state.dogs.forEach(d => { if (d.lock === 'in') d.hideTimer = 0; d.lock = null; d.lockedFor = 0; });
-        addPopup('🌾 A hole is open again', layout.width * 0.5, layout.surfaceHeight - 30, '#fde68a');
-      }
-      state.sheltered = !!state.sealed;
-      let hungryCount = 0;
-      state.dogs.forEach(d => {
-        if (d.role !== 'forager') return;
-        if (d.life === undefined) d.life = 100;
-        if (state.sealed && d.lock === 'in') {
-          d.lockedFor = (d.lockedFor || 0) + dt;
-          if (d.lockedFor > 15) { d.life -= dt * 2.5; hungryCount++; }
-        } else {
-          d.life = Math.min(100, d.life + dt * 6);
-        }
-      });
-      if (hungryCount > 0 && !sanctuaryProtecting()) {
-        state.food = Math.max(0, state.food - dt * 0.03 * hungryCount);
-        state.shelterWarnCd = (state.shelterWarnCd || 0) - dt;
-        if (state.shelterWarnCd <= 0) {
-          state.shelterWarnCd = 20;
-          toast(`🍽️ Hungry pups are losing life! Every hole is a Lv.3 crater (columns ${entrances.map(e => e.col + 1).join(', ')}). Flatten one with Flat (S) to Lv.2 or lower.`, 6500);
-          addPopup('🍽️ Hungry pups!', layout.width * 0.5, layout.surfaceHeight - 30, '#fca5a5');
-        }
-      }
-      const starved = state.dogs.filter(d => d.role === 'forager' && d.life <= 0);
-      if (starved.length) {
-        state.dogs = state.dogs.filter(d => !(d.role === 'forager' && d.life <= 0));
-        state.stats.deaths += starved.length;
-        for (let i = 0; i < starved.length; i++) recordPupDeath();
-        state.streak = 0;
-        toast(`💀 ${starved.length} pup${starved.length > 1 ? 's' : ''} starved inside. Flatten a hole so pups can get out!`, 5500);
-      }
-      const shelterBtn = document.getElementById('btn-shelter');
-      if (shelterBtn) shelterBtn.classList.toggle('storm-pulse', state.isStorm && state.dogs.some(d => d.role === 'forager' && d.state !== 'hiding' && d.y < 0.2));
-
-      // 6. Predators
-      state.predatorSpawnTimer -= sanctuaryProtecting() ? dt * 1.6 : hdt;
-      if (state.predatorSpawnTimer <= 0) {
-        spawnPredator();
-        state.predatorSpawnTimer = sanctuaryProtecting()
-          ? 7.5
-          : Math.max(14.0, 26.0 - state.dogs.length * 0.25) * Math.max(0.7, 1 - (state.day - 1) * 0.005);
-      }
-
-      state.predators.forEach(p => {
-        p.walkPhase += dt * (p.purpleBurn ? 3.2 : p.scared ? 14 : 6);
-        let speedFactor = 1;
-        if (p.species === 'coyote' && !p.scared) {
-          const col = Math.max(0, Math.min(COLS - 1, Math.floor((p.x - layout.gridLeft) / layout.tileW)));
-          if (state.grass[col] && state.grass[col].height > 0.65) {
-            speedFactor = 1.25;
+            return;
           }
         }
-        p.x += p.vx * speedFactor * dt * (p.scared ? 1 : pace);
-        if (!p.scared && sanctuaryProtecting() && sanctuaryZoneHit(p.x)) banishPredator(p);
-
-        if (!p.scared && !p.attacked) {
-          state.dogs.forEach(dog => {
-            if (dog.role === 'forager' && dog.state !== 'hiding' && dog.y < 0.2) {
-              const dogPx = layout.gridLeft + dog.x * layout.tileW;
-              if (Math.abs(dogPx - p.x) < 20) {
-                p.attacked = true;
-                sfx.playDanger();
-                state.streak = 0;
-                if (state.dogs.length > 2) {
-                  state.dogs = state.dogs.filter(d => d.id !== dog.id);
-                  recordPupDeath();
-                  addPopup(`💥 ${p.species.toUpperCase()} caught an exposed forager!`, dogPx, layout.surfaceHeight - 25, '#f87171');
-                } else {
-                  state.food = Math.max(0, state.food - 6);
-                  addPopup(`💥 ${p.species.toUpperCase()} raided food (-6🌾)!`, dogPx, layout.surfaceHeight - 25, '#f87171');
-                }
-              }
-            }
-          });
+        activeBedsUsed++;
+        dog.sick = Math.max(
+          0,
+          dog.sick - dt * (1 + rooms.hospitalEff * 3) * hygieneHealMult,
+        );
+        dog.hideTimer = Math.max(dog.hideTimer || 0, 1);
+        dog.healing = true;
+        if (dog.sick === 0) {
+          dog.healing = false;
+          dog.healPaid = false;
+          sickTotal--;
+          addPopup(
+            "💚 Pup healed!",
+            layout.gridLeft + dog.x * layout.tileW,
+            layout.surfaceHeight - 20,
+            "#86efac",
+          );
+          gain(3, 0);
         }
-      });
-
-      state.predators = state.predators.filter(p => p.x > -90 && p.x < layout.width + 90);
-
-      // 7. Visual FX
-      state.sonarRings.forEach(r => {
-        r.radius += dt * 240;
-        r.alpha = Math.max(0, 1 - r.radius / r.maxRadius);
-      });
-      state.sonarRings = state.sonarRings.filter(r => r.alpha > 0.02);
-      updateArrows(dt);
-
-      if (state.isStorm) {
-        state.rainDrops.forEach(d => {
-          d.y += d.speed * dt * 2.2;
-          d.x -= dt * 0.18;
-          if (d.y > 1) { d.y = 0; d.x = Math.random(); }
-          if (d.x < 0) d.x += 1;
-        });
+      } else {
+        dog.healing = false;
       }
+      return;
+    }
+    dog.healing = false;
+    const dogPx = layout.gridLeft + dog.x * layout.tileW;
+    const underPurpleDome = sanctuaryProtecting() && sanctuaryZoneHit(dogPx);
+    const outside = dog.state !== "hiding" && dog.y < 0.2;
+    if (state.isStorm && outside && !underPurpleDome) {
+      dog.wet = (dog.wet || 0) + hdt;
+      if (dog.wet > 3) {
+        dog.sick = 40;
+        dog.wet = 0;
+        if (state.sickToastCd <= 0) {
+          state.sickToastCd = 12;
+          toast(
+            rooms.hospital > 0
+              ? `🤢 Pups got sick in the rain! Hospitals treat ${HOSPITAL_BED_CAP} pups per room (4🌾 each)—shelter them (B) and press V or right-click 🏥.`
+              : "🤢 Pups got sick in the rain! Build a 🏥 Hospital (K), shelter pups (B), then press V or right-click 🏥 to heal.",
+            8000,
+          );
+        }
+      }
+    } else {
+      dog.wet = Math.max(0, (dog.wet || 0) - dt);
+    }
+  });
 
-      state.popups.forEach(pop => {
-        if (pop.life > 2.1) pop.life = 2.1;
-        pop.y -= dt * 26;
-        pop.life -= dt;
-      });
-      state.popups = state.popups.filter(pop => pop.life > 0);
+  if (sickTotal === 0) {
+    state.healOrder = false;
+  } else if (rooms.hospitalEff > 0 && state.autoHeal && !state.healOrder) {
+    if (state.dogs.some((d) => d.sick > 0 && d.y > 1.0 && d.lock !== "out")) {
+      state.healOrder = true;
+      addPopup(
+        "🏥 Auto-healing sheltered pups!",
+        layout.width * 0.5,
+        layout.surfaceHeight - 30,
+        "#fda4af",
+      );
+    }
+  } else if (
+    !state.healOrder &&
+    state.sickRemindCd <= 0 &&
+    rooms.hospital > 0
+  ) {
+    state.sickRemindCd = 30;
+    addPopup(
+      "🤢 Sick pups: press V or right-click 🏥",
+      layout.width * 0.5,
+      layout.surfaceHeight - 30,
+      "#bef264",
+    );
+  }
 
-      // 8. Town Map Passive Simulation
-      state.townTickTimer += dt;
-      if (state.townTickTimer >= 1.5) {
-        state.townTickTimer = 0;
-        let linkedCount = 0;
-        for (let r = 0; r < state.townRows; r++) {
-          for (let c = 0; c < state.townCols; c++) {
-            const cell = state.townGrid[r][c];
-            if (cell.verified) {
-              linkedCount++;
-              cell.pop += 0.35 + rooms.nursery * 0.25 + (state.bernoulliActive ? 0.3 : 0);
+  // Sealed burrow: every hole is Lv.3 -> nobody can enter or leave
+  const sealedNow = shelterSealed();
+  if (sealedNow && !state.sealed) {
+    state.sealed = true;
+    let inCount = 0,
+      outCount = 0;
+    state.dogs.forEach((d) => {
+      if (d.role !== "forager") return;
+      const inside = d.state === "hiding" || d.y > 0.2 || d.hideTimer > 0;
+      d.lock = inside ? "in" : "out";
+      d.lockedFor = 0;
+      if (inside) {
+        d.hideTimer = 9999;
+        inCount++;
+      } else {
+        outCount++;
+      }
+    });
+    if (inCount > 0) {
+      state.stats.shelters += 1;
+      gain(5, 1);
+    }
+    toast(
+      `🔒 Burrow sealed: nobody goes in or out (even on alarms). ${inCount} pup${inCount === 1 ? "" : "s"} inside, ${outCount} locked outside. Flatten a hole to Lv.2 or lower to reopen.`,
+      6500,
+    );
+  } else if (!sealedNow && state.sealed) {
+    state.sealed = false;
+    state.dogs.forEach((d) => {
+      if (d.lock === "in") d.hideTimer = 0;
+      d.lock = null;
+      d.lockedFor = 0;
+    });
+    addPopup(
+      "🌾 A hole is open again",
+      layout.width * 0.5,
+      layout.surfaceHeight - 30,
+      "#fde68a",
+    );
+  }
+  state.sheltered = !!state.sealed;
+  let hungryCount = 0;
+  state.dogs.forEach((d) => {
+    if (d.role !== "forager") return;
+    if (d.life === undefined) d.life = 100;
+    if (state.sealed && d.lock === "in") {
+      d.lockedFor = (d.lockedFor || 0) + dt;
+      if (d.lockedFor > 15) {
+        d.life -= dt * 2.5;
+        hungryCount++;
+      }
+    } else {
+      d.life = Math.min(100, d.life + dt * 6);
+    }
+  });
+  if (hungryCount > 0 && !sanctuaryProtecting()) {
+    state.food = Math.max(0, state.food - dt * 0.03 * hungryCount);
+    state.shelterWarnCd = (state.shelterWarnCd || 0) - dt;
+    if (state.shelterWarnCd <= 0) {
+      state.shelterWarnCd = 20;
+      toast(
+        `🍽️ Hungry pups are losing life! Every hole is a Lv.3 crater (columns ${entrances.map((e) => e.col + 1).join(", ")}). Flatten one with Flat (S) to Lv.2 or lower.`,
+        6500,
+      );
+      addPopup(
+        "🍽️ Hungry pups!",
+        layout.width * 0.5,
+        layout.surfaceHeight - 30,
+        "#fca5a5",
+      );
+    }
+  }
+  const starved = state.dogs.filter((d) => d.role === "forager" && d.life <= 0);
+  if (starved.length) {
+    state.dogs = state.dogs.filter(
+      (d) => !(d.role === "forager" && d.life <= 0),
+    );
+    state.stats.deaths += starved.length;
+    for (let i = 0; i < starved.length; i++) recordPupDeath();
+    state.streak = 0;
+    toast(
+      `💀 ${starved.length} pup${starved.length > 1 ? "s" : ""} starved inside. Flatten a hole so pups can get out!`,
+      5500,
+    );
+  }
+  const shelterBtn = document.getElementById("btn-shelter");
+  if (shelterBtn)
+    shelterBtn.classList.toggle(
+      "storm-pulse",
+      state.isStorm &&
+        state.dogs.some(
+          (d) => d.role === "forager" && d.state !== "hiding" && d.y < 0.2,
+        ),
+    );
+
+  // 6. Predators
+  state.predatorSpawnTimer -= sanctuaryProtecting() ? dt * 1.6 : hdt;
+  if (state.predatorSpawnTimer <= 0) {
+    spawnPredator();
+    state.predatorSpawnTimer = sanctuaryProtecting()
+      ? 7.5
+      : Math.max(14.0, 26.0 - state.dogs.length * 0.25) *
+        Math.max(0.7, 1 - (state.day - 1) * 0.005);
+  }
+
+  state.predators.forEach((p) => {
+    p.walkPhase += dt * (p.purpleBurn ? 3.2 : p.scared ? 14 : 6);
+    let speedFactor = 1;
+    if (p.species === "coyote" && !p.scared) {
+      const col = Math.max(
+        0,
+        Math.min(COLS - 1, Math.floor((p.x - layout.gridLeft) / layout.tileW)),
+      );
+      if (state.grass[col] && state.grass[col].height > 0.65) {
+        speedFactor = 1.25;
+      }
+    }
+    p.x += p.vx * speedFactor * dt * (p.scared ? 1 : pace);
+    if (!p.scared && sanctuaryProtecting() && sanctuaryZoneHit(p.x))
+      banishPredator(p);
+
+    if (!p.scared && !p.attacked) {
+      state.dogs.forEach((dog) => {
+        if (dog.role === "forager" && dog.state !== "hiding" && dog.y < 0.2) {
+          const dogPx = layout.gridLeft + dog.x * layout.tileW;
+          if (Math.abs(dogPx - p.x) < 20) {
+            p.attacked = true;
+            sfx.playDanger();
+            state.streak = 0;
+            if (state.dogs.length > 2) {
+              state.dogs = state.dogs.filter((d) => d.id !== dog.id);
+              recordPupDeath();
+              addPopup(
+                `💥 ${p.species.toUpperCase()} caught an exposed forager!`,
+                dogPx,
+                layout.surfaceHeight - 25,
+                "#f87171",
+              );
+            } else {
+              state.food = Math.max(0, state.food - 6);
+              addPopup(
+                `💥 ${p.species.toUpperCase()} raided food (-6🌾)!`,
+                dogPx,
+                layout.surfaceHeight - 25,
+                "#f87171",
+              );
             }
           }
         }
-        const townFoodMult = sanctuaryProtecting() ? 3 : 1;
-        state.food += Math.floor(linkedCount * 0.35 * townFoodMult);
-        updateTownPopulation();
-      }
-
-      state.townRipples.forEach(r => {
-        r.radius += dt * 190;
-        r.alpha = Math.max(0, 1 - r.radius / r.maxRadius);
       });
-      state.townRipples = state.townRipples.filter(r => r.alpha > 0.02);
-
-      state.townCoyotes.forEach(coy => {
-        coy.x += coy.vx * dt;
-        coy.y += coy.vy * dt;
-        if (coy.x < 0.05 || coy.x > 0.95) coy.vx *= -1;
-        if (coy.y < 0.12 || coy.y > 0.92) coy.vy *= -1;
-
-        const c = Math.floor(coy.x * state.townCols);
-        const r = Math.floor(coy.y * state.townRows);
-        if (r >= 0 && r < state.townRows && c >= 0 && c < state.townCols && state.townGrid[r][c].verified) {
-          coy.vx *= -1;
-          coy.vy *= -1;
-          coy.x += coy.vx * dt * 4;
-          coy.y += coy.vy * dt * 4;
-        }
-      });
-
-      for (let r = 0; r < state.townRows; r++) {
-        for (let c = 0; c < state.townCols; c++) {
-          const cell = state.townGrid[r][c];
-          if (cell.teethAnim > 0) cell.teethAnim = Math.max(0, cell.teethAnim - dt);
-        }
-      }
-
-      // 8b. Days & random prairie events (endless)
-      state.dayTimer += dt;
-      if (state.dayTimer >= 30) {
-        state.dayTimer = 0;
-        state.day += 1;
-        gain(2, 0);
-        bestDay = Math.max(bestDay, state.day);
-      }
-      state.eventTimer -= hdt;
-      if (state.eventTimer <= 0) {
-        state.eventTimer = 42 + Math.random() * 30;
-        runRandomEvent();
-      }
-
-      updateTrees(dt);
-      updateSpires(dt);
-      updateWitchCycle(dt);
-
-      // 9. Game Over Checks
-      if (state.oxygen <= 0) {
-        triggerGameOver('Your burrow ran out of fresh air! Build a Tall Crater (Lv.3) + Low Mound (Lv.1) for Bernoulli airflow.');
-      } else if (state.floodLevel >= 100) {
-        triggerGameOver('Rainwater flooded your entire burrow! Pack Lv.3 Crater Mounds or Mud-Plug vents during storms.');
-      }
-
-      updateHUD();
-      updateObjectivesUI();
     }
+  });
 
-    const PACE_POINTS = [[0, 0.35], [600, 0.35], [900, 0.45], [1200, 0.55], [1500, 0.65]];
-    function getPace(t) {
-      if (t >= PACE_POINTS[PACE_POINTS.length - 1][0]) return PACE_POINTS[PACE_POINTS.length - 1][1];
-      for (let i = 1; i < PACE_POINTS.length; i++) {
-        const [t1, v1] = PACE_POINTS[i];
-        if (t < t1) {
-          const [t0, v0] = PACE_POINTS[i - 1];
-          return v0 + (v1 - v0) * ((t - t0) / (t1 - t0));
+  state.predators = state.predators.filter(
+    (p) => p.x > -90 && p.x < layout.width + 90,
+  );
+
+  // 7. Visual FX
+  state.sonarRings.forEach((r) => {
+    r.radius += dt * 240;
+    r.alpha = Math.max(0, 1 - r.radius / r.maxRadius);
+  });
+  state.sonarRings = state.sonarRings.filter((r) => r.alpha > 0.02);
+  updateArrows(dt);
+
+  if (state.isStorm) {
+    state.rainDrops.forEach((d) => {
+      d.y += d.speed * dt * 2.2;
+      d.x -= dt * 0.18;
+      if (d.y > 1) {
+        d.y = 0;
+        d.x = Math.random();
+      }
+      if (d.x < 0) d.x += 1;
+    });
+  }
+
+  state.popups.forEach((pop) => {
+    if (pop.life > 2.1) pop.life = 2.1;
+    pop.y -= dt * 26;
+    pop.life -= dt;
+  });
+  state.popups = state.popups.filter((pop) => pop.life > 0);
+
+  // 8. Town Map Passive Simulation
+  state.townTickTimer += dt;
+  if (state.townTickTimer >= 1.5) {
+    state.townTickTimer = 0;
+    let linkedCount = 0;
+    for (let r = 0; r < state.townRows; r++) {
+      for (let c = 0; c < state.townCols; c++) {
+        const cell = state.townGrid[r][c];
+        if (cell.verified) {
+          linkedCount++;
+          cell.pop +=
+            0.35 + rooms.nursery * 0.25 + (state.bernoulliActive ? 0.3 : 0);
         }
       }
-      return 1;
     }
+    const townFoodMult = sanctuaryProtecting() ? 3 : 1;
+    state.food += Math.floor(linkedCount * 0.35 * townFoodMult);
+    updateTownPopulation();
+  }
 
-    function levelMult() {
-      return 1 + Math.max(0, ((state && state.level) || 1) - 1) * 0.25;
-    }
-    function scaled(n) {
-      return Math.max(n, Math.round(n * levelMult()));
-    }
+  state.townRipples.forEach((r) => {
+    r.radius += dt * 190;
+    r.alpha = Math.max(0, 1 - r.radius / r.maxRadius);
+  });
+  state.townRipples = state.townRipples.filter((r) => r.alpha > 0.02);
 
-    function gain(xp, gold) {
-      if (!state) return;
-      state.xp += xp;
-      state.gold += gold;
-    }
-    function tradeGold() {
-      if (!state || !state.running || state.paused) return;
-      if (state.gold < 25) { toast('🪙 You need 25 gold coins to trade. Earn them from goals, storms and correct alarms.', 3500); return; }
-      state.gold -= 25;
-      state.food += 20;
-      state.dirt += 10;
-      state.dogs.forEach(d => { d.life = 100; d.sick = 0; d.healPaid = false; });
-      sfx.playBuild();
-      toast('🪙 Traded 25 gold: +20🌾, +10🧱 and every pup is healed.', 3500);
-      updateHUD();
-    }
+  state.townCoyotes.forEach((coy) => {
+    coy.x += coy.vx * dt;
+    coy.y += coy.vy * dt;
+    if (coy.x < 0.05 || coy.x > 0.95) coy.vx *= -1;
+    if (coy.y < 0.12 || coy.y > 0.92) coy.vy *= -1;
 
-    const COLONY_LEVELS = [
-      { title: 'Settling In', goals: [
-        { label: 'Trim 10 tall grass patches for sightlines', test: s => s.grass.filter(g => g.height < 0.35).length >= 10, prog: s => `${Math.min(10, s.grass.filter(g => g.height < 0.35).length)}/10` },
-        { label: 'Dig down to 3m depth (bottom row)', test: s => s.grid[7].some(v => v === 1) },
-        { label: 'Pack a floodproof Lv.3 Crater Mound', test: s => s.entrances.some(e => e.level >= 3) } ] },
-      { title: 'Fresh Air & Chambers', goals: [
-        { label: 'Open 2 exits (Lv.1 + Lv.3) for Bernoulli airflow', test: s => s.bernoulliActive },
-        { label: 'Build a Dry-Grass Nursery at 2m+ depth', test: s => getRoomCounts(true).nursery >= 1 },
-        { label: 'Build a Toilet Room to keep hygiene high', test: s => getRoomCounts(true).toilet >= 1 } ] },
-      { title: 'Lookout & Family', goals: [
-        { label: 'Sound 3 accurate predator alarms', test: s => (s.stats.alarms || 0) >= 3, prog: s => `${Math.min(3, s.stats.alarms || 0)}/3` },
-        { label: 'Build a Listening Room in rows 2–3', test: s => getRoomCounts(true).listen >= 1 },
-        { label: 'Grow the coterie to 6 pups', test: s => s.dogs.length >= 6, prog: s => `${Math.min(6, s.dogs.length)}/6` } ] },
-      { title: 'Weathering the Storm', goals: [
-        { label: 'Build a Hospital to treat rain sickness', test: s => getRoomCounts(true).hospital >= 1 },
-        { label: 'Survive 2 prairie rainstorms', test: s => s.stats.storms >= 2, prog: s => `${Math.min(2, s.stats.storms)}/2` },
-        { label: 'Seal pups underground with Shelter + Lv.3 craters', test: s => s.stats.shelters >= 1 } ] },
-      { title: 'Clan Diplomacy', goals: [
-        { label: 'Link 3 neighbor clans on the Town Map', test: s => s.teethChecksDone >= 3, prog: s => `${Math.min(3, s.teethChecksDone)}/3` },
-        { label: 'Assign 2 Auto-Diggers (key J)', test: s => s.dogs.filter(d => d.role === 'digger').length >= 2, prog: s => `${Math.min(2, s.dogs.filter(d => d.role === 'digger').length)}/2` },
-        { label: 'Grow the coterie to 12 pups', test: s => s.dogs.length >= 12, prog: s => `${Math.min(12, s.dogs.length)}/12` } ] },
-      { title: 'Arcane Grove', goals: [
-        { label: 'Unlock & grow a Magical Tree (3 hospitals or 3 nurseries)', test: s => (s.trees || []).length >= 1 },
-        { label: 'Grow the coterie to 20 pups', test: s => s.dogs.length >= 20, prog: s => `${Math.min(20, s.dogs.length)}/20` },
-        { label: 'Reach 1,500 town population', test: s => s.townPopulation >= 1500, prog: s => `${Math.min(1500, s.townPopulation).toLocaleString()}/1,500` } ] },
-      { title: 'Sanctuary & Radar', goals: [
-        { label: 'Repel 2 predators with the Purple Dome', test: s => (s.stats.burns || 0) >= 2, prog: s => `${Math.min(2, s.stats.burns || 0)}/2` },
-        { label: 'Build a Stone Lookout Spire (1,000🌾, key R)', test: s => (s.spires || []).length >= 1 },
-        { label: 'Link 8 clans on the Town Map', test: s => s.teethChecksDone >= 8, prog: s => `${Math.min(8, s.teethChecksDone)}/8` } ] },
-      { title: 'Prairie Metropolis', goals: [
-        { label: 'Grow a mega-coterie of 35 pups', test: s => s.dogs.length >= 35, prog: s => `${Math.min(35, s.dogs.length)}/35` },
-        { label: 'Reach 5,000 town population', test: s => s.townPopulation >= 5000, prog: s => `${Math.min(5000, s.townPopulation).toLocaleString()}/5,000` },
-        { label: 'Reach Era 2 on the Town Map', test: s => s.era >= 2, prog: s => `Era ${s.era}/2` } ] }
-    ];
-    function goalsForLevel(n) {
-      if (n <= COLONY_LEVELS.length) return COLONY_LEVELS[n - 1];
-      const k = n - COLONY_LEVELS.length;
-      const targetPop = 10000 * k;
-      const targetStorms = 4 + k * 3;
-      const targetCoterie = Math.min(80, 35 + k * 8);
-      return { title: `Prairie Legend ${k}`, goals: [
-        { label: `Reach ${targetPop.toLocaleString()} town population`, test: s => s.townPopulation >= targetPop, prog: s => `${Math.min(targetPop, s.townPopulation).toLocaleString()}/${targetPop.toLocaleString()}` },
-        { label: `Survive ${targetStorms} total storms`, test: s => s.stats.storms >= targetStorms, prog: s => `${Math.min(targetStorms, s.stats.storms)}/${targetStorms}` },
-        { label: `Maintain ${targetCoterie} pups in your coterie`, test: s => s.dogs.length >= targetCoterie, prog: s => `${Math.min(targetCoterie, s.dogs.length)}/${targetCoterie}` } ] };
+    const c = Math.floor(coy.x * state.townCols);
+    const r = Math.floor(coy.y * state.townRows);
+    if (
+      r >= 0 &&
+      r < state.townRows &&
+      c >= 0 &&
+      c < state.townCols &&
+      state.townGrid[r][c].verified
+    ) {
+      coy.vx *= -1;
+      coy.vy *= -1;
+      coy.x += coy.vx * dt * 4;
+      coy.y += coy.vy * dt * 4;
     }
-    function progressColonyLevel() {
-      if (!state.running || (state.tutorial && state.tutorial.active)) return;
-      const L = goalsForLevel(state.level);
-      let all = true;
-      L.goals.forEach((g, i) => {
-        const k = state.level + ':' + i;
-        if (!state.goalSticky[k] && g.test(state)) {
-          state.goalSticky[k] = true;
-          gain(10, 3);
-          toast(`✅ Goal complete: ${g.label} (+10 XP, +3 🪙)`, 3500);
-        }
-        if (!state.goalSticky[k]) all = false;
-      });
-      if (all) {
-        const lv = state.level;
-        const xp = 30 + lv * 15, gold = 10 + lv * 5;
-        state.level += 1;
-        gain(xp, gold);
-        sfx.playMilestone();
-        toast(`⭐ Level ${state.level}: ${goalsForLevel(state.level).title}! +${xp} XP, +${gold} 🪙. Food and dirt gains are now x${levelMult().toFixed(2)}.`, 6500);
-      }
-    }
+  });
 
-    function hint(key, msg) {
-      if (!state) return;
-      state.seen = state.seen || {};
-      if (state.seen[key]) return;
-      state.seen[key] = true;
-      toast(msg, 7000);
+  for (let r = 0; r < state.townRows; r++) {
+    for (let c = 0; c < state.townCols; c++) {
+      const cell = state.townGrid[r][c];
+      if (cell.teethAnim > 0) cell.teethAnim = Math.max(0, cell.teethAnim - dt);
     }
+  }
 
-    const CODEX = [
-      ['🕳️ Tunnel capacity & overflow', `<p>Each <b>empty dry tunnel tile</b> (excluding surface holes and flooded rows) holds up to <b>${TILE_PUP_CAP} sheltering pups</b>.</p>
+  // 8b. Days & random prairie events (endless)
+  state.dayTimer += dt;
+  if (state.dayTimer >= 30) {
+    state.dayTimer = 0;
+    state.day += 1;
+    gain(2, 0);
+    bestDay = Math.max(bestDay, state.day);
+  }
+  state.eventTimer -= hdt;
+  if (state.eventTimer <= 0) {
+    state.eventTimer = 42 + Math.random() * 30;
+    runRandomEvent();
+  }
+
+  updateTrees(dt);
+  updateSpires(dt);
+  updateWitchCycle(dt);
+
+  // 9. Game Over Checks
+  if (state.oxygen <= 0) {
+    triggerGameOver(
+      "Your burrow ran out of fresh air! Build a Tall Crater (Lv.3) + Low Mound (Lv.1) for Bernoulli airflow.",
+    );
+  } else if (state.floodLevel >= 100) {
+    triggerGameOver(
+      "Rainwater flooded your entire burrow! Pack Lv.3 Crater Mounds or Mud-Plug vents during storms.",
+    );
+  }
+
+  updateHUD();
+  updateObjectivesUI();
+}
+
+const PACE_POINTS = [
+  [0, 0.35],
+  [600, 0.35],
+  [900, 0.45],
+  [1200, 0.55],
+  [1500, 0.65],
+];
+function getPace(t) {
+  if (t >= PACE_POINTS[PACE_POINTS.length - 1][0])
+    return PACE_POINTS[PACE_POINTS.length - 1][1];
+  for (let i = 1; i < PACE_POINTS.length; i++) {
+    const [t1, v1] = PACE_POINTS[i];
+    if (t < t1) {
+      const [t0, v0] = PACE_POINTS[i - 1];
+      return v0 + (v1 - v0) * ((t - t0) / (t1 - t0));
+    }
+  }
+  return 1;
+}
+
+function levelMult() {
+  return 1 + Math.max(0, ((state && state.level) || 1) - 1) * 0.25;
+}
+function scaled(n) {
+  return Math.max(n, Math.round(n * levelMult()));
+}
+
+function gain(xp, gold) {
+  if (!state) return;
+  state.xp += xp;
+  state.gold += gold;
+}
+function tradeGold() {
+  if (!state || !state.running || state.paused) return;
+  if (state.gold < 25) {
+    toast(
+      "🪙 You need 25 gold coins to trade. Earn them from goals, storms and correct alarms.",
+      3500,
+    );
+    return;
+  }
+  state.gold -= 25;
+  state.food += 20;
+  state.dirt += 10;
+  state.dogs.forEach((d) => {
+    d.life = 100;
+    d.sick = 0;
+    d.healPaid = false;
+  });
+  sfx.playBuild();
+  toast("🪙 Traded 25 gold: +20🌾, +10🧱 and every pup is healed.", 3500);
+  updateHUD();
+}
+
+const COLONY_LEVELS = [
+  {
+    title: "Settling In",
+    goals: [
+      {
+        label: "Trim 10 tall grass patches for sightlines",
+        test: (s) => s.grass.filter((g) => g.height < 0.35).length >= 10,
+        prog: (s) =>
+          `${Math.min(10, s.grass.filter((g) => g.height < 0.35).length)}/10`,
+      },
+      {
+        label: "Dig down to 3m depth (bottom row)",
+        test: (s) => s.grid[7].some((v) => v === 1),
+      },
+      {
+        label: "Pack a floodproof Lv.3 Crater Mound",
+        test: (s) => s.entrances.some((e) => e.level >= 3),
+      },
+    ],
+  },
+  {
+    title: "Fresh Air & Chambers",
+    goals: [
+      {
+        label: "Open 2 exits (Lv.1 + Lv.3) for Bernoulli airflow",
+        test: (s) => s.bernoulliActive,
+      },
+      {
+        label: "Build a Dry-Grass Nursery at 2m+ depth",
+        test: (s) => getRoomCounts(true).nursery >= 1,
+      },
+      {
+        label: "Build a Toilet Room to keep hygiene high",
+        test: (s) => getRoomCounts(true).toilet >= 1,
+      },
+    ],
+  },
+  {
+    title: "Lookout & Family",
+    goals: [
+      {
+        label: "Sound 3 accurate predator alarms",
+        test: (s) => (s.stats.alarms || 0) >= 3,
+        prog: (s) => `${Math.min(3, s.stats.alarms || 0)}/3`,
+      },
+      {
+        label: "Build a Listening Room in rows 2–3",
+        test: (s) => getRoomCounts(true).listen >= 1,
+      },
+      {
+        label: "Grow the coterie to 6 pups",
+        test: (s) => s.dogs.length >= 6,
+        prog: (s) => `${Math.min(6, s.dogs.length)}/6`,
+      },
+    ],
+  },
+  {
+    title: "Weathering the Storm",
+    goals: [
+      {
+        label: "Build a Hospital to treat rain sickness",
+        test: (s) => getRoomCounts(true).hospital >= 1,
+      },
+      {
+        label: "Survive 2 prairie rainstorms",
+        test: (s) => s.stats.storms >= 2,
+        prog: (s) => `${Math.min(2, s.stats.storms)}/2`,
+      },
+      {
+        label: "Seal pups underground with Shelter + Lv.3 craters",
+        test: (s) => s.stats.shelters >= 1,
+      },
+    ],
+  },
+  {
+    title: "Clan Diplomacy",
+    goals: [
+      {
+        label: "Link 3 neighbor clans on the Town Map",
+        test: (s) => s.teethChecksDone >= 3,
+        prog: (s) => `${Math.min(3, s.teethChecksDone)}/3`,
+      },
+      {
+        label: "Assign 2 Auto-Diggers (key J)",
+        test: (s) => s.dogs.filter((d) => d.role === "digger").length >= 2,
+        prog: (s) =>
+          `${Math.min(2, s.dogs.filter((d) => d.role === "digger").length)}/2`,
+      },
+      {
+        label: "Grow the coterie to 12 pups",
+        test: (s) => s.dogs.length >= 12,
+        prog: (s) => `${Math.min(12, s.dogs.length)}/12`,
+      },
+    ],
+  },
+  {
+    title: "Arcane Grove",
+    goals: [
+      {
+        label: "Unlock & grow a Magical Tree (3 hospitals or 3 nurseries)",
+        test: (s) => (s.trees || []).length >= 1,
+      },
+      {
+        label: "Grow the coterie to 20 pups",
+        test: (s) => s.dogs.length >= 20,
+        prog: (s) => `${Math.min(20, s.dogs.length)}/20`,
+      },
+      {
+        label: "Reach 1,500 town population",
+        test: (s) => s.townPopulation >= 1500,
+        prog: (s) =>
+          `${Math.min(1500, s.townPopulation).toLocaleString()}/1,500`,
+      },
+    ],
+  },
+  {
+    title: "Sanctuary & Radar",
+    goals: [
+      {
+        label: "Repel 2 predators with the Purple Dome",
+        test: (s) => (s.stats.burns || 0) >= 2,
+        prog: (s) => `${Math.min(2, s.stats.burns || 0)}/2`,
+      },
+      {
+        label: "Build a Stone Lookout Spire (1,000🌾, key R)",
+        test: (s) => (s.spires || []).length >= 1,
+      },
+      {
+        label: "Link 8 clans on the Town Map",
+        test: (s) => s.teethChecksDone >= 8,
+        prog: (s) => `${Math.min(8, s.teethChecksDone)}/8`,
+      },
+    ],
+  },
+  {
+    title: "Prairie Metropolis",
+    goals: [
+      {
+        label: "Grow a mega-coterie of 35 pups",
+        test: (s) => s.dogs.length >= 35,
+        prog: (s) => `${Math.min(35, s.dogs.length)}/35`,
+      },
+      {
+        label: "Reach 5,000 town population",
+        test: (s) => s.townPopulation >= 5000,
+        prog: (s) =>
+          `${Math.min(5000, s.townPopulation).toLocaleString()}/5,000`,
+      },
+      {
+        label: "Reach Era 2 on the Town Map",
+        test: (s) => s.era >= 2,
+        prog: (s) => `Era ${s.era}/2`,
+      },
+    ],
+  },
+];
+function goalsForLevel(n) {
+  if (n <= COLONY_LEVELS.length) return COLONY_LEVELS[n - 1];
+  const k = n - COLONY_LEVELS.length;
+  const targetPop = 10000 * k;
+  const targetStorms = 4 + k * 3;
+  const targetCoterie = Math.min(80, 35 + k * 8);
+  return {
+    title: `Prairie Legend ${k}`,
+    goals: [
+      {
+        label: `Reach ${targetPop.toLocaleString()} town population`,
+        test: (s) => s.townPopulation >= targetPop,
+        prog: (s) =>
+          `${Math.min(targetPop, s.townPopulation).toLocaleString()}/${targetPop.toLocaleString()}`,
+      },
+      {
+        label: `Survive ${targetStorms} total storms`,
+        test: (s) => s.stats.storms >= targetStorms,
+        prog: (s) =>
+          `${Math.min(targetStorms, s.stats.storms)}/${targetStorms}`,
+      },
+      {
+        label: `Maintain ${targetCoterie} pups in your coterie`,
+        test: (s) => s.dogs.length >= targetCoterie,
+        prog: (s) =>
+          `${Math.min(targetCoterie, s.dogs.length)}/${targetCoterie}`,
+      },
+    ],
+  };
+}
+function progressColonyLevel() {
+  if (!state.running || (state.tutorial && state.tutorial.active)) return;
+  const L = goalsForLevel(state.level);
+  let all = true;
+  L.goals.forEach((g, i) => {
+    const k = state.level + ":" + i;
+    if (!state.goalSticky[k] && g.test(state)) {
+      state.goalSticky[k] = true;
+      gain(10, 3);
+      toast(`✅ Goal complete: ${g.label} (+10 XP, +3 🪙)`, 3500);
+    }
+    if (!state.goalSticky[k]) all = false;
+  });
+  if (all) {
+    const lv = state.level;
+    const xp = 30 + lv * 15,
+      gold = 10 + lv * 5;
+    state.level += 1;
+    gain(xp, gold);
+    sfx.playMilestone();
+    toast(
+      `⭐ Level ${state.level}: ${goalsForLevel(state.level).title}! +${xp} XP, +${gold} 🪙. Food and dirt gains are now x${levelMult().toFixed(2)}.`,
+      6500,
+    );
+  }
+}
+
+function hint(key, msg) {
+  if (!state) return;
+  state.seen = state.seen || {};
+  if (state.seen[key]) return;
+  state.seen[key] = true;
+  toast(msg, 7000);
+}
+
+const CODEX = [
+  [
+    "🕳️ Tunnel capacity & overflow",
+    `<p>Each <b>empty dry tunnel tile</b> (excluding surface holes and flooded rows) holds up to <b>${TILE_PUP_CAP} sheltering pups</b>.</p>
         <ul><li>Pups spread across available dry tunnel tiles when hiding or sheltering.</li>
         <li>If dry tunnel space runs out, <b>excess pups are forced outside</b> and stay exposed to predators and rain sickness.</li>
-        <li>Dig more connected tunnels or clear flooded water to restore shelter capacity.</li></ul>`],
-      ['🪺 Pups, nurseries & spacing', `<p>Pups are born <b>only if you own at least one Nursery</b> (2m+ deep) and have room under your population cap, 14+ food, fresh air, and decent hygiene.</p>
+        <li>Dig more connected tunnels or clear flooded water to restore shelter capacity.</li></ul>`,
+  ],
+  [
+    "🪺 Pups, nurseries & spacing",
+    `<p>Pups are born <b>only if you own at least one Nursery</b> (2m+ deep) and have room under your population cap, 14+ food, fresh air, and decent hygiene.</p>
         <ul><li><b>Spacing rule:</b> leave at least <b>1 empty tunnel tile</b> between Nurseries.</li>
         <li><b>Parallel births:</b> each active Nursery incubates up to 1 pup at a time and adds <b>+9 capacity</b> (5🌾 per birth), while adding slight waste to hygiene.</li>
-        <li>Colony food drain is small every 18s and paused completely during the purple Magic Sanctuary.</li></ul>`],
-      ['🚽 Toilets, 👂 Listening & 🏥 Hospitals', `<ul><li><b>🚽 Toilet:</b> services up to <b>${TOILET_PUP_CAP} pups</b> each and composts <b>+2🌾</b> every 20s when clean (95%+ hygiene). Placing a Toilet directly next to a Nursery or Hospital cuts its efficiency to 50%.</li>
+        <li>Colony food drain is small every 18s and paused completely during the purple Magic Sanctuary.</li></ul>`,
+  ],
+  [
+    "🚽 Toilets, 👂 Listening & 🏥 Hospitals",
+    `<ul><li><b>🚽 Toilet:</b> services up to <b>${TOILET_PUP_CAP} pups</b> each and composts <b>+2🌾</b> every 20s when clean (95%+ hygiene). Placing a Toilet directly next to a Nursery or Hospital cuts its efficiency to 50%.</li>
         <li><b>👂 Listening Room:</b> detects predators within <b>${LISTENER_RANGE_COLS} columns</b> with direction cues (⬅️ WEST / ➡️ EAST) and shortens post-alarm hiding time from 5.5s to 3.2s.</li>
-        <li><b>🏥 Hospital:</b> holds <b>${HOSPITAL_BED_CAP} treatment beds</b> per room and cures sick sheltered pups for <b>4🌾 each</b> (50% slower if hygiene is below 50%).</li></ul>`],
-      ['🌧️ How flooding works', `<p>Storms warn you on the weather pill, then rain pours into every <b>open surface hole</b>. The water gauge fills the pill and the burrow floods from the <b>bottom up</b>.</p>
+        <li><b>🏥 Hospital:</b> holds <b>${HOSPITAL_BED_CAP} treatment beds</b> per room and cures sick sheltered pups for <b>4🌾 each</b> (50% slower if hygiene is below 50%).</li></ul>`,
+  ],
+  [
+    "🌧️ How flooding works",
+    `<p>Storms warn you on the weather pill, then rain pours into every <b>open surface hole</b>. The water gauge fills the pill and the burrow floods from the <b>bottom up</b>.</p>
         <ul><li><b>Lv.0 hole:</b> leaks very fast.</li><li><b>Lv.1 low mound:</b> leaks steadily.</li><li><b>Lv.2 mound:</b> leaks slowly.</li><li><b>Lv.3 crater:</b> rain cannot get in.</li></ul>
-        <p>Submerged tiles lose shelter capacity and flooded rooms go offline until water drains.</p>`],
-      ['🛡️ Flood defenses', `<ul><li><b>Pack craters to Lv.3</b> before the storm.</li>
+        <p>Submerged tiles lose shelter capacity and flooded rooms go offline until water drains.</p>`,
+  ],
+  [
+    "🛡️ Flood defenses",
+    `<ul><li><b>Pack craters to Lv.3</b> before the storm.</li>
         <li><b>Mud-Plug:</b> during a storm, click a Lv.1–2 mound with the Dig tool to block it. The plug opens when the sun returns.</li>
-        <li><b>Sumps:</b> empty dug tunnels in the bottom two rows catch water and slow flooding.</li></ul>`],
-      ['🤢 Rain sickness & shelter seal', `<p>Pups outside in a storm for ~3s get <b>sick</b> (slower speed, hygiene drain) and never recover alone.</p>
+        <li><b>Sumps:</b> empty dug tunnels in the bottom two rows catch water and slow flooding.</li></ul>`,
+  ],
+  [
+    "🤢 Rain sickness & shelter seal",
+    `<p>Pups outside in a storm for ~3s get <b>sick</b> (slower speed, hygiene drain) and never recover alone.</p>
         <ul><li>Press <b>B</b> or tap <b>🏠 Shelter</b> to send pups into dry tunnel tiles.</li>
         <li>With <b>Auto-heal</b> ON (or via <b>V</b> / right-click / long-press on 🏥), sheltered sick pups are treated for 4🌾 each.</li>
-        <li><b>Sealed burrow rule:</b> when <b>every hole is Lv.3</b>, nobody can enter or leave; sealed pups get hungry after 15s and lose life until a hole is flattened to Lv.2 or lower.</li></ul>`],
-      ['💨 Oxygen (O₂)', `<p>The O₂ bar drains without airflow; at <b>0%</b> the colony ends.</p>
+        <li><b>Sealed burrow rule:</b> when <b>every hole is Lv.3</b>, nobody can enter or leave; sealed pups get hungry after 15s and lose life until a hole is flattened to Lv.2 or lower.</li></ul>`,
+  ],
+  [
+    "💨 Oxygen (O₂)",
+    `<p>The O₂ bar drains without airflow; at <b>0%</b> the colony ends.</p>
         <ul><li>Keep two <b>open</b> exits differing by 2+ mound levels (for example Lv.1 + Lv.3) for Bernoulli airflow.</li>
-        <li>Mud-plugged vents pause airflow until reopened.</li></ul>`],
-      ['🌳 Magical Trees & 🔮 Purple Dome', `<p>Build <b>3 hospitals or 3 nurseries</b> to unlock a <b>Magical Tree</b> (max 2; keep 2+ cols from holes and 4+ cols apart).</p>
+        <li>Mud-plugged vents pause airflow until reopened.</li></ul>`,
+  ],
+  [
+    "🌳 Magical Trees & 🔮 Purple Dome",
+    `<p>Build <b>3 hospitals or 3 nurseries</b> to unlock a <b>Magical Tree</b> (max 2; keep 2+ cols from holes and 4+ cols apart).</p>
         <ul><li>Boosts nearby grass growth <b>2×</b> and zaps a predator within 5 cols every 12s while it has Magic Power.</li>
         <li>Every <b>3 minutes</b> (with a 3-2-1 countdown), the <b>50-second purple sky</b> arrives: grass grows <b>8× faster</b>, foragers gather <b>3× food</b>, no food is eaten, and predators touching the dome catch <b>purple fire</b> and flee slowly!</li>
-        <li>Trees slowly drain Magic Power in normal skies and recharge from sky light beams during the purple dome.</li></ul>`],
-      ['🗼 Stone Lookout Spire', `<p>Unlocks at <b>600🌾</b> and costs <b>1,000🌾 &amp; 50🧱</b> (key <b>R</b>, max 1; keep 2+ cols from holes).</p>
+        <li>Trees slowly drain Magic Power in normal skies and recharge from sky light beams during the purple dome.</li></ul>`,
+  ],
+  [
+    "🗼 Stone Lookout Spire",
+    `<p>Unlocks at <b>600🌾</b> and costs <b>1,000🌾 &amp; 50🧱</b> (key <b>R</b>, max 1; keep 2+ cols from holes).</p>
         <ul><li>Auto-alarms predators in radar range (12 cols, or 7 cols if grass beside it is &gt;80% tall), spending 8% energy per alarm.</li>
-        <li>Drains slowly in normal skies and recharges from the purple dome <b>only when positioned inside a Magical Tree's dome range</b>.</li></ul>`],
-      ['🧙‍♀️ Dark Witch Sky &amp; 📕 Talismans', `<p>Losing <b>10 pups</b> in a cycle queues a <b>25s</b> countdown (with a 10s warning) before the <b>30s Dark Witch Sky</b> begins.</p>
+        <li>Drains slowly in normal skies and recharges from the purple dome <b>only when positioned inside a Magical Tree's dome range</b>.</li></ul>`,
+  ],
+  [
+    "🧙‍♀️ Dark Witch Sky &amp; 📕 Talismans",
+    `<p>Losing <b>10 pups</b> in a cycle queues a <b>25s</b> countdown (with a 10s warning) before the <b>30s Dark Witch Sky</b> begins.</p>
         <ul><li>A broom-riding Witch (<b>8 HP</b>) glides across the sky, hexing exposed pups within <b>3 columns</b> left or right and summoning up to <b>4 Ghost Pups</b> that move through dug tunnels toward Nurseries.</li>
         <li>Magical Trees and Stone Lookout Spires outside her 3-column range shoot at her; defeating her awards <b>+25 💎 Diamonds</b> and resets the death count to 0.</li>
-        <li>Place a <b>📕 Talisman Book</b> (<b>20🌾, 6🧱</b>, key <b>U</b>) in an empty tunnel tile—when a Ghost Pup enters it, both the Ghost Pup and the Talisman are banished.</li></ul>`],
-      ['🌅 Sky cycle, pace & eras', `<p>The cosmetic sky loops every <b>200 seconds</b> through <b>dawn, day, sunset, and night</b>, overridden during the 50s purple sky or storms.</p>
+        <li>Place a <b>📕 Talisman Book</b> (<b>20🌾, 6🧱</b>, key <b>U</b>) in an empty tunnel tile—when a Ghost Pup enters it, both the Ghost Pup and the Talisman are banished.</li></ul>`,
+  ],
+  [
+    "🌅 Sky cycle, pace & eras",
+    `<p>The cosmetic sky loops every <b>200 seconds</b> through <b>dawn, day, sunset, and night</b>, overridden during the 50s purple sky or storms.</p>
         <ul><li>Hazard pace starts gentle (0.35×) and scales gradually.</li>
-        <li>Reach the Town Map population goal to advance <b>Eras</b> for bonus supplies and new colonies.</li></ul>`],
-      ['⭐ Levels, XP & gold', `<p>Finish a Colony Level's goals to level up, earn XP &amp; 🪙 Gold, and boost resource harvests by +25% per level.</p>
-        <ul><li>Tap the 🪙 pill to trade 25 gold for +20🌾, +10🧱 and full pup healing.</li></ul>`],
-      ['⌨️ Keyboard shortcuts', `<ul><li><b>A</b> Dig · <b>S</b> Flat · <b>D</b> Pack</li>
+        <li>Reach the Town Map population goal to advance <b>Eras</b> for bonus supplies and new colonies.</li></ul>`,
+  ],
+  [
+    "⭐ Levels, XP & gold",
+    `<p>Finish a Colony Level's goals to level up, earn XP &amp; 🪙 Gold, and boost resource harvests by +25% per level.</p>
+        <ul><li>Tap the 🪙 pill to trade 25 gold for +20🌾, +10🧱 and full pup healing.</li></ul>`,
+  ],
+  [
+    "⌨️ Keyboard shortcuts",
+    `<ul><li><b>A</b> Dig · <b>S</b> Flat · <b>D</b> Pack</li>
         <li><b>F</b> Nursery · <b>G</b> Toilet · <b>H</b> Listen · <b>K</b> Hospital · <b>J</b> Diggers · <b>T</b> Tree · <b>R</b> Spire</li>
         <li><b>1 / 2 / 3</b> Hawk, Coyote, Human alarms · <b>V</b> Heal sick pups</li>
         <li><b>Drag &amp; drop</b> a room, Tree, or Spire to move it; <b>right-click</b> (or <b>long-press</b> on mobile) for info &amp; removal.</li>
-        <li><b>B</b> Shelter · <b>M</b> Town map · <b>P</b> Pause · <b>C</b> Codex</li></ul>`]
-    ];
-    let codexOpen = false, codexPage = 0, codexWasPaused = false;
-    function renderCodex() {
-      const [t, body] = CODEX[codexPage];
-      setText('codex-count', `FIELD GUIDE ${codexPage + 1}/${CODEX.length}`);
-      setText('codex-title', t);
-      document.getElementById('codex-body').innerHTML = body;
-      document.getElementById('codex-body').scrollTop = 0;
-      document.getElementById('codex-dots').innerHTML = CODEX.map((_, i) => `<i class="${i === codexPage ? 'on' : ''}"></i>`).join('');
-      document.getElementById('codex-prev').style.visibility = codexPage === 0 ? 'hidden' : 'visible';
-      document.getElementById('codex-next').textContent = codexPage === CODEX.length - 1 ? 'Done ✓' : 'Next ▶';
-    }
-    function openCodex(page) {
-      if (!state) return;
-      if (!codexOpen) { codexWasPaused = state.paused; state.paused = true; syncPauseUI(); }
-      codexOpen = true;
-      codexPage = page || 0;
-      document.getElementById('codex-overlay').classList.remove('hidden');
-      renderCodex();
-    }
-    function closeCodex() {
-      if (!codexOpen) return;
-      codexOpen = false;
-      document.getElementById('codex-overlay').classList.add('hidden');
-      if (state) { state.paused = codexWasPaused; syncPauseUI(); }
-    }
-    function stepCodex(d) {
-      const n = codexPage + d;
-      if (n >= CODEX.length) return closeCodex();
-      codexPage = Math.max(0, n);
-      renderCodex();
-    }
+        <li><b>B</b> Shelter · <b>M</b> Town map · <b>P</b> Pause · <b>C</b> Codex</li></ul>`,
+  ],
+];
+let codexOpen = false,
+  codexPage = 0,
+  codexWasPaused = false;
+function renderCodex() {
+  const [t, body] = CODEX[codexPage];
+  setText("codex-count", `FIELD GUIDE ${codexPage + 1}/${CODEX.length}`);
+  setText("codex-title", t);
+  document.getElementById("codex-body").innerHTML = body;
+  document.getElementById("codex-body").scrollTop = 0;
+  document.getElementById("codex-dots").innerHTML = CODEX.map(
+    (_, i) => `<i class="${i === codexPage ? "on" : ""}"></i>`,
+  ).join("");
+  document.getElementById("codex-prev").style.visibility =
+    codexPage === 0 ? "hidden" : "visible";
+  document.getElementById("codex-next").textContent =
+    codexPage === CODEX.length - 1 ? "Done ✓" : "Next ▶";
+}
+function openCodex(page) {
+  if (!state) return;
+  if (!codexOpen) {
+    codexWasPaused = state.paused;
+    state.paused = true;
+    syncPauseUI();
+  }
+  codexOpen = true;
+  codexPage = page || 0;
+  document.getElementById("codex-overlay").classList.remove("hidden");
+  renderCodex();
+}
+function closeCodex() {
+  if (!codexOpen) return;
+  codexOpen = false;
+  document.getElementById("codex-overlay").classList.add("hidden");
+  if (state) {
+    state.paused = codexWasPaused;
+    syncPauseUI();
+  }
+}
+function stepCodex(d) {
+  const n = codexPage + d;
+  if (n >= CODEX.length) return closeCodex();
+  codexPage = Math.max(0, n);
+  renderCodex();
+}
 
-    function shelterSealed() {
-      return state.entrances.length > 0 && state.entrances.every(e => e.level >= 3);
-    }
+function shelterSealed() {
+  return (
+    state.entrances.length > 0 && state.entrances.every((e) => e.level >= 3)
+  );
+}
 
-    const ROOM_COST = { nursery: { food: 12, dirt: 4 }, toilet: { food: 8, dirt: 4 }, listen: { food: 8, dirt: 4 }, hospital: { food: 10, dirt: 5 } };
-    const ROOM_NAMES = { nursery: '🪺 Nursery', toilet: '🚽 Toilet', listen: '👂 Listening Room', hospital: '🏥 Hospital' };
-    let menuCtx = null;
+const ROOM_COST = {
+  nursery: { food: 12, dirt: 4 },
+  toilet: { food: 8, dirt: 4 },
+  listen: { food: 8, dirt: 4 },
+  hospital: { food: 10, dirt: 5 },
+};
+const ROOM_NAMES = {
+  nursery: "🪺 Nursery",
+  toilet: "🚽 Toilet",
+  listen: "👂 Listening Room",
+  hospital: "🏥 Hospital",
+};
+let menuCtx = null;
 
-    function closeRoomMenu() {
-      menuCtx = null;
-      const m = document.getElementById('room-menu');
-      if (m) m.classList.remove('show');
-    }
-    function roomCellAt(clientX, clientY) {
-      if (!state || state.view !== 'burrow') return null;
-      const cell = burrowCellAt(clientX, clientY);
-      return (cell && state.rooms[cell.row][cell.col]) ? cell : null;
-    }
-    function startHealOrder() {
-      closeRoomMenu();
-      if (!state || !state.running || state.paused) return;
-      const rooms = getRoomCounts(false);
-      if (rooms.hospital === 0) { toast('🌊 Your hospital is flooded and offline. Wait for the water to drain.', 4500); return; }
-      const sick = state.dogs.filter(d => d.sick > 0);
-      if (sick.length === 0) { toast('💚 No sick pups right now.', 2500); return; }
-      state.healOrder = true;
-      const outside = sick.filter(d => !(d.y > 1.0 && d.lock !== 'out')).length;
-      if (outside > 0) {
-        toast(`💊 Healing ordered (4🌾/pup). ${outside} sick pup${outside > 1 ? 's are' : ' is'} still outside: press 🏠 Shelter (B) to bring them in.`, 7000);
-      } else {
-        toast('💊 Healing started (4🌾/pup): sick pups are being treated in the shelter.', 4000);
-      }
-      sfx.playBuild();
-      addPopup('💊 Healing!', layout.width * 0.5, layout.surfaceHeight - 30, '#fda4af');
-    }
-    function removeRoomAt(row, col) {
-      closeRoomMenu();
-      if (!state || !state.running || state.paused) return;
-      const room = state.rooms[row][col];
-      if (!room) return;
-      const cost = ROOM_COST[room];
-      const rf = Math.floor(cost.food / 2), rd = Math.floor(cost.dirt / 2);
-      state.rooms[row][col] = null;
-      state.food += rf;
-      state.dirt += rd;
-      const px = layout.gridLeft + (col + 0.5) * layout.tileW, py = layout.gridTop + (row + 0.5) * layout.tileH;
-      sfx.playBuild();
-      spawnParticles(px, py, ['#a8a29e', '#d6d3d1', '#78716c'], 12, 0.9);
-      addPopup(`Removed ${ROOM_NAMES[room]} (+${rf}🌾 +${rd}🧱)`, px, py, '#fde68a');
-      updateHUD();
-      updateObjectivesUI();
-    }
-    function healProgressHtml() {
-      const sickEntries = state.dogs
-        .map((d, idx) => ({ d, pupNum: idx + 1 }))
-        .filter(({ d }) => d.sick > 0);
-      if (!sickEntries.length) return '';
-      return sickEntries.map(({ d, pupNum }) => {
-        const { p, stage } = healStage(d);
-        const mark = stage === 0
+function closeRoomMenu() {
+  menuCtx = null;
+  const m = document.getElementById("room-menu");
+  if (m) m.classList.remove("show");
+}
+function roomCellAt(clientX, clientY) {
+  if (!state || state.view !== "burrow") return null;
+  const cell = burrowCellAt(clientX, clientY);
+  return cell && state.rooms[cell.row][cell.col] ? cell : null;
+}
+function startHealOrder() {
+  closeRoomMenu();
+  if (!state || !state.running || state.paused) return;
+  const rooms = getRoomCounts(false);
+  if (rooms.hospital === 0) {
+    toast(
+      "🌊 Your hospital is flooded and offline. Wait for the water to drain.",
+      4500,
+    );
+    return;
+  }
+  const sick = state.dogs.filter((d) => d.sick > 0);
+  if (sick.length === 0) {
+    toast("💚 No sick pups right now.", 2500);
+    return;
+  }
+  state.healOrder = true;
+  const outside = sick.filter((d) => !(d.y > 1.0 && d.lock !== "out")).length;
+  if (outside > 0) {
+    toast(
+      `💊 Healing ordered (4🌾/pup). ${outside} sick pup${outside > 1 ? "s are" : " is"} still outside: press 🏠 Shelter (B) to bring them in.`,
+      7000,
+    );
+  } else {
+    toast(
+      "💊 Healing started (4🌾/pup): sick pups are being treated in the shelter.",
+      4000,
+    );
+  }
+  sfx.playBuild();
+  addPopup(
+    "💊 Healing!",
+    layout.width * 0.5,
+    layout.surfaceHeight - 30,
+    "#fda4af",
+  );
+}
+function removeRoomAt(row, col) {
+  closeRoomMenu();
+  if (!state || !state.running || state.paused) return;
+  const room = state.rooms[row][col];
+  if (!room) return;
+  const cost = ROOM_COST[room];
+  const rf = Math.floor(cost.food / 2),
+    rd = Math.floor(cost.dirt / 2);
+  state.rooms[row][col] = null;
+  state.food += rf;
+  state.dirt += rd;
+  const px = layout.gridLeft + (col + 0.5) * layout.tileW,
+    py = layout.gridTop + (row + 0.5) * layout.tileH;
+  sfx.playBuild();
+  spawnParticles(px, py, ["#a8a29e", "#d6d3d1", "#78716c"], 12, 0.9);
+  addPopup(
+    `Removed ${ROOM_NAMES[room]} (+${rf}🌾 +${rd}🧱)`,
+    px,
+    py,
+    "#fde68a",
+  );
+  updateHUD();
+  updateObjectivesUI();
+}
+function healProgressHtml() {
+  const sickEntries = state.dogs
+    .map((d, idx) => ({ d, pupNum: idx + 1 }))
+    .filter(({ d }) => d.sick > 0);
+  if (!sickEntries.length) return "";
+  return sickEntries
+    .map(({ d, pupNum }) => {
+      const { p, stage } = healStage(d);
+      const mark =
+        stage === 0
           ? '<span style="color:#facc15;font-size:15px;line-height:1">●</span>'
-          : `<span style="color:#4ade80;font-weight:900;letter-spacing:1px">${'+'.repeat(stage)}</span>`;
-        const underground = d.y > 1.0 && d.lock !== 'out';
-        const status = d.healing ? 'healing' : (!underground ? 'outside: needs shelter' : (state.healOrder ? 'waiting/bed cap' : 'sick'));
-        return `<div style="display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:11px;padding:2px 0"><span>🤒 Pup #${pupNum} ${mark}</span><span style="opacity:.75">${Math.round(p * 100)}% · ${status}</span></div>`;
-      }).join('');
+          : `<span style="color:#4ade80;font-weight:900;letter-spacing:1px">${"+".repeat(stage)}</span>`;
+      const underground = d.y > 1.0 && d.lock !== "out";
+      const status = d.healing
+        ? "healing"
+        : !underground
+          ? "outside: needs shelter"
+          : state.healOrder
+            ? "waiting/bed cap"
+            : "sick";
+      return `<div style="display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:11px;padding:2px 0"><span>🤒 Pup #${pupNum} ${mark}</span><span style="opacity:.75">${Math.round(p * 100)}% · ${status}</span></div>`;
+    })
+    .join("");
+}
+function refreshRoomMenuProgress() {
+  if (!menuCtx || !state) return;
+  if (state.rooms[menuCtx.row][menuCtx.col] !== menuCtx.room) {
+    closeRoomMenu();
+    return;
+  }
+  const el = document.getElementById("rm-progress");
+  if (el) el.innerHTML = healProgressHtml();
+}
+function roomInfoText(room) {
+  const rooms = getRoomCounts(true);
+  const live = getRoomCounts(false);
+  const off = live[room] < rooms[room] ? " (some are flooded and offline)" : "";
+  if (room === "nursery")
+    return `Houses ${NURSERY_CAPACITY} pups each (1 incubator/room, leave 1 tile gap). Colony ${state.dogs.length}/${getMaxCoterieCapacity()} with ${rooms.nursery} nurser${rooms.nursery === 1 ? "y" : "ies"}.${state.birthStatus ? " Births: " + state.birthStatus + "." : " Births are on."}${off}`;
+  if (room === "toilet")
+    return `Services up to ${TOILET_PUP_CAP} pups each (${rooms.toiletEff * TOILET_PUP_CAP} total) & composts +2🌾 when 95%+ clean. Hygiene: ${Math.round(state.hygiene)}%.${off}`;
+  if (room === "listen")
+    return `Detects predators within ${LISTENER_RANGE_COLS} cols with direction cues & cuts post-alarm hide time to 3.2s.${off}`;
+  if (room === "hospital")
+    return `${HOSPITAL_BED_CAP} beds per room (${live.hospitalEff * HOSPITAL_BED_CAP} active beds). Heals sheltered sick pups for 4🌾 each${state.hygiene < 50 ? " (50% speed: low hygiene)" : ""}.${off}`;
+  return "";
+}
+function openRoomMenu(clientX, clientY, cell) {
+  if (
+    !state ||
+    !state.running ||
+    state.paused ||
+    state.view !== "burrow" ||
+    !cell
+  )
+    return false;
+  const room = state.rooms[cell.row][cell.col];
+  const menu = document.getElementById("room-menu");
+  if (!room || !menu) return false;
+  menuCtx = { room, row: cell.row, col: cell.col };
+  const cost = ROOM_COST[room];
+  const rf = Math.floor(cost.food / 2),
+    rd = Math.floor(cost.dirt / 2);
+  let html = `<div class="rm-title">${ROOM_NAMES[room]}</div><div class="rm-sub">${roomInfoText(room)}</div>`;
+  if (room === "hospital") {
+    const sick = state.dogs.filter((d) => d.sick > 0);
+    const flooded = getRoomCounts(false).hospital === 0;
+    html += `<button type="button" id="rm-heal" style="margin-bottom:6px" ${flooded || sick.length === 0 ? "disabled" : ""}>💊 Heal pups [V]${sick.length ? ` (${sick.length})` : ""}${state.healOrder ? " · active" : ""}</button>`;
+    html += `<button type="button" id="rm-autoheal" class="rm-cancel" style="margin-bottom:6px">🩺 Auto-heal in shelter: ${state.autoHeal ? "ON" : "OFF"}</button>`;
+    if (sick.length === 0)
+      html += '<div class="rm-sub">No sick pups right now.</div>';
+    html += `<div id="rm-progress" style="max-height:130px;overflow-y:auto;margin-bottom:4px;padding-right:2px">${healProgressHtml()}</div>`;
+  }
+  html += `<button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove room (+${rf}🌾 +${rd}🧱)</button>`;
+  html +=
+    '<button type="button" class="rm-cancel" id="rm-cancel">Close</button>';
+  menu.innerHTML = html;
+  menu.classList.add("show");
+  const mw = menu.offsetWidth,
+    mh = menu.offsetHeight;
+  menu.style.left =
+    Math.max(8, Math.min(window.innerWidth - mw - 8, clientX - mw / 2)) + "px";
+  menu.style.top =
+    Math.max(
+      8,
+      Math.min(
+        window.innerHeight - mh - 8,
+        clientY - mh - 12 < 8 ? clientY + 12 : clientY - mh - 12,
+      ),
+    ) + "px";
+  document.getElementById("rm-heal")?.addEventListener("click", startHealOrder);
+  document.getElementById("rm-autoheal")?.addEventListener("click", () => {
+    state.autoHeal = !state.autoHeal;
+    toast(
+      `🩺 Hospital Auto-Heal ${state.autoHeal ? "enabled" : "disabled"}.`,
+      2500,
+    );
+    openRoomMenu(clientX, clientY, cell);
+  });
+  document
+    .getElementById("rm-cancel")
+    ?.addEventListener("click", closeRoomMenu);
+  const rmBtn = document.getElementById("rm-remove");
+  let armed = false;
+  rmBtn?.addEventListener("click", () => {
+    if (!armed) {
+      armed = true;
+      rmBtn.textContent = "⚠️ Tap again to confirm removal";
+      rmBtn.style.borderColor = "#ef4444";
+      rmBtn.style.color = "#fecaca";
+      return;
     }
-    function refreshRoomMenuProgress() {
-      if (!menuCtx || !state) return;
-      if (state.rooms[menuCtx.row][menuCtx.col] !== menuCtx.room) { closeRoomMenu(); return; }
-      const el = document.getElementById('rm-progress');
-      if (el) el.innerHTML = healProgressHtml();
-    }
-    function roomInfoText(room) {
-      const rooms = getRoomCounts(true);
-      const live = getRoomCounts(false);
-      const off = live[room] < rooms[room] ? ' (some are flooded and offline)' : '';
-      if (room === 'nursery') return `Houses ${NURSERY_CAPACITY} pups each (1 incubator/room, leave 1 tile gap). Colony ${state.dogs.length}/${getMaxCoterieCapacity()} with ${rooms.nursery} nurser${rooms.nursery === 1 ? 'y' : 'ies'}.${state.birthStatus ? ' Births: ' + state.birthStatus + '.' : ' Births are on.'}${off}`;
-      if (room === 'toilet') return `Services up to ${TOILET_PUP_CAP} pups each (${rooms.toiletEff * TOILET_PUP_CAP} total) & composts +2🌾 when 95%+ clean. Hygiene: ${Math.round(state.hygiene)}%.${off}`;
-      if (room === 'listen') return `Detects predators within ${LISTENER_RANGE_COLS} cols with direction cues & cuts post-alarm hide time to 3.2s.${off}`;
-      if (room === 'hospital') return `${HOSPITAL_BED_CAP} beds per room (${live.hospitalEff * HOSPITAL_BED_CAP} active beds). Heals sheltered sick pups for 4🌾 each${state.hygiene < 50 ? ' (50% speed: low hygiene)' : ''}.${off}`;
-      return '';
-    }
-    function openRoomMenu(clientX, clientY, cell) {
-      if (!state || !state.running || state.paused || state.view !== 'burrow' || !cell) return false;
-      const room = state.rooms[cell.row][cell.col];
-      const menu = document.getElementById('room-menu');
-      if (!room || !menu) return false;
-      menuCtx = { room, row: cell.row, col: cell.col };
-      const cost = ROOM_COST[room];
-      const rf = Math.floor(cost.food / 2), rd = Math.floor(cost.dirt / 2);
-      let html = `<div class="rm-title">${ROOM_NAMES[room]}</div><div class="rm-sub">${roomInfoText(room)}</div>`;
-      if (room === 'hospital') {
-        const sick = state.dogs.filter(d => d.sick > 0);
-        const flooded = getRoomCounts(false).hospital === 0;
-        html += `<button type="button" id="rm-heal" style="margin-bottom:6px" ${(flooded || sick.length === 0) ? 'disabled' : ''}>💊 Heal pups [V]${sick.length ? ` (${sick.length})` : ''}${state.healOrder ? ' · active' : ''}</button>`;
-        html += `<button type="button" id="rm-autoheal" class="rm-cancel" style="margin-bottom:6px">🩺 Auto-heal in shelter: ${state.autoHeal ? 'ON' : 'OFF'}</button>`;
-        if (sick.length === 0) html += '<div class="rm-sub">No sick pups right now.</div>';
-        html += `<div id="rm-progress" style="max-height:130px;overflow-y:auto;margin-bottom:4px;padding-right:2px">${healProgressHtml()}</div>`;
-      }
-      html += `<button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove room (+${rf}🌾 +${rd}🧱)</button>`;
-      html += '<button type="button" class="rm-cancel" id="rm-cancel">Close</button>';
-      menu.innerHTML = html;
-      menu.classList.add('show');
-      const mw = menu.offsetWidth, mh = menu.offsetHeight;
-      menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX - mw / 2)) + 'px';
-      menu.style.top = Math.max(8, Math.min(window.innerHeight - mh - 8, clientY - mh - 12 < 8 ? clientY + 12 : clientY - mh - 12)) + 'px';
-      document.getElementById('rm-heal')?.addEventListener('click', startHealOrder);
-      document.getElementById('rm-autoheal')?.addEventListener('click', () => {
-        state.autoHeal = !state.autoHeal;
-        toast(`🩺 Hospital Auto-Heal ${state.autoHeal ? 'enabled' : 'disabled'}.`, 2500);
-        openRoomMenu(clientX, clientY, cell);
-      });
-      document.getElementById('rm-cancel')?.addEventListener('click', closeRoomMenu);
-      const rmBtn = document.getElementById('rm-remove');
-      let armed = false;
-      rmBtn?.addEventListener('click', () => {
-        if (!armed) {
-          armed = true;
-          rmBtn.textContent = '⚠️ Tap again to confirm removal';
-          rmBtn.style.borderColor = '#ef4444';
-          rmBtn.style.color = '#fecaca';
-          return;
-        }
-        removeRoomAt(cell.row, cell.col);
-      });
-      return true;
-    }
+    removeRoomAt(cell.row, cell.col);
+  });
+  return true;
+}
 
-    function shelterPups() {
-      if (!state || !state.running || state.paused) return;
-      if (state.sealed) {
-        toast('🔒 Every hole is a Lv.3 crater: nobody can go in or out. Flatten one hole to Lv.2 or lower (S) to reopen.', 5000);
-        return;
-      }
-      const foragers = state.dogs.filter(d => d.role === 'forager');
-      if (foragers.length === 0) { addPopup('No foragers outside to shelter', layout.width * 0.5, layout.surfaceHeight - 20, '#fca5a5'); return; }
-      const stormSecs = state.isStorm ? state.weatherTimer / Math.max(0.3, state.pace || 1) + 1 : 0;
-      const duration = Math.min(24, Math.max(6, stormSecs));
-      foragers.forEach(d => { d.state = 'hiding'; d.hideTimer = duration; });
-      sfx.playAlarm('human', false);
-      const sentinel = state.dogs.find(d => d.role === 'sentinel');
-      const sx = sentinel ? layout.gridLeft + sentinel.x * layout.tileW : layout.width * 0.5;
-      state.sonarRings.push({ x: sx, y: layout.surfaceHeight - 14, radius: 8, maxRadius: 190, color: '#60a5fa', alpha: 0.95 });
-      const cap = getTunnelShelterCapacity();
-      addPopup(`🏠 Sheltering (${foragers.length} pups / ${cap} tunnel slots)`, sx, layout.surfaceHeight - 34, '#93c5fd');
-      if (state.tutorial) state.tutorial.shelterCount = (state.tutorial.shelterCount || 0) + 1;
-      updateHUD();
-      checkTutorialProgress();
-    }
+function shelterPups() {
+  if (!state || !state.running || state.paused) return;
+  if (state.sealed) {
+    toast(
+      "🔒 Every hole is a Lv.3 crater: nobody can go in or out. Flatten one hole to Lv.2 or lower (S) to reopen.",
+      5000,
+    );
+    return;
+  }
+  const foragers = state.dogs.filter((d) => d.role === "forager");
+  if (foragers.length === 0) {
+    addPopup(
+      "No foragers outside to shelter",
+      layout.width * 0.5,
+      layout.surfaceHeight - 20,
+      "#fca5a5",
+    );
+    return;
+  }
+  const stormSecs = state.isStorm
+    ? state.weatherTimer / Math.max(0.3, state.pace || 1) + 1
+    : 0;
+  const duration = Math.min(24, Math.max(6, stormSecs));
+  foragers.forEach((d) => {
+    d.state = "hiding";
+    d.hideTimer = duration;
+  });
+  sfx.playAlarm("human", false);
+  const sentinel = state.dogs.find((d) => d.role === "sentinel");
+  const sx = sentinel
+    ? layout.gridLeft + sentinel.x * layout.tileW
+    : layout.width * 0.5;
+  state.sonarRings.push({
+    x: sx,
+    y: layout.surfaceHeight - 14,
+    radius: 8,
+    maxRadius: 190,
+    color: "#60a5fa",
+    alpha: 0.95,
+  });
+  const cap = getTunnelShelterCapacity();
+  addPopup(
+    `🏠 Sheltering (${foragers.length} pups / ${cap} tunnel slots)`,
+    sx,
+    layout.surfaceHeight - 34,
+    "#93c5fd",
+  );
+  if (state.tutorial)
+    state.tutorial.shelterCount = (state.tutorial.shelterCount || 0) + 1;
+  updateHUD();
+  checkTutorialProgress();
+}
 
-    // ---- Dark Witch Sky, Witch Boss, Ghost Pups & Talisman Books ----
-    function findTunnelPathToNursery(startCol, targetR, targetC) {
-      if (!state || state.grid[0][startCol] !== 1) return null;
-      const queue = [{ r: 0, c: startCol, path: [{ r: 0, c: startCol }] }];
-      const visited = new Set([`0,${startCol}`]);
-      const dirs = [[1, 0], [0, -1], [0, 1], [-1, 0]];
-      while (queue.length > 0) {
-        const cur = queue.shift();
-        if (cur.r === targetR && cur.c === targetC) return cur.path;
-        for (const [dr, dc] of dirs) {
-          const nr = cur.r + dr, nc = cur.c + dc;
-          const key = `${nr},${nc}`;
-          if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS || visited.has(key)) continue;
-          if (state.grid[nr][nc] !== 1) continue;
-          const room = state.rooms[nr][nc];
-          if (room && !(nr === targetR && nc === targetC)) continue;
-          visited.add(key);
-          queue.push({ r: nr, c: nc, path: [...cur.path, { r: nr, c: nc }] });
-        }
-      }
-      return null;
+// ---- Dark Witch Sky, Witch Boss, Ghost Pups & Talisman Books ----
+function findTunnelPathToNursery(startCol, targetR, targetC) {
+  if (!state || state.grid[0][startCol] !== 1) return null;
+  const queue = [{ r: 0, c: startCol, path: [{ r: 0, c: startCol }] }];
+  const visited = new Set([`0,${startCol}`]);
+  const dirs = [
+    [1, 0],
+    [0, -1],
+    [0, 1],
+    [-1, 0],
+  ];
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    if (cur.r === targetR && cur.c === targetC) return cur.path;
+    for (const [dr, dc] of dirs) {
+      const nr = cur.r + dr,
+        nc = cur.c + dc;
+      const key = `${nr},${nc}`;
+      if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS || visited.has(key))
+        continue;
+      if (state.grid[nr][nc] !== 1) continue;
+      const room = state.rooms[nr][nc];
+      if (room && !(nr === targetR && nc === targetC)) continue;
+      visited.add(key);
+      queue.push({ r: nr, c: nc, path: [...cur.path, { r: nr, c: nc }] });
     }
+  }
+  return null;
+}
 
-    function getNurseryTargets() {
-      const list = [];
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          if (state.rooms[r][c] === 'nursery') list.push({ r, c });
-        }
-      }
-      return list;
+function getNurseryTargets() {
+  const list = [];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (state.rooms[r][c] === "nursery") list.push({ r, c });
     }
+  }
+  return list;
+}
 
-    function isWitchSuppressingStructure(worldX) {
-      const wc = state && state.witchCycle;
-      if (!wc || !wc.active || !wc.witch || wc.witch.hp <= 0) return false;
-      const witchCol = Math.floor((wc.witch.x - layout.gridLeft) / layout.tileW);
-      const structCol = Math.floor((worldX - layout.gridLeft) / layout.tileW);
-      return Math.abs(structCol - witchCol) <= WITCH_RANGE_COLS;
-    }
+function isWitchSuppressingStructure(worldX) {
+  const wc = state && state.witchCycle;
+  if (!wc || !wc.active || !wc.witch || wc.witch.hp <= 0) return false;
+  const witchCol = Math.floor((wc.witch.x - layout.gridLeft) / layout.tileW);
+  const structCol = Math.floor((worldX - layout.gridLeft) / layout.tileW);
+  return Math.abs(structCol - witchCol) <= WITCH_RANGE_COLS;
+}
 
-    function fireStructureArrowAtWitch(fromX, fromY, color = '#fde047') {
-      const wc = state && state.witchCycle;
-      if (!wc || !wc.active || !wc.witch || wc.witch.hp <= 0) return;
-      state.arrows = state.arrows || [];
-      state.arrows.push({
-        x: fromX, y: fromY, sx: fromX, sy: fromY, angle: 0,
-        pid: 'witch', species: 'witch-hunter', color,
-        tx: wc.witch.x, ty: wc.witch.y,
-        delay: 0, t: 0, dur: 0.45,
-        arc: -28, trail: [], hit: false, hitWitch: true
-      });
-    }
+function fireStructureArrowAtWitch(fromX, fromY, color = "#fde047") {
+  const wc = state && state.witchCycle;
+  if (!wc || !wc.active || !wc.witch || wc.witch.hp <= 0) return;
+  state.arrows = state.arrows || [];
+  state.arrows.push({
+    x: fromX,
+    y: fromY,
+    sx: fromX,
+    sy: fromY,
+    angle: 0,
+    pid: "witch",
+    species: "witch-hunter",
+    color,
+    tx: wc.witch.x,
+    ty: wc.witch.y,
+    delay: 0,
+    t: 0,
+    dur: 0.45,
+    arc: -28,
+    trail: [],
+    hit: false,
+    hitWitch: true,
+  });
+}
 
-    function damageWitch(amount = 1) {
-      const wc = state && state.witchCycle;
-      if (!wc || !wc.active || !wc.witch || wc.witch.hp <= 0) return;
-      wc.witch.hp = Math.max(0, wc.witch.hp - amount);
-      spawnParticles(wc.witch.x, wc.witch.y, ['#fde047', '#c084fc', '#ffffff'], 10, 0.8);
-      if (wc.witch.hp <= 0) {
-        wc.active = false;
-        wc.timeLeft = 0;
-        wc.ghosts = [];
-        wc.cycleDeaths = 0;
-        wc.pendingTimer = 0;
-        wc.warned10s = false;
-        state.diamonds = (state.diamonds || 0) + 25;
-        state.stats.witchKills = (state.stats.witchKills || 0) + 1;
-        if (typeof sfx !== 'undefined' && sfx.playMilestone) sfx.playMilestone();
-        spawnParticles(wc.witch.x, wc.witch.y, ['#67e8f9', '#fde047', '#f0abfc', '#ffffff'], 28, 1.2);
-        addPopup('💎 Witch Defeated! +25 Diamonds!', wc.witch.x, wc.witch.y - 16, '#67e8f9');
-        toast('💎 The Witch is defeated! +25 Diamonds earned and death counter reset to 0.', 7500);
-        updateHUD();
-      }
-    }
+function damageWitch(amount = 1) {
+  const wc = state && state.witchCycle;
+  if (!wc || !wc.active || !wc.witch || wc.witch.hp <= 0) return;
+  wc.witch.hp = Math.max(0, wc.witch.hp - amount);
+  spawnParticles(
+    wc.witch.x,
+    wc.witch.y,
+    ["#fde047", "#c084fc", "#ffffff"],
+    10,
+    0.8,
+  );
+  if (wc.witch.hp <= 0) {
+    wc.active = false;
+    wc.timeLeft = 0;
+    wc.ghosts = [];
+    wc.cycleDeaths = 0;
+    wc.pendingTimer = 0;
+    wc.warned10s = false;
+    state.diamonds = (state.diamonds || 0) + 25;
+    state.stats.witchKills = (state.stats.witchKills || 0) + 1;
+    if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
+    spawnParticles(
+      wc.witch.x,
+      wc.witch.y,
+      ["#67e8f9", "#fde047", "#f0abfc", "#ffffff"],
+      28,
+      1.2,
+    );
+    addPopup(
+      "💎 Witch Defeated! +25 Diamonds!",
+      wc.witch.x,
+      wc.witch.y - 16,
+      "#67e8f9",
+    );
+    toast(
+      "💎 The Witch is defeated! +25 Diamonds earned and death counter reset to 0.",
+      7500,
+    );
+    updateHUD();
+  }
+}
 
-    function updateWitchCycle(dt) {
+function updateWitchCycle(dt) {
   if (!state.witchCycle) {
-    state.witchCycle = { cycleDeaths: 0, pendingTimer: 0, warned10s: false, active: false, timeLeft: 0, witch: null, ghosts: [], ghostSummoned: false, skyFade: 0, fx: [], summon: null, flashT: 0, nextFlash: 3 };
+    state.witchCycle = {
+      cycleDeaths: 0,
+      pendingTimer: 0,
+      warned10s: false,
+      active: false,
+      timeLeft: 0,
+      witch: null,
+      ghosts: [],
+      ghostSummoned: false,
+      skyFade: 0,
+      fx: [],
+      summon: null,
+      flashT: 0,
+      nextFlash: 3,
+    };
   }
   const wc = state.witchCycle;
   if (!wc.fx) wc.fx = [];
   const targetFade = wc.active ? 1 : 0;
-  wc.skyFade = (wc.skyFade || 0) + (targetFade - (wc.skyFade || 0)) * Math.min(1, dt * 1.6);
+  wc.skyFade =
+    (wc.skyFade || 0) +
+    (targetFade - (wc.skyFade || 0)) * Math.min(1, dt * 1.6);
 
   if (wc.pendingTimer > 0 && !wc.active) {
     wc.pendingTimer = Math.max(0, wc.pendingTimer - dt);
     if (!wc.warned10s && wc.pendingTimer <= WITCH_WARN_BEFORE) {
       wc.warned10s = true;
-      toast('⚠️ SHELTER ALL PUPS UNDERGROUND! Dark Witch Sky & Witch arrive in 10s—pups outside will be killed!', 8000);
-      addPopup('⚠️ SHELTER ALL PUPS UNDERGROUND!', layout.width * 0.5, 48, '#f87171');
+      toast(
+        "⚠️ SHELTER ALL PUPS UNDERGROUND! Dark Witch Sky & Witch arrive in 10s—pups outside will be killed!",
+        8000,
+      );
+      addPopup(
+        "⚠️ SHELTER ALL PUPS UNDERGROUND!",
+        layout.width * 0.5,
+        48,
+        "#f87171",
+      );
     }
     // Omen: dark wisps creep in from the left during the warning
     if (wc.warned10s && Math.random() < dt * 6) {
-      wc.fx.push({ type: 'wisp', x: -10, y: 20 + Math.random() * (layout.surfaceHeight - 40), vx: 30 + Math.random() * 40, vy: (Math.random() - 0.5) * 10, t: 0, dur: 2.2, r: 2 + Math.random() * 2, color: '#a855f7' });
+      wc.fx.push({
+        type: "wisp",
+        x: -10,
+        y: 20 + Math.random() * (layout.surfaceHeight - 40),
+        vx: 30 + Math.random() * 40,
+        vy: (Math.random() - 0.5) * 10,
+        t: 0,
+        dur: 2.2,
+        r: 2 + Math.random() * 2,
+        color: "#a855f7",
+      });
     }
     if (wc.fx.length) {
-      wc.fx.forEach(f => { f.t += dt; if (f.type === 'wisp') { f.x += f.vx * dt; f.y += f.vy * dt; } });
-      wc.fx = wc.fx.filter(f => f.t < f.dur);
+      wc.fx.forEach((f) => {
+        f.t += dt;
+        if (f.type === "wisp") {
+          f.x += f.vx * dt;
+          f.y += f.vy * dt;
+        }
+      });
+      wc.fx = wc.fx.filter((f) => f.t < f.dur);
     }
     if (wc.pendingTimer <= 0) {
       wc.active = true;
@@ -1193,23 +1887,49 @@
       wc.flashT = 0;
       wc.nextFlash = 2.5;
       wc.witch = {
-        x: -90, y: -40, startX: -90, startY: -40,
-        entryT: 0, appear: 0,
+        x: -90,
+        y: -40,
+        startX: -90,
+        startY: -40,
+        entryT: 0,
+        appear: 0,
         sweepPhase: -Math.PI / 2,
-        hp: WITCH_MAX_HP, maxHp: WITCH_MAX_HP,
-        attackCd: 3.0, phase: 0, hitFlash: 0,
-        castAnim: 0, castGlow: 0, casting: false, castWait: 0,
-        dir: 1, tilt: 0
+        hp: WITCH_MAX_HP,
+        maxHp: WITCH_MAX_HP,
+        attackCd: 3.0,
+        phase: 0,
+        hitFlash: 0,
+        castAnim: 0,
+        castGlow: 0,
+        casting: false,
+        castWait: 0,
+        dir: 1,
+        tilt: 0,
       };
-      wc.fx.push({ type: 'ring', x: layout.gridLeft + layout.tileW * 0.75, y: Math.max(36, layout.surfaceHeight - 56), t: 0, dur: 2.4, maxR: 120, color: '#c084fc' });
-      if (typeof sfx !== 'undefined' && sfx.playWitchSkyStart) sfx.playWitchSkyStart();
-      toast('🧙‍♀️ Dark Witch Sky! A Witch glides in on her broom and will summon up to 4 Ghost Pups toward Nurseries!', 8000);
-      addPopup('🧙‍♀️ DARK WITCH SKY!', layout.width * 0.5, 42, '#c084fc');
+      wc.fx.push({
+        type: "ring",
+        x: layout.gridLeft + layout.tileW * 0.75,
+        y: Math.max(36, layout.surfaceHeight - 56),
+        t: 0,
+        dur: 2.4,
+        maxR: 120,
+        color: "#c084fc",
+      });
+      if (typeof sfx !== "undefined" && sfx.playWitchSkyStart)
+        sfx.playWitchSkyStart();
+      toast(
+        "🧙‍♀️ Dark Witch Sky! A Witch glides in on her broom and will summon up to 4 Ghost Pups toward Nurseries!",
+        8000,
+      );
+      addPopup("🧙‍♀️ DARK WITCH SKY!", layout.width * 0.5, 42, "#c084fc");
     }
     return;
   }
 
-  if (!wc.active) { if (wc.fx.length) wc.fx.length = 0; return; }
+  if (!wc.active) {
+    if (wc.fx.length) wc.fx.length = 0;
+    return;
+  }
 
   wc.timeLeft = Math.max(0, wc.timeLeft - dt);
   if (wc.timeLeft <= 0 || !wc.witch || wc.witch.hp <= 0) {
@@ -1217,8 +1937,16 @@
       wc.cycleDeaths = 0;
       wc.pendingTimer = 0;
       wc.warned10s = false;
-      toast('🌅 Dark Witch Sky ended. Normal sky returns and death count resets to 0.', 6500);
-      addPopup('🌅 Normal sky · Deaths reset to 0', layout.width * 0.5, 44, '#fde68a');
+      toast(
+        "🌅 Dark Witch Sky ended. Normal sky returns and death count resets to 0.",
+        6500,
+      );
+      addPopup(
+        "🌅 Normal sky · Deaths reset to 0",
+        layout.width * 0.5,
+        44,
+        "#fde68a",
+      );
     }
     wc.active = false;
     wc.witch = null;
@@ -1238,33 +1966,60 @@
   // ---- Slow graceful patrol (slower still while casting) ----
   w.sweepPhase += dt * WITCH_SWEEP_SPEED * (w.casting ? 0.3 : 1);
   const spanW = Math.max(120, layout.gridWidth - layout.tileW * 1.5);
-  const patrolX = layout.gridLeft + layout.tileW * 0.75 + ((Math.sin(w.sweepPhase) + 1) * 0.5) * spanW;
-  const patrolY = Math.max(34, layout.surfaceHeight - 54 + Math.sin(w.phase * 0.8) * 7);
+  const patrolX =
+    layout.gridLeft +
+    layout.tileW * 0.75 +
+    (Math.sin(w.sweepPhase) + 1) * 0.5 * spanW;
+  const patrolY = Math.max(
+    34,
+    layout.surfaceHeight - 54 + Math.sin(w.phase * 0.8) * 7,
+  );
   const prevX = w.x;
   if (w.entryT < 1) {
     const e = easeInOut(w.entryT);
     w.x = w.startX + (patrolX - w.startX) * e;
     w.y = w.startY + (patrolY - w.startY) * e - Math.sin(e * Math.PI) * 18;
   } else {
-    w.x = patrolX; w.y = patrolY;
+    w.x = patrolX;
+    w.y = patrolY;
   }
   const vxNow = (w.x - prevX) / Math.max(dt, 0.001);
   if (Math.abs(vxNow) > 3) w.dir = vxNow >= 0 ? 1 : -1;
-  w.tilt += (Math.max(-0.22, Math.min(0.22, vxNow / 160)) - w.tilt) * Math.min(1, dt * 3);
+  w.tilt +=
+    (Math.max(-0.22, Math.min(0.22, vxNow / 160)) - w.tilt) *
+    Math.min(1, dt * 3);
   w.castGlow += ((w.casting ? 1 : 0) - w.castGlow) * Math.min(1, dt * 3.5);
 
   // Broom trail: sparks + magic dust
   if (!state.paused && Math.random() < dt * 22) {
     state.particles.push({
-      x: w.x - w.dir * 24, y: w.y + 9 + (Math.random() - 0.5) * 4,
-      vx: -w.dir * (8 + Math.random() * 12), vy: 8 + Math.random() * 14,
+      x: w.x - w.dir * 24,
+      y: w.y + 9 + (Math.random() - 0.5) * 4,
+      vx: -w.dir * (8 + Math.random() * 12),
+      vy: 8 + Math.random() * 14,
       size: 1.4 + Math.random() * 1.6,
-      color: Math.random() < 0.55 ? '#c084fc' : (Math.random() < 0.5 ? '#67e8f9' : '#fde047'),
-      life: 0.7, maxLife: 0.7
+      color:
+        Math.random() < 0.55
+          ? "#c084fc"
+          : Math.random() < 0.5
+            ? "#67e8f9"
+            : "#fde047",
+      life: 0.7,
+      maxLife: 0.7,
     });
   }
   if (w.entryT < 1 && Math.random() < dt * 14) {
-    wc.fx.push({ type: 'wisp', x: w.x - w.dir * 20, y: w.y + 4, vx: -w.dir * 14, vy: -6 - Math.random() * 10, t: 0, dur: 1.2, r: 2.2, color: '#e879f9' });
+    wc.fx.push({
+      type: "wisp",
+      x: w.x - w.dir * 20,
+      y: w.y + 4,
+      vx: -w.dir * 14,
+      vy: -6 - Math.random() * 10,
+      t: 0,
+      dur: 1.2,
+      r: 2.2,
+      color: "#e879f9",
+    });
   }
 
   // ---- Summoning ritual: arrive, pause, raise hands, ghosts appear one by one ----
@@ -1272,31 +2027,46 @@
   if (!wc.ghostSummoned && w.entryT >= 1 && w.castWait >= WITCH_CAST_WAIT) {
     wc.ghostSummoned = true;
     const nurseries = getNurseryTargets();
-    const openEntrances = state.entrances.filter(e => !e.plugged);
+    const openEntrances = state.entrances.filter((e) => !e.plugged);
     const plan = [];
     if (nurseries.length > 0 && openEntrances.length > 0) {
       const count = Math.min(MAX_GHOST_PUPS, nurseries.length);
       for (let i = 0; i < count; i++) {
         const target = nurseries[i % nurseries.length];
-        const closestEnt = [...openEntrances].sort((a, b) => Math.abs(a.col - target.c) - Math.abs(b.col - target.c))[0];
-        const path = findTunnelPathToNursery(closestEnt.col, target.r, target.c);
+        const closestEnt = [...openEntrances].sort(
+          (a, b) => Math.abs(a.col - target.c) - Math.abs(b.col - target.c),
+        )[0];
+        const path = findTunnelPathToNursery(
+          closestEnt.col,
+          target.r,
+          target.c,
+        );
         if (path && path.length > 0) {
-          const randCol = Math.max(1, Math.min(COLS - 2, Math.floor(Math.random() * COLS)));
+          const randCol = Math.max(
+            1,
+            Math.min(COLS - 2, Math.floor(Math.random() * COLS)),
+          );
           plan.push({
-            target, path,
+            target,
+            path,
             gx: layout.gridLeft + (randCol + 0.5) * layout.tileW,
             gy: Math.max(30, layout.surfaceHeight - 30 - Math.random() * 18),
             spawnAt: GHOST_RUNE_WARMUP + plan.length * GHOST_SPAWN_GAP,
-            warmed: false, spawned: false
+            warmed: false,
+            spawned: false,
           });
         }
       }
     }
     if (plan.length) {
-      wc.summon = { clock: 0, plan, endAt: plan[plan.length - 1].spawnAt + 0.9 };
+      wc.summon = {
+        clock: 0,
+        plan,
+        endAt: plan[plan.length - 1].spawnAt + 0.9,
+      };
       w.casting = true;
       w.castAnim = 1.2;
-      addPopup('🔮 The Witch raises her hands...', w.x, w.y - 26, '#f0abfc');
+      addPopup("🔮 The Witch raises her hands...", w.x, w.y - 26, "#f0abfc");
     }
   }
 
@@ -1307,34 +2077,81 @@
     s.plan.forEach((p, idx) => {
       if (!p.warmed && s.clock >= p.spawnAt - GHOST_RUNE_WARMUP) {
         p.warmed = true;
-        wc.fx.push({ type: 'rune', x: p.gx, y: p.gy, t: 0, dur: GHOST_RUNE_WARMUP + 1.1, r: 26 });
+        wc.fx.push({
+          type: "rune",
+          x: p.gx,
+          y: p.gy,
+          t: 0,
+          dur: GHOST_RUNE_WARMUP + 1.1,
+          r: 26,
+        });
         const h = hands[idx % 2];
-        wc.fx.push({ type: 'ring', x: h.x, y: h.y, t: 0, dur: 0.7, maxR: 22, color: '#f0abfc' });
+        wc.fx.push({
+          type: "ring",
+          x: h.x,
+          y: h.y,
+          t: 0,
+          dur: 0.7,
+          maxR: 22,
+          color: "#f0abfc",
+        });
       }
       if (!p.spawned && s.clock >= p.spawnAt) {
         p.spawned = true;
         w.castAnim = 0.8;
-        spawnParticles(p.gx, p.gy, ['#67e8f9', '#e0f2fe', '#c084fc', '#ffffff'], 18, 0.8);
-        wc.fx.push({ type: 'ring', x: p.gx, y: p.gy, t: 0, dur: 1.0, maxR: 48, color: '#67e8f9' });
+        spawnParticles(
+          p.gx,
+          p.gy,
+          ["#67e8f9", "#e0f2fe", "#c084fc", "#ffffff"],
+          18,
+          0.8,
+        );
+        wc.fx.push({
+          type: "ring",
+          x: p.gx,
+          y: p.gy,
+          t: 0,
+          dur: 1.0,
+          maxR: 48,
+          color: "#67e8f9",
+        });
         wc.ghosts.push({
-          id: Math.random(), x: p.gx, y: p.gy, path: p.path, stepIdx: 0, targetNursery: p.target,
+          id: Math.random(),
+          x: p.gx,
+          y: p.gy,
+          path: p.path,
+          stepIdx: 0,
+          targetNursery: p.target,
           speed: GHOST_SPEED_MIN + Math.random() * GHOST_SPEED_VAR,
           bobPhase: Math.random() * Math.PI * 2,
-          appear: 0, moveMul: 0, trailCd: 0
+          appear: 0,
+          moveMul: 0,
+          trailCd: 0,
         });
-        if (typeof sfx !== 'undefined' && sfx.playGhostSummon) sfx.playGhostSummon();
-        if (wc.ghosts.length === s.plan.length) addPopup(`👻 Witch summoned ${wc.ghosts.length} Ghost Pups!`, w.x, w.y - 26, '#a5f3fc');
+        if (typeof sfx !== "undefined" && sfx.playGhostSummon)
+          sfx.playGhostSummon();
+        if (wc.ghosts.length === s.plan.length)
+          addPopup(
+            `👻 Witch summoned ${wc.ghosts.length} Ghost Pups!`,
+            w.x,
+            w.y - 26,
+            "#a5f3fc",
+          );
       }
     });
-    if (s.clock >= s.endAt) { w.casting = false; wc.summon = null; }
+    if (s.clock >= s.endAt) {
+      w.casting = false;
+      wc.summon = null;
+    }
   }
 
   // ---- Hex attack (bolt drawn as an FX in the draw function) ----
   w.attackCd = Math.max(0, (w.attackCd || 0) - dt);
   if (w.attackCd <= 0 && w.entryT >= 0.95) {
     const witchCol = Math.floor((w.x - layout.gridLeft) / layout.tileW);
-    const exposedPups = state.dogs.filter(d => {
-      if (d.role !== 'forager' || d.state === 'hiding' || d.y > 0.2) return false;
+    const exposedPups = state.dogs.filter((d) => {
+      if (d.role !== "forager" || d.state === "hiding" || d.y > 0.2)
+        return false;
       const dCol = Math.floor(d.x);
       return Math.abs(dCol - witchCol) <= WITCH_RANGE_COLS;
     });
@@ -1345,12 +2162,21 @@
       const vx = layout.gridLeft + victim.x * layout.tileW;
       const vy = layout.surfaceHeight - 10;
       const h = witchHandPositions(w)[1];
-      wc.fx.push({ type: 'bolt', x1: h.x, y1: h.y, x2: vx, y2: vy - 8, t: 0, dur: 0.45, seed: Math.random() * 100 });
-      if (typeof sfx !== 'undefined' && sfx.playWitchHex) sfx.playWitchHex();
-      spawnParticles(vx, vy, ['#c084fc', '#ef4444', '#ffffff'], 14, 0.9);
-      addPopup('⚡ Witch hexed an exposed pup!', vx, vy - 18, '#f87171');
-      state.dogs = state.dogs.filter(d => d.id !== victim.id);
-      if (typeof recordPupDeath === 'function') recordPupDeath();
+      wc.fx.push({
+        type: "bolt",
+        x1: h.x,
+        y1: h.y,
+        x2: vx,
+        y2: vy - 8,
+        t: 0,
+        dur: 0.45,
+        seed: Math.random() * 100,
+      });
+      if (typeof sfx !== "undefined" && sfx.playWitchHex) sfx.playWitchHex();
+      spawnParticles(vx, vy, ["#c084fc", "#ef4444", "#ffffff"], 14, 0.9);
+      addPopup("⚡ Witch hexed an exposed pup!", vx, vy - 18, "#f87171");
+      state.dogs = state.dogs.filter((d) => d.id !== victim.id);
+      if (typeof recordPupDeath === "function") recordPupDeath();
       else state.stats.deaths = (state.stats.deaths || 0) + 1;
       state.streak = 0;
     }
@@ -1358,45 +2184,64 @@
 
   // ---- Structures outside the Witch's range shoot at her (only once she's on screen) ----
   if (w.entryT >= 0.5) {
-    (state.trees || []).forEach(t => {
+    (state.trees || []).forEach((t) => {
       const tx = layout.gridLeft + t.x * layout.tileW;
       if (isWitchSuppressingStructure(tx)) return;
       t.witchCd = Math.max(0, (t.witchCd || 0) - dt);
       if (t.witchCd <= 0 && (t.magicPower === undefined || t.magicPower > 0)) {
         t.witchCd = 2.4;
-        fireStructureArrowAtWitch(tx, layout.surfaceHeight - 54, '#c4b5fd');
+        fireStructureArrowAtWitch(tx, layout.surfaceHeight - 54, "#c4b5fd");
       }
     });
-    (state.spires || []).forEach(s => {
+    (state.spires || []).forEach((s) => {
       const sx = layout.gridLeft + s.x * layout.tileW;
       if (isWitchSuppressingStructure(sx)) return;
       s.witchCd = Math.max(0, (s.witchCd || 0) - dt);
       if (s.witchCd <= 0 && (s.energy === undefined || s.energy > 0)) {
         s.witchCd = 2.2;
-        fireStructureArrowAtWitch(sx, layout.surfaceHeight - 74, '#fbbf24');
+        fireStructureArrowAtWitch(sx, layout.surfaceHeight - 74, "#fbbf24");
       }
     });
   }
 
   // ---- Ghost pups: materialize, then follow tunnel path (your original logic + moveMul) ----
   const survivingGhosts = [];
-  wc.ghosts.forEach(g => {
-    if (g.appear === undefined) { g.appear = 1; g.moveMul = 1; g.trailCd = 0; }
+  wc.ghosts.forEach((g) => {
+    if (g.appear === undefined) {
+      g.appear = 1;
+      g.moveMul = 1;
+      g.trailCd = 0;
+    }
     g.appear = Math.min(1, g.appear + dt / GHOST_FADE_IN);
     g.moveMul = easeInOut(Math.max(0, (g.appear - 0.55) / 0.45)); // can't move until mostly solid
     g.bobPhase = (g.bobPhase || 0) + dt * 2.4;
     g.trailCd -= dt;
     if (g.trailCd <= 0 && g.appear > 0.3) {
       g.trailCd = 0.1;
-      wc.fx.push({ type: 'wisp', x: g.x + (Math.random() - 0.5) * 6, y: g.y + 4, vx: (Math.random() - 0.5) * 6, vy: 6 + Math.random() * 8, t: 0, dur: 0.9, r: 1.8 + Math.random() * 1.4, color: Math.random() < 0.6 ? '#a5f3fc' : '#c4b5fd' });
+      wc.fx.push({
+        type: "wisp",
+        x: g.x + (Math.random() - 0.5) * 6,
+        y: g.y + 4,
+        vx: (Math.random() - 0.5) * 6,
+        vy: 6 + Math.random() * 8,
+        t: 0,
+        dur: 0.9,
+        r: 1.8 + Math.random() * 1.4,
+        color: Math.random() < 0.6 ? "#a5f3fc" : "#c4b5fd",
+      });
     }
 
     const node = g.path[g.stepIdx];
     if (!node) return;
     const goalX = layout.gridLeft + (node.c + 0.5) * layout.tileW;
-    const goalY = node.r === 0 && g.stepIdx === 0 && Math.abs(g.x - goalX) > layout.tileW * 0.6
-      ? Math.max(24, layout.surfaceHeight - 24)
-      : (node.r === 0 ? layout.surfaceHeight + 4 : layout.gridTop + (node.r + 0.5) * layout.tileH);
+    const goalY =
+      node.r === 0 &&
+      g.stepIdx === 0 &&
+      Math.abs(g.x - goalX) > layout.tileW * 0.6
+        ? Math.max(24, layout.surfaceHeight - 24)
+        : node.r === 0
+          ? layout.surfaceHeight + 4
+          : layout.gridTop + (node.r + 0.5) * layout.tileH;
 
     const dx = goalX - g.x;
     const dy = goalY - g.y;
@@ -1407,23 +2252,63 @@
       g.x = goalX;
       g.y = goalY;
 
-      if (state.talismans && state.talismans[node.r] && state.talismans[node.r][node.c]) {
+      if (
+        state.talismans &&
+        state.talismans[node.r] &&
+        state.talismans[node.r][node.c]
+      ) {
         state.talismans[node.r][node.c] = false;
-        if (typeof sfx !== 'undefined' && sfx.playTalismanWard) sfx.playTalismanWard();
-        spawnParticles(g.x, g.y, ['#fde047', '#67e8f9', '#f59e0b', '#ffffff'], 22, 1.05);
-        wc.fx.push({ type: 'ring', x: g.x, y: g.y, t: 0, dur: 0.9, maxR: 40, color: '#fde047' });
-        addPopup('📕 Talisman sealed Ghost! Both vanish', g.x, g.y - 12, '#fde047');
+        if (typeof sfx !== "undefined" && sfx.playTalismanWard)
+          sfx.playTalismanWard();
+        spawnParticles(
+          g.x,
+          g.y,
+          ["#fde047", "#67e8f9", "#f59e0b", "#ffffff"],
+          22,
+          1.05,
+        );
+        wc.fx.push({
+          type: "ring",
+          x: g.x,
+          y: g.y,
+          t: 0,
+          dur: 0.9,
+          maxR: 40,
+          color: "#fde047",
+        });
+        addPopup(
+          "📕 Talisman sealed Ghost! Both vanish",
+          g.x,
+          g.y - 12,
+          "#fde047",
+        );
         return;
       }
 
       if (node.r === g.targetNursery.r && node.c === g.targetNursery.c) {
-        if (state.rooms[node.r][node.c] === 'nursery') {
+        if (state.rooms[node.r][node.c] === "nursery") {
           state.rooms[node.r][node.c] = null;
           recalculateAirflow();
-          spawnParticles(g.x, g.y, ['#a855f7', '#78350f', '#fca5a5'], 18, 0.95);
-          wc.fx.push({ type: 'ring', x: g.x, y: g.y, t: 0, dur: 1.0, maxR: 52, color: '#f87171' });
-          addPopup('👻 Ghost Pup destroyed a Nursery!', g.x, g.y - 12, '#f87171');
-          toast('👻 A Ghost Pup reached and destroyed a Nursery! Place a 📕 Talisman (U) in a tunnel before Nurseries to stop them.', 6500);
+          spawnParticles(g.x, g.y, ["#a855f7", "#78350f", "#fca5a5"], 18, 0.95);
+          wc.fx.push({
+            type: "ring",
+            x: g.x,
+            y: g.y,
+            t: 0,
+            dur: 1.0,
+            maxR: 52,
+            color: "#f87171",
+          });
+          addPopup(
+            "👻 Ghost Pup destroyed a Nursery!",
+            g.x,
+            g.y - 12,
+            "#f87171",
+          );
+          toast(
+            "👻 A Ghost Pup reached and destroyed a Nursery! Place a 📕 Talisman (U) in a tunnel before Nurseries to stop them.",
+            6500,
+          );
         }
         return;
       }
@@ -1441,30 +2326,38 @@
   // ---- Ambient sky: lightning flashes ----
   wc.flashT = Math.max(0, (wc.flashT || 0) - dt);
   wc.nextFlash -= dt;
-  if (wc.nextFlash <= 0) { wc.flashT = 0.4; wc.nextFlash = 4 + Math.random() * 5; }
+  if (wc.nextFlash <= 0) {
+    wc.flashT = 0.4;
+    wc.nextFlash = 4 + Math.random() * 5;
+  }
 
   // ---- FX integration ----
-  wc.fx.forEach(f => {
+  wc.fx.forEach((f) => {
     f.t += dt;
-    if (f.type === 'wisp') { f.x += f.vx * dt; f.y += f.vy * dt; }
+    if (f.type === "wisp") {
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+    }
   });
-  wc.fx = wc.fx.filter(f => f.t < f.dur);
+  wc.fx = wc.fx.filter((f) => f.t < f.dur);
 }
 
-   function drawWitchAndGhosts() {
+function drawWitchAndGhosts() {
   const wc = state && state.witchCycle;
   if (!wc) return;
   const t = state.time;
 
   // Omen wisps during the pre-arrival warning
   if (!wc.active) {
-    (wc.fx || []).forEach(f => {
-      if (f.type !== 'wisp') return;
+    (wc.fx || []).forEach((f) => {
+      if (f.type !== "wisp") return;
       const p = Math.min(1, f.t / f.dur);
       ctx.save();
       ctx.globalAlpha = Math.sin(p * Math.PI) * 0.7;
       ctx.fillStyle = f.color;
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     });
     return;
@@ -1475,10 +2368,10 @@
   const fogA = 0.16 * (wc.skyFade || 0);
   for (let i = 0; i < 3; i++) {
     const fy = layout.surfaceHeight - 14 - i * 22;
-    const off = (t * (6 + i * 3) + i * 160) % (layout.width + 240) - 120;
+    const off = ((t * (6 + i * 3) + i * 160) % (layout.width + 240)) - 120;
     const fg = ctx.createRadialGradient(off, fy, 4, off, fy, 150);
     fg.addColorStop(0, `rgba(168, 85, 247, ${fogA})`);
-    fg.addColorStop(1, 'rgba(88, 28, 135, 0)');
+    fg.addColorStop(1, "rgba(88, 28, 135, 0)");
     ctx.fillStyle = fg;
     ctx.fillRect(off - 150, fy - 40, 300, 80);
   }
@@ -1494,68 +2387,120 @@
     wc.summon.plan.forEach((p, idx) => {
       if (!p.warmed || p.spawned) return;
       const h = hands[idx % 2];
-      const prog = Math.min(1, (wc.summon.clock - (p.spawnAt - GHOST_RUNE_WARMUP)) / GHOST_RUNE_WARMUP);
-      const cx = (h.x + p.gx) * 0.5, cy = Math.min(h.y, p.gy) - 20;
+      const prog = Math.min(
+        1,
+        (wc.summon.clock - (p.spawnAt - GHOST_RUNE_WARMUP)) / GHOST_RUNE_WARMUP,
+      );
+      const cx = (h.x + p.gx) * 0.5,
+        cy = Math.min(h.y, p.gy) - 20;
       ctx.save();
       ctx.globalAlpha = 0.25 + 0.5 * prog;
-      ctx.strokeStyle = '#f0abfc'; ctx.lineWidth = 1.6; ctx.setLineDash([4, 5]); ctx.lineDashOffset = -t * 40;
-      ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.quadraticCurveTo(cx, cy, p.gx, p.gy); ctx.stroke();
+      ctx.strokeStyle = "#f0abfc";
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([4, 5]);
+      ctx.lineDashOffset = -t * 40;
+      ctx.beginPath();
+      ctx.moveTo(h.x, h.y);
+      ctx.quadraticCurveTo(cx, cy, p.gx, p.gy);
+      ctx.stroke();
       ctx.setLineDash([]);
       for (let k = 0; k < 3; k++) {
-        const u = (t * 0.9 + k / 3 + idx * 0.2) % 1, iu = 1 - u;
+        const u = (t * 0.9 + k / 3 + idx * 0.2) % 1,
+          iu = 1 - u;
         const bx = iu * iu * h.x + 2 * iu * u * cx + u * u * p.gx;
         const by = iu * iu * h.y + 2 * iu * u * cy + u * u * p.gy;
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.2, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     });
   }
 
   // ---- FX: runes, rings, wisps, bolts ----
-  (wc.fx || []).forEach(f => {
+  (wc.fx || []).forEach((f) => {
     const p = Math.min(1, f.t / f.dur);
     ctx.save();
-    if (f.type === 'rune') {
+    if (f.type === "rune") {
       const grow = easeOutCubic(Math.min(1, p * 2.2));
       const a = Math.sin(p * Math.PI) * 0.95;
       const r = f.r * grow;
       ctx.globalAlpha = a;
       ctx.translate(f.x, f.y);
       const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 1.4);
-      glow.addColorStop(0, 'rgba(165, 243, 252, 0.45)'); glow.addColorStop(1, 'rgba(168, 85, 247, 0)');
-      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, r * 1.4, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#e9d5ff'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([3, 4]); ctx.strokeStyle = '#67e8f9';
-      ctx.save(); ctx.rotate(-t * 1.6); ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      glow.addColorStop(0, "rgba(165, 243, 252, 0.45)");
+      glow.addColorStop(1, "rgba(168, 85, 247, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#e9d5ff";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([3, 4]);
+      ctx.strokeStyle = "#67e8f9";
+      ctx.save();
+      ctx.rotate(-t * 1.6);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
       ctx.setLineDash([]);
-      ctx.save(); ctx.rotate(t * 1.1); ctx.strokeStyle = '#f0abfc'; ctx.beginPath();
+      ctx.save();
+      ctx.rotate(t * 1.1);
+      ctx.strokeStyle = "#f0abfc";
+      ctx.beginPath();
       for (let i = 0; i < 5; i++) {
         const ang = -Math.PI / 2 + (i * 4 * Math.PI) / 5;
-        const px = Math.cos(ang) * r * 0.7, py = Math.sin(ang) * r * 0.7;
+        const px = Math.cos(ang) * r * 0.7,
+          py = Math.sin(ang) * r * 0.7;
         i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
       }
-      ctx.closePath(); ctx.stroke(); ctx.restore();
-    } else if (f.type === 'ring') {
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    } else if (f.type === "ring") {
       ctx.globalAlpha = (1 - p) * 0.85;
-      ctx.strokeStyle = f.color; ctx.lineWidth = 2.4 * (1 - p) + 0.5;
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.maxR * easeOutCubic(p), 0, Math.PI * 2); ctx.stroke();
-    } else if (f.type === 'wisp') {
+      ctx.strokeStyle = f.color;
+      ctx.lineWidth = 2.4 * (1 - p) + 0.5;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.maxR * easeOutCubic(p), 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (f.type === "wisp") {
       ctx.globalAlpha = Math.sin(p * Math.PI) * 0.8;
       ctx.fillStyle = f.color;
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (1 - p * 0.5), 0, Math.PI * 2); ctx.fill();
-    } else if (f.type === 'bolt') {
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r * (1 - p * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (f.type === "bolt") {
       ctx.globalAlpha = 1 - p;
       const segs = 7;
-      for (const [lw, col] of [[5, 'rgba(192,132,252,0.5)'], [1.8, '#ffffff']]) {
-        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineJoin = 'round';
-        ctx.beginPath(); ctx.moveTo(f.x1, f.y1);
+      for (const [lw, col] of [
+        [5, "rgba(192,132,252,0.5)"],
+        [1.8, "#ffffff"],
+      ]) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(f.x1, f.y1);
         for (let i = 1; i <= segs; i++) {
           const u = i / segs;
-          const jx = i === segs ? 0 : Math.sin(f.seed + i * 12.9 + Math.floor(t * 30)) * 7;
-          const jy = i === segs ? 0 : Math.cos(f.seed + i * 7.3 + Math.floor(t * 30)) * 7;
-          ctx.lineTo(f.x1 + (f.x2 - f.x1) * u + jx, f.y1 + (f.y2 - f.y1) * u + jy);
+          const jx =
+            i === segs
+              ? 0
+              : Math.sin(f.seed + i * 12.9 + Math.floor(t * 30)) * 7;
+          const jy =
+            i === segs
+              ? 0
+              : Math.cos(f.seed + i * 7.3 + Math.floor(t * 30)) * 7;
+          ctx.lineTo(
+            f.x1 + (f.x2 - f.x1) * u + jx,
+            f.y1 + (f.y2 - f.y1) * u + jy,
+          );
         }
         ctx.stroke();
       }
@@ -1575,18 +2520,24 @@
     ctx.save();
     ctx.globalAlpha = ap;
 
-    if (w.entryT >= 0.9) { // danger zone only once she's in position
+    if (w.entryT >= 0.9) {
+      // danger zone only once she's in position
       const zoneGrad = ctx.createLinearGradient(0, 0, 0, layout.surfaceHeight);
-      zoneGrad.addColorStop(0, 'rgba(147, 51, 234, 0.24)');
-      zoneGrad.addColorStop(0.75, 'rgba(217, 70, 239, 0.12)');
-      zoneGrad.addColorStop(1, 'rgba(239, 68, 68, 0.22)');
+      zoneGrad.addColorStop(0, "rgba(147, 51, 234, 0.24)");
+      zoneGrad.addColorStop(0.75, "rgba(217, 70, 239, 0.12)");
+      zoneGrad.addColorStop(1, "rgba(239, 68, 68, 0.22)");
       ctx.fillStyle = zoneGrad;
       ctx.fillRect(w.x - rangePx, 0, rangePx * 2, layout.surfaceHeight);
-      ctx.strokeStyle = 'rgba(232, 121, 249, 0.45)'; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "rgba(232, 121, 249, 0.45)";
+      ctx.setLineDash([5, 5]);
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(w.x - rangePx, 8); ctx.lineTo(w.x - rangePx, layout.surfaceHeight);
-      ctx.moveTo(w.x + rangePx, 8); ctx.lineTo(w.x + rangePx, layout.surfaceHeight);
-      ctx.stroke(); ctx.setLineDash([]);
+      ctx.moveTo(w.x - rangePx, 8);
+      ctx.lineTo(w.x - rangePx, layout.surfaceHeight);
+      ctx.moveTo(w.x + rangePx, 8);
+      ctx.lineTo(w.x + rangePx, layout.surfaceHeight);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     ctx.translate(w.x, w.y);
@@ -1594,100 +2545,176 @@
 
     const auraR = (32 + cast * 16) * pulse;
     const aura = ctx.createRadialGradient(0, -4, 3, 0, -4, auraR);
-    aura.addColorStop(0, w.hitFlash > 0 ? 'rgba(255,255,255,0.75)' : `rgba(192, 132, 252, ${0.42 + cast * 0.25})`);
-    aura.addColorStop(0.6, 'rgba(107, 33, 168, 0.16)');
-    aura.addColorStop(1, 'rgba(59, 7, 100, 0)');
-    ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, -4, auraR, 0, Math.PI * 2); ctx.fill();
+    aura.addColorStop(
+      0,
+      w.hitFlash > 0
+        ? "rgba(255,255,255,0.75)"
+        : `rgba(192, 132, 252, ${0.42 + cast * 0.25})`,
+    );
+    aura.addColorStop(0.6, "rgba(107, 33, 168, 0.16)");
+    aura.addColorStop(1, "rgba(59, 7, 100, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, -4, auraR, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.scale(dir, 1);
 
     // broom (bristles flutter)
-    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-22, 10); ctx.lineTo(19, 6); ctx.stroke();
-    ctx.fillStyle = '#fbbf24'; ctx.fillRect(-19, 8.2, 2.2, 3.4);
-    const flutter = Math.sin(t * 14) * 1.4;
-    ctx.fillStyle = '#d97706';
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = 3.4;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(-21, 10); ctx.lineTo(-31, 5.5 + flutter); ctx.lineTo(-28, 10.5);
-    ctx.lineTo(-32, 14.5 - flutter); ctx.lineTo(-21, 11.5); ctx.closePath(); ctx.fill();
+    ctx.moveTo(-22, 10);
+    ctx.lineTo(19, 6);
+    ctx.stroke();
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillRect(-19, 8.2, 2.2, 3.4);
+    const flutter = Math.sin(t * 14) * 1.4;
+    ctx.fillStyle = "#d97706";
+    ctx.beginPath();
+    ctx.moveTo(-21, 10);
+    ctx.lineTo(-31, 5.5 + flutter);
+    ctx.lineTo(-28, 10.5);
+    ctx.lineTo(-32, 14.5 - flutter);
+    ctx.lineTo(-21, 11.5);
+    ctx.closePath();
+    ctx.fill();
 
     // cloak with trailing flap
     const flap = Math.sin(t * 6) * 2.2;
     const cloakGrad = ctx.createLinearGradient(0, -6, -6, 10);
-    cloakGrad.addColorStop(0, w.hitFlash > 0 ? '#ffffff' : '#6b21a8'); cloakGrad.addColorStop(1, '#2e1065');
+    cloakGrad.addColorStop(0, w.hitFlash > 0 ? "#ffffff" : "#6b21a8");
+    cloakGrad.addColorStop(1, "#2e1065");
     ctx.fillStyle = cloakGrad;
     ctx.beginPath();
     ctx.moveTo(-5, -5);
     ctx.quadraticCurveTo(-11 - flap, 4, -9 - flap * 1.4, 11);
     ctx.lineTo(6, 9);
     ctx.quadraticCurveTo(7, 1, 4, -5);
-    ctx.closePath(); ctx.fill();
+    ctx.closePath();
+    ctx.fill();
 
     // arms: relaxed -> both raised while casting
     const hands = witchHandPositions(w);
     const hL = { x: (hands[0].x - w.x) * dir, y: hands[0].y - w.y };
     const hR = { x: (hands[1].x - w.x) * dir, y: hands[1].y - w.y };
-    ctx.strokeStyle = '#4c1d95'; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(-1, -3); ctx.lineTo(hL.x, hL.y); ctx.moveTo(3, -3); ctx.lineTo(hR.x, hR.y); ctx.stroke();
-    ctx.fillStyle = '#f3e8ff';
-    [hL, hR].forEach(h => { ctx.beginPath(); ctx.arc(h.x, h.y, 1.8, 0, Math.PI * 2); ctx.fill(); });
+    ctx.strokeStyle = "#4c1d95";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-1, -3);
+    ctx.lineTo(hL.x, hL.y);
+    ctx.moveTo(3, -3);
+    ctx.lineTo(hR.x, hR.y);
+    ctx.stroke();
+    ctx.fillStyle = "#f3e8ff";
+    [hL, hR].forEach((h) => {
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    });
     // wand in right hand
-    ctx.strokeStyle = '#f5d0fe'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(hR.x, hR.y); ctx.lineTo(hR.x + 5, hR.y - 6 - cast * 3); ctx.stroke();
+    ctx.strokeStyle = "#f5d0fe";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(hR.x, hR.y);
+    ctx.lineTo(hR.x + 5, hR.y - 6 - cast * 3);
+    ctx.stroke();
     // glowing orbs in the hands
     [hL, hR].forEach((h, i) => {
-      const og = (4 + cast * 9 + (w.castAnim > 0 ? 4 : 0)) * (0.85 + 0.15 * Math.sin(t * 9 + i));
+      const og =
+        (4 + cast * 9 + (w.castAnim > 0 ? 4 : 0)) *
+        (0.85 + 0.15 * Math.sin(t * 9 + i));
       const hg = ctx.createRadialGradient(h.x, h.y - 2, 0.5, h.x, h.y - 2, og);
-      hg.addColorStop(0, 'rgba(255,255,255,0.95)'); hg.addColorStop(0.4, 'rgba(103,232,249,0.6)'); hg.addColorStop(1, 'rgba(168,85,247,0)');
-      ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(h.x, h.y - 2, og, 0, Math.PI * 2); ctx.fill();
+      hg.addColorStop(0, "rgba(255,255,255,0.95)");
+      hg.addColorStop(0.4, "rgba(103,232,249,0.6)");
+      hg.addColorStop(1, "rgba(168,85,247,0)");
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y - 2, og, 0, Math.PI * 2);
+      ctx.fill();
     });
     // swirling energy sparks around raised hands
     if (cast > 0.1) {
       for (let k = 0; k < 8; k++) {
-        const a = t * 3 + k * 0.785, rr = 9 + (k % 3) * 3;
+        const a = t * 3 + k * 0.785,
+          rr = 9 + (k % 3) * 3;
         const h = k % 2 ? hR : hL;
         ctx.globalAlpha = cast * 0.7 * ap;
-        ctx.fillStyle = k % 2 ? '#fde047' : '#e9d5ff';
-        ctx.beginPath(); ctx.arc(h.x + Math.cos(a) * rr, h.y - 2 + Math.sin(a) * rr * 0.6, 1.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = k % 2 ? "#fde047" : "#e9d5ff";
+        ctx.beginPath();
+        ctx.arc(
+          h.x + Math.cos(a) * rr,
+          h.y - 2 + Math.sin(a) * rr * 0.6,
+          1.2,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
       }
       ctx.globalAlpha = ap;
     }
 
     // head, eye (glows cyan while casting), hat
-    ctx.fillStyle = w.hitFlash > 0 ? '#ffffff' : '#f3e8ff';
-    ctx.beginPath(); ctx.arc(2, -9.5, 4.8, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = cast > 0.3 ? '#67e8f9' : '#f43f5e';
-    ctx.beginPath(); ctx.arc(4.2, -9.8, 1.35 + cast * 0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#2e1065';
-    ctx.beginPath(); ctx.ellipse(1, -13, 10.5, 2.4, -0.06, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-6, -13); ctx.quadraticCurveTo(-2, -23, 1, -29 + Math.sin(t * 4) * 0.8); ctx.quadraticCurveTo(5, -21, 7.5, -13); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#c084fc'; ctx.fillRect(-5.2, -15.2, 12.2, 2.2);
-    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.1; ctx.strokeRect(1.5, -15.5, 3, 2.8);
+    ctx.fillStyle = w.hitFlash > 0 ? "#ffffff" : "#f3e8ff";
+    ctx.beginPath();
+    ctx.arc(2, -9.5, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = cast > 0.3 ? "#67e8f9" : "#f43f5e";
+    ctx.beginPath();
+    ctx.arc(4.2, -9.8, 1.35 + cast * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#2e1065";
+    ctx.beginPath();
+    ctx.ellipse(1, -13, 10.5, 2.4, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-6, -13);
+    ctx.quadraticCurveTo(-2, -23, 1, -29 + Math.sin(t * 4) * 0.8);
+    ctx.quadraticCurveTo(5, -21, 7.5, -13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#c084fc";
+    ctx.fillRect(-5.2, -15.2, 12.2, 2.2);
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 1.1;
+    ctx.strokeRect(1.5, -15.5, 3, 2.8);
 
     ctx.scale(dir, 1);
     ctx.rotate(-(w.tilt || 0)); // keep the HP bar level and readable
 
     if (w.entryT >= 0.6) {
       const bw = 42;
-      ctx.fillStyle = 'rgba(15, 7, 28, 0.85)';
-      ctx.beginPath(); ctx.roundRect(-bw / 2 - 2, -37, bw + 4, 7, 3.5); ctx.fill();
+      ctx.fillStyle = "rgba(15, 7, 28, 0.85)";
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2 - 2, -37, bw + 4, 7, 3.5);
+      ctx.fill();
       const hpGrad = ctx.createLinearGradient(-bw / 2, 0, bw / 2, 0);
-      hpGrad.addColorStop(0, '#c084fc'); hpGrad.addColorStop(1, '#f472b6');
+      hpGrad.addColorStop(0, "#c084fc");
+      hpGrad.addColorStop(1, "#f472b6");
       ctx.fillStyle = hpGrad;
-      ctx.beginPath(); ctx.roundRect(-bw / 2, -35.8, bw * Math.max(0, w.hp / w.maxHp), 4.6, 2.3); ctx.fill();
-      ctx.fillStyle = '#f5d0fe'; ctx.font = '900 9px Nunito, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(`🧙‍♀️ ${w.hp}/${w.maxHp} · ${Math.ceil(wc.timeLeft)}s`, 0, -42);
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2, -35.8, bw * Math.max(0, w.hp / w.maxHp), 4.6, 2.3);
+      ctx.fill();
+      ctx.fillStyle = "#f5d0fe";
+      ctx.font = "900 9px Nunito, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        `🧙‍♀️ ${w.hp}/${w.maxHp} · ${Math.ceil(wc.timeLeft)}s`,
+        0,
+        -42,
+      );
     }
     ctx.restore();
   }
 
   // ---- Ghost pups: fade/scale in, flicker while materializing, wavering tails ----
-  (wc.ghosts || []).forEach(g => {
+  (wc.ghosts || []).forEach((g) => {
     const ap = g.appear === undefined ? 1 : g.appear;
     const e = easeOutCubic(ap);
     const bob = Math.sin(g.bobPhase || t * 5) * 3;
     const wave = Math.sin((g.bobPhase || t * 6) * 1.4) * 1.6;
-    const flicker = ap < 1 ? (0.6 + 0.4 * Math.sin(t * 40 + g.id * 9)) : 1;
+    const flicker = ap < 1 ? 0.6 + 0.4 * Math.sin(t * 40 + g.id * 9) : 1;
     ctx.save();
     ctx.globalAlpha = 0.84 * e * flicker;
     ctx.translate(g.x, g.y + bob);
@@ -1695,13 +2722,18 @@
 
     const gr = 15 + (1 - ap) * 10;
     const wispGlow = ctx.createRadialGradient(0, -3, 1, 0, -3, gr);
-    wispGlow.addColorStop(0, 'rgba(165, 243, 252, 0.55)');
-    wispGlow.addColorStop(0.55, 'rgba(168, 85, 247, 0.24)');
-    wispGlow.addColorStop(1, 'rgba(103, 232, 249, 0)');
-    ctx.fillStyle = wispGlow; ctx.beginPath(); ctx.arc(0, -3, gr, 0, Math.PI * 2); ctx.fill();
+    wispGlow.addColorStop(0, "rgba(165, 243, 252, 0.55)");
+    wispGlow.addColorStop(0.55, "rgba(168, 85, 247, 0.24)");
+    wispGlow.addColorStop(1, "rgba(103, 232, 249, 0)");
+    ctx.fillStyle = wispGlow;
+    ctx.beginPath();
+    ctx.arc(0, -3, gr, 0, Math.PI * 2);
+    ctx.fill();
 
     const bodyGrad = ctx.createLinearGradient(0, -12, 0, 6);
-    bodyGrad.addColorStop(0, '#e0f2fe'); bodyGrad.addColorStop(0.65, '#bae6fd'); bodyGrad.addColorStop(1, 'rgba(192, 132, 252, 0.2)');
+    bodyGrad.addColorStop(0, "#e0f2fe");
+    bodyGrad.addColorStop(0.65, "#bae6fd");
+    bodyGrad.addColorStop(1, "rgba(192, 132, 252, 0.2)");
     ctx.fillStyle = bodyGrad;
     ctx.beginPath();
     ctx.arc(0, -5, 7.5, Math.PI, 0);
@@ -1710,118 +2742,184 @@
     ctx.quadraticCurveTo(1.5 - wave, 7, 0, 3);
     ctx.quadraticCurveTo(-2 + wave, 7, -3.5, 2.5);
     ctx.quadraticCurveTo(-5.5 - wave, 6, -7.5, 2);
-    ctx.closePath(); ctx.fill();
+    ctx.closePath();
+    ctx.fill();
 
-    ctx.fillStyle = '#bae6fd';
-    ctx.beginPath(); ctx.ellipse(-4.5, -11.5, 1.8, 2.6, -0.25, 0, Math.PI * 2); ctx.ellipse(2.5, -11.5, 1.8, 2.6, 0.25, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath(); ctx.arc(-2, -6, 1.8, 0, Math.PI * 2); ctx.arc(3.2, -6, 1.8, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#67e8f9';
-    ctx.beginPath(); ctx.arc(-1.7, -6.3, 0.65, 0, Math.PI * 2); ctx.arc(3.5, -6.3, 0.65, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#bae6fd";
+    ctx.beginPath();
+    ctx.ellipse(-4.5, -11.5, 1.8, 2.6, -0.25, 0, Math.PI * 2);
+    ctx.ellipse(2.5, -11.5, 1.8, 2.6, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(-2, -6, 1.8, 0, Math.PI * 2);
+    ctx.arc(3.2, -6, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#67e8f9";
+    ctx.beginPath();
+    ctx.arc(-1.7, -6.3, 0.65, 0, Math.PI * 2);
+    ctx.arc(3.5, -6.3, 0.65, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   });
 }
 window.drawWitchAndGhosts = drawWitchAndGhosts;
 
-    function drawTalismans() {
-      if (!state || state.view !== 'burrow' || !state.talismans) return;
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          if (!state.talismans[r][c]) continue;
-          const tx = layout.gridLeft + (c + 0.5) * layout.tileW;
-          const ty = layout.gridTop + (r + 0.5) * layout.tileH;
-          const pulse = 0.85 + 0.15 * Math.sin(state.time * 4 + r * 3 + c);
-          const bw = Math.max(12, Math.min(20, layout.tileW * 0.44));
-          const bh = Math.max(14, Math.min(22, layout.tileH * 0.52));
+function drawTalismans() {
+  if (!state || state.view !== "burrow" || !state.talismans) return;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (!state.talismans[r][c]) continue;
+      const tx = layout.gridLeft + (c + 0.5) * layout.tileW;
+      const ty = layout.gridTop + (r + 0.5) * layout.tileH;
+      const pulse = 0.85 + 0.15 * Math.sin(state.time * 4 + r * 3 + c);
+      const bw = Math.max(12, Math.min(20, layout.tileW * 0.44));
+      const bh = Math.max(14, Math.min(22, layout.tileH * 0.52));
 
-          ctx.save();
-          ctx.translate(tx, ty);
+      ctx.save();
+      ctx.translate(tx, ty);
 
-          const wardGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, Math.min(layout.tileW, layout.tileH) * 0.48 * pulse);
-          wardGlow.addColorStop(0, 'rgba(253, 224, 71, 0.42)');
-          wardGlow.addColorStop(0.65, 'rgba(245, 158, 11, 0.16)');
-          wardGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
-          ctx.fillStyle = wardGlow;
-          ctx.beginPath();
-          ctx.arc(0, 0, Math.min(layout.tileW, layout.tileH) * 0.48 * pulse, 0, Math.PI * 2);
-          ctx.fill();
+      const wardGlow = ctx.createRadialGradient(
+        0,
+        0,
+        2,
+        0,
+        0,
+        Math.min(layout.tileW, layout.tileH) * 0.48 * pulse,
+      );
+      wardGlow.addColorStop(0, "rgba(253, 224, 71, 0.42)");
+      wardGlow.addColorStop(0.65, "rgba(245, 158, 11, 0.16)");
+      wardGlow.addColorStop(1, "rgba(253, 224, 71, 0)");
+      ctx.fillStyle = wardGlow;
+      ctx.beginPath();
+      ctx.arc(
+        0,
+        0,
+        Math.min(layout.tileW, layout.tileH) * 0.48 * pulse,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
 
-          ctx.fillStyle = '#7f1d1d';
-          ctx.strokeStyle = '#fbbf24';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.roundRect(-bw * 0.5, -bh * 0.5, bw, bh, 2.5);
-          ctx.fill();
-          ctx.stroke();
+      ctx.fillStyle = "#7f1d1d";
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-bw * 0.5, -bh * 0.5, bw, bh, 2.5);
+      ctx.fill();
+      ctx.stroke();
 
-          ctx.fillStyle = '#fef3c7';
-          ctx.fillRect(bw * 0.5 - 2.4, -bh * 0.5 + 1.5, 1.5, bh - 3);
+      ctx.fillStyle = "#fef3c7";
+      ctx.fillRect(bw * 0.5 - 2.4, -bh * 0.5 + 1.5, 1.5, bh - 3);
 
-          ctx.fillStyle = '#fde047';
-          ctx.beginPath();
-          ctx.arc(-0.8, 0, 2.4 * pulse, 0, Math.PI * 2);
-          ctx.fill();
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(-0.8, 0, 2.4 * pulse, 0, Math.PI * 2);
+      ctx.fill();
 
-          ctx.restore();
-        }
+      ctx.restore();
+    }
+  }
+}
+
+const ROOM_ICONS = {
+  nursery: "🪺",
+  toilet: "🚽",
+  listen: "👂",
+  hospital: "🏥",
+};
+function roomPlacementValid(type, r, c, ignoreCell = null) {
+  if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return false;
+  if (state.grid[r][c] !== 1) return false;
+  const existing = state.rooms[r][c];
+  if (existing && !(ignoreCell && ignoreCell.row === r && ignoreCell.col === c))
+    return false;
+  if (type === "nursery") {
+    if (r < 4) return false;
+    const dirs = [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ];
+    const touchesNursery = dirs.some(([dr, dc]) => {
+      const nr = r + dr,
+        nc = c + dc;
+      if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return false;
+      if (ignoreCell && ignoreCell.row === nr && ignoreCell.col === nc)
+        return false;
+      return state.rooms[nr][nc] === "nursery";
+    });
+    if (touchesNursery) return false;
+    return true;
+  }
+  if (type === "listen") return r >= 1 && r <= 2;
+  return r >= 1;
+}
+function burrowCellAt(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const col = Math.floor(
+    (clientX - rect.left - layout.gridLeft) / layout.tileW,
+  );
+  const row = Math.floor((clientY - rect.top - layout.gridTop) / layout.tileH);
+  return row < 0 || row >= ROWS || col < 0 || col >= COLS ? null : { row, col };
+}
+
+function runRandomEvent() {
+  const events = [
+    () => {
+      state.food += 15 + state.era * 5;
+      toast("🌼 Clover bloom! Fresh forage: bonus food.");
+    },
+    () => {
+      if (state.dogs.length < getMaxCoterieCapacity()) {
+        spawnPrairieDog("forager");
+        toast("🐹 A wandering pup joins your coterie.");
+      } else {
+        state.dirt += 6;
+        toast("⛏️ Loose soil after a gopher visit: +6 dirt.");
       }
-    }
+    },
+    () => {
+      spawnPredator();
+      spawnPredator();
+      toast("⚠️ Hunting party! Two predators at once. Sound the alarms.");
+    },
+    () => {
+      state.oxygen = Math.max(20, state.oxygen - 18);
+      toast("🌪️ Dust devil! Burrow air is thinner for a moment.");
+    },
+    () => {
+      state.floodLevel = Math.max(0, state.floodLevel - 30);
+      state.oxygen = Math.min(100, state.oxygen + 15);
+      toast("🍃 Cool breeze clears the tunnels.");
+    },
+    () => {
+      state.hygiene = Math.max(25, state.hygiene - 22);
+      state.food = Math.max(0, state.food - 6);
+      toast("🪰 Flea outbreak! A Toilet Room helps you recover.");
+    },
+    () => {
+      state.weatherTimer = Math.min(state.weatherTimer, 3);
+      if (!state.isStorm) toast("🌩️ Sudden front rolling in. Storm imminent.");
+    },
+    () => {
+      state.streak += 3;
+      state.dirt += 4;
+      toast("📣 Neighbor clans echo your calls: streak +3.");
+    },
+  ];
+  events[Math.floor(Math.random() * events.length)]();
+}
 
-    const ROOM_ICONS = { nursery: '🪺', toilet: '🚽', listen: '👂', hospital: '🏥' };
-    function roomPlacementValid(type, r, c, ignoreCell = null) {
-      if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return false;
-      if (state.grid[r][c] !== 1) return false;
-      const existing = state.rooms[r][c];
-      if (existing && !(ignoreCell && ignoreCell.row === r && ignoreCell.col === c)) return false;
-      if (type === 'nursery') {
-        if (r < 4) return false;
-        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-        const touchesNursery = dirs.some(([dr, dc]) => {
-          const nr = r + dr, nc = c + dc;
-          if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return false;
-          if (ignoreCell && ignoreCell.row === nr && ignoreCell.col === nc) return false;
-          return state.rooms[nr][nc] === 'nursery';
-        });
-        if (touchesNursery) return false;
-        return true;
-      }
-      if (type === 'listen') return r >= 1 && r <= 2;
-      return r >= 1;
-    }
-    function burrowCellAt(clientX, clientY) {
-      const rect = canvas.getBoundingClientRect();
-      const col = Math.floor((clientX - rect.left - layout.gridLeft) / layout.tileW);
-      const row = Math.floor((clientY - rect.top - layout.gridTop) / layout.tileH);
-      return (row < 0 || row >= ROWS || col < 0 || col >= COLS) ? null : { row, col };
-    }
-
-    function runRandomEvent() {
-      const events = [
-        () => { state.food += 15 + state.era * 5; toast('🌼 Clover bloom! Fresh forage: bonus food.'); },
-        () => {
-          if (state.dogs.length < getMaxCoterieCapacity()) { spawnPrairieDog('forager'); toast('🐹 A wandering pup joins your coterie.'); }
-          else { state.dirt += 6; toast('⛏️ Loose soil after a gopher visit: +6 dirt.'); }
-        },
-        () => {
-          spawnPredator(); spawnPredator(); toast('⚠️ Hunting party! Two predators at once. Sound the alarms.');
-        },
-        () => { state.oxygen = Math.max(20, state.oxygen - 18); toast('🌪️ Dust devil! Burrow air is thinner for a moment.'); },
-        () => { state.floodLevel = Math.max(0, state.floodLevel - 30); state.oxygen = Math.min(100, state.oxygen + 15); toast('🍃 Cool breeze clears the tunnels.'); },
-        () => { state.hygiene = Math.max(25, state.hygiene - 22); state.food = Math.max(0, state.food - 6); toast('🪰 Flea outbreak! A Toilet Room helps you recover.'); },
-        () => { state.weatherTimer = Math.min(state.weatherTimer, 3); if (!state.isStorm) toast('🌩️ Sudden front rolling in. Storm imminent.'); },
-        () => { state.streak += 3; state.dirt += 4; toast('📣 Neighbor clans echo your calls: streak +3.'); }
-      ];
-      events[Math.floor(Math.random() * events.length)]();
-    }
-
-    function triggerGameOver(reason) {
-      bestDay = Math.max(bestDay, state.day);
-      reason += `  You lasted ${state.day} days and reached Era ${state.era}. Best run: Day ${bestDay}.`;
-      state.running = false;
-      clearSave();
-      lsSet(BEST_KEY, String(bestDay));
-      sfx.playDanger();
-      const reasonEl = document.getElementById('gameover-reason');
-      if (reasonEl) reasonEl.textContent = reason;
-      document.getElementById('gameover-overlay')?.classList.remove('hidden');
-    }
+function triggerGameOver(reason) {
+  bestDay = Math.max(bestDay, state.day);
+  reason += `  You lasted ${state.day} days and reached Era ${state.era}. Best run: Day ${bestDay}.`;
+  state.running = false;
+  clearSave();
+  lsSet(BEST_KEY, String(bestDay));
+  sfx.playDanger();
+  const reasonEl = document.getElementById("gameover-reason");
+  if (reasonEl) reasonEl.textContent = reason;
+  document.getElementById("gameover-overlay")?.classList.remove("hidden");
+}
