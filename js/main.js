@@ -271,6 +271,13 @@
       try {
         const snap = {};
         Object.keys(state).forEach(k => { if (!TRANSIENT_KEYS.has(k)) snap[k] = state[k]; });
+const wcs = state.witchCycle;
+if (wcs) {
+  // An active witch fight can't be resumed, so save it as a clean slate
+  snap.witchSave = wcs.active
+    ? { cycleDeaths: 0, pendingTimer: 0, warned10s: false, witchEndAt: state.time }
+    : { cycleDeaths: wcs.cycleDeaths || 0, pendingTimer: wcs.pendingTimer || 0, warned10s: !!wcs.warned10s, witchEndAt: wcs.witchEndAt || 0 };
+}
         lsSet(SAVE_KEY, JSON.stringify({ v: 1, savedAt: Date.now(), townGoal: TOWN_GOAL, bestDay, state: snap }));
         lsSet(BEST_KEY, String(bestDay));
       } catch (e) { /* storage full or unavailable: ignore */ }
@@ -295,7 +302,14 @@
         if (!state.witchCycle) {
           state.witchCycle = { cycleDeaths: 0, pendingTimer: 0, warned10s: false, active: false, timeLeft: 0, witch: null, ghosts: [], ghostSummoned: false, skyFade: 0 };
         }
-        if (typeof data.townGoal === 'number' && data.townGoal > 0) TOWN_GOAL = data.townGoal;
+        if (sv.witchSave && state.witchCycle) {
+  state.witchCycle.cycleDeaths = sv.witchSave.cycleDeaths || 0;
+  state.witchCycle.pendingTimer = sv.witchSave.pendingTimer || 0;
+  state.witchCycle.warned10s = !!sv.witchSave.warned10s;
+  state.witchCycle.witchEndAt = sv.witchSave.witchEndAt || 0;
+}
+delete state.witchSave;
+if (typeof data.townGoal === 'number' && data.townGoal > 0) TOWN_GOAL = data.townGoal;
         if (typeof data.bestDay === 'number') bestDay = Math.max(bestDay, data.bestDay);
 
         let dig = 0;

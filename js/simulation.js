@@ -1315,9 +1315,9 @@ const CODEX = [
   ],
   [
     "🪺 Pups, nurseries & spacing",
-    `<p>Pups are born <b>only if you own at least one Nursery</b> (2m+ deep) and have room under your population cap, 14+ food, fresh air, and decent hygiene.</p>
+    `<p>Pups are born <b>only if you own at least one Nursery</b> (2m+ deep) and have room under your population cap, 16+ food, fresh air, and decent hygiene.</p>
         <ul><li><b>Spacing rule:</b> leave at least <b>1 empty tunnel tile</b> between Nurseries.</li>
-        <li><b>Parallel births:</b> each active Nursery incubates up to 1 pup at a time and adds <b>+9 capacity</b> (5🌾 per birth), while adding slight waste to hygiene.</li>
+        <li><b>Parallel births:</b> each active Nursery incubates up to 1 pup at a time and adds <b>+9 capacity</b> (6🌾 per birth), while adding slight waste to hygiene.</li>
         <li>Colony food drain is small every 18s and paused completely during the purple Magic Sanctuary.</li></ul>`,
   ],
   [
@@ -1356,7 +1356,8 @@ const CODEX = [
     `<p>Build <b>3 hospitals or 3 nurseries</b> to unlock a <b>Magical Tree</b> (max 2; keep 2+ cols from holes and 4+ cols apart).</p>
         <ul><li>Boosts nearby grass growth <b>2×</b> and zaps a predator within 5 cols every 12s while it has Magic Power.</li>
         <li>Every <b>3 minutes</b> (with a 3-2-1 countdown), the <b>50-second purple sky</b> arrives: grass grows <b>8× faster</b>, foragers gather <b>3× food</b>, no food is eaten, and predators touching the dome catch <b>purple fire</b> and flee slowly!</li>
-        <li>Trees slowly drain Magic Power in normal skies and recharge from sky light beams during the purple dome.</li></ul>`,
+        <li>Trees slowly drain Magic Power in normal skies and recharge from sky light beams during the purple dome.</li>
+        <li><b>The Witch overrides the dome:</b> while a Dark Witch Sky is pending, active, or within 5s after it ends, the purple sky is cancelled and cannot start. The next purple sky is a full <b>3 minutes</b> away once the Witch is gone.</li></ul>`,
   ],
   [
     "🗼 Stone Lookout Spire",
@@ -1366,15 +1367,18 @@ const CODEX = [
   ],
   [
     "🧙‍♀️ Dark Witch Sky &amp; 📕 Talismans",
-    `<p>Losing <b>10 pups</b> in a cycle queues a <b>25s</b> countdown (with a 10s warning) before the <b>30s Dark Witch Sky</b> begins.</p>
-        <ul><li>A broom-riding Witch (<b>8 HP</b>) glides across the sky, hexing exposed pups within <b>3 columns</b> left or right and summoning up to <b>4 Ghost Pups</b> that move through dug tunnels toward Nurseries.</li>
+    `<p>Losing <b>10 pups</b> in a cycle queues a <b>25s</b> countdown (with a 10s warning) before the <b>30s Dark Witch Sky</b> begins. The death count is saved, so refreshing the page won't reset it.</p>
+        <ul><li>A broom-riding Witch (<b>8 HP</b>) glides in slowly, pauses, then hexes exposed pups within <b>3 columns</b> left or right and summons <b>1 Ghost Pup per 2 Nurseries</b> (up to <b>4</b>; you need 2+ Nurseries reachable from an open hole). Ghosts move through dug tunnels toward Nurseries.</li>
         <li>Magical Trees and Stone Lookout Spires outside her 3-column range shoot at her; defeating her awards <b>+25 💎 Diamonds</b> and resets the death count to 0.</li>
-        <li>Place a <b>📕 Talisman Book</b> (<b>20🌾, 6🧱</b>, key <b>U</b>) in an empty tunnel tile—when a Ghost Pup enters it, both the Ghost Pup and the Talisman are banished.</li></ul>`,
+        <li>An active Witch fight is not saved: refreshing mid-fight ends it and resets the death count.</li>
+        <li>Place a <b>📕 Talisman Book</b> (<b>20🌾, 6🧱</b>, key <b>U</b>) in an empty tunnel tile—when a Ghost Pup enters it, both the Ghost Pup and the Talisman are banished.</li>
+        <li><b>Drag &amp; drop</b> a Talisman onto another empty tunnel tile to move it. <b>Right-click</b> (or <b>long-press</b> on mobile) to remove it for a half refund (10🌾, 3🧱).</li></ul>`,
   ],
   [
     "🌅 Sky cycle, pace & eras",
-    `<p>The cosmetic sky loops every <b>200 seconds</b> through <b>dawn, day, sunset, and night</b>, overridden during the 50s purple sky or storms.</p>
+    `<p>The cosmetic sky loops every <b>200 seconds</b> through <b>dawn, day, sunset, and night</b>, overridden during the 50s purple sky, the Witch sky, or storms.</p>
         <ul><li>Hazard pace starts gentle (0.35×) and scales gradually.</li>
+        <li>Predators arrive sooner and more often as your coterie and the days grow.</li>
         <li>Reach the Town Map population goal to advance <b>Eras</b> for bonus supplies and new colonies.</li></ul>`,
   ],
   [
@@ -1385,9 +1389,9 @@ const CODEX = [
   [
     "⌨️ Keyboard shortcuts",
     `<ul><li><b>A</b> Dig · <b>S</b> Flat · <b>D</b> Pack</li>
-        <li><b>F</b> Nursery · <b>G</b> Toilet · <b>H</b> Listen · <b>K</b> Hospital · <b>J</b> Diggers · <b>T</b> Tree · <b>R</b> Spire</li>
+        <li><b>F</b> Nursery · <b>G</b> Toilet · <b>H</b> Listen · <b>K</b> Hospital · <b>J</b> Diggers · <b>T</b> Tree · <b>R</b> Spire · <b>U</b> Talisman</li>
         <li><b>1 / 2 / 3</b> Hawk, Coyote, Human alarms · <b>V</b> Heal sick pups</li>
-        <li><b>Drag &amp; drop</b> a room, Tree, or Spire to move it; <b>right-click</b> (or <b>long-press</b> on mobile) for info &amp; removal.</li>
+        <li><b>Drag &amp; drop</b> a room, Tree, Spire, or Talisman to move it; <b>right-click</b> (or <b>long-press</b> on mobile) for info &amp; removal.</li>
         <li><b>B</b> Shelter · <b>M</b> Town map · <b>P</b> Pause · <b>C</b> Codex</li></ul>`,
   ],
 ];
