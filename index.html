@@ -10,21 +10,19 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-
 </head>
 <body>
-  <!-- TOP HUD -->
   <header id="top-hud">
     <div class="hud-group">
-      <div class="stat-pill" title="Coterie Population / Max Capacity (Build Nurseries deep underground to grow)">
+      <div class="stat-pill" title="Coterie Population / Max Capacity">
         <span>🐹</span>
         <span id="hud-pop">3/8</span>
       </div>
-      <div class="stat-pill" title="Food (Earned by chewing grass and calling alarms)">
+      <div class="stat-pill" title="Food">
         <span>🌾</span>
         <span id="hud-food">18</span>
       </div>
-      <div class="stat-pill" title="Packed Dirt (Earned by digging tunnels; spent on mounds & rooms)">
+      <div class="stat-pill" title="Packed Dirt">
         <span>🧱</span>
         <span id="hud-dirt">8</span>
       </div>
@@ -32,18 +30,20 @@
         <span>📣</span>
         <span id="hud-streak">0</span>
       </div>
-      <div class="stat-pill town-pill" title="Texas Prairie Town Population (Goal: 10,000)">
+      <div class="stat-pill town-pill" title="Texas Prairie Town Population">
         <span>🏘️</span>
         <span id="hud-town-pop">3</span>
       </div>
-      <div class="stat-pill" title="Days survived, prairie Era and hazard speed (starts slow, quickens at minutes 5, 6, 9 and 15).">
+      <div class="stat-pill" title="Days survived, prairie Era and hazard speed">
         <span>🌅</span>
         <span id="hud-day">Day 1 · Era 1</span>
       </div>
-      <div class="stat-pill" title="Colony level. Complete each level's goals to advance."><span>⭐</span><span id="hud-level">Lv 1</span></div>
-      <div id="pill-gold" class="stat-pill" style="cursor:pointer" title="Gold coins. Tap to trade 25 🪙 for +20🌾, +10🧱 and to heal every pup."><span>🪙</span><span id="hud-gold">0</span></div>
+      <div class="stat-pill" title="Colony level"><span>⭐</span><span id="hud-level">Lv 1</span></div>
+      <div id="pill-gold" class="stat-pill" style="cursor:pointer" title="Gold coins"><span>🪙</span><span id="hud-gold">0</span></div>
+      <div class="stat-pill" title="Diamonds earned by defeating the Witch (+25 💎)"><span>💎</span><span id="hud-diamonds">0</span></div>
+      <div class="stat-pill" title="Pups died since last Witch cycle (10+ triggers Dark Witch Sky after 25s)"><span>💀</span><span id="hud-deaths">0/10</span></div>
 
-      <div class="meter-box" title="Burrow Oxygen. If it hits 0% the game ends! Keep two open exits whose mounds differ by 2+ levels (e.g. Lv.1 + Lv.3) for Bernoulli airflow.">
+      <div class="meter-box" title="Burrow Oxygen">
         <span style="color:#7dd3fc;">O₂</span>
         <div class="meter-track">
           <div id="hud-o2-bar" class="meter-fill-o2"></div>
@@ -51,12 +51,12 @@
         <span id="hud-air-status" style="color:#fbbf24;">Stale</span>
       </div>
 
-      <div class="stat-pill" title="Burrow Hygiene (Build a Toilet Room to maintain 100%)">
+      <div class="stat-pill" title="Burrow Hygiene">
         <span>✨</span>
         <span id="hud-hygiene">100%</span>
       </div>
 
-      <div id="hud-weather-pill" class="weather-pill" title="Weather Forecast & Burrow Water Gauge (Pack Lv.3 Craters or Mud-Plug vents during storms)">
+      <div id="hud-weather-pill" class="weather-pill" title="Weather Forecast & Burrow Water Gauge">
         <div id="hud-weather-gauge" class="weather-gauge-fill"></div>
         <span id="hud-weather-icon">☀️</span>
         <span id="hud-weather-text">Rain in 40s</span>
@@ -67,13 +67,13 @@
       <button id="btn-heal-hud" class="game-btn hidden" style="background:linear-gradient(180deg,#e11d48,#9f1239);border-color:#fda4af;color:#fff;" title="Heal sick sheltered pups at Hospital (4🌾 each) [V]">
         💊 Heal
       </button>
-      <button id="btn-toggle-view" class="game-btn btn-emerald" title="Switch between Home Burrow & Top-Down Town Map (M)">
+      <button id="btn-toggle-view" class="game-btn btn-emerald" title="Switch between Home Burrow & Town Map (M)">
         🗺️ Town Map
       </button>
       <button id="btn-tutorial" class="game-btn" title="Replay Step-by-Step Interactive Guide">
         📖 Guide
       </button>
-      <button id="btn-codex" class="game-btn" title="Field Guide: how floods, sickness, nurseries, hospitals, eras and more work (pauses the game)">
+      <button id="btn-codex" class="game-btn" title="Field Guide">
         📚 Codex
       </button>
       <button id="btn-pause" class="game-btn" title="Pause or Resume Simulation (P / Esc)">
@@ -88,7 +88,6 @@
     </div>
   </header>
 
-  <!-- MAIN CANVAS STAGE -->
   <main id="canvas-wrapper">
     <canvas id="game-canvas"></canvas>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -106,21 +105,17 @@
       </div>
     </div>
 
-    <!-- Collapsible Colony Goals -->
     <aside id="objectives-card">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
         <span style="font-weight:900;color:#fcd34d;letter-spacing:0.03em;">📋 COLONY GOALS</span>
         <button id="btn-toggle-goals" class="game-btn" style="padding:1px 7px;font-size:11px;">–</button>
       </div>
-      <div id="objectives-list">
-
-      </div>
+      <div id="objectives-list"></div>
     </aside>
 
-    <!-- Interactive Step-by-Step Tutorial Banner -->
     <section id="tutorial-banner" class="hidden">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-        <span id="tut-step-badge" style="font-size:11px;font-weight:900;color:#fde047;">⏸️ Paused • Step 1/7</span>
+        <span id="tut-step-badge" style="font-size:11px;font-weight:900;color:#fde047;">⏸️ Paused • Step 1/12</span>
         <div style="display:flex;gap:6px;">
           <button id="btn-tut-next" class="game-btn btn-emerald" style="padding:3px 9px;font-size:11px;">Next ➔</button>
           <button id="btn-tut-skip" class="game-btn" style="padding:3px 8px;font-size:11px;">Skip ✕</button>
@@ -130,7 +125,6 @@
       <div id="tut-desc" style="font-size:11.5px;color:#e7e5e4;line-height:1.35;"></div>
     </section>
 
-    <!-- Game Over Overlay -->
     <div id="gameover-overlay" class="hidden">
       <div class="modal-card">
         <div style="font-size:32px;margin-bottom:6px;">🦡⚠️</div>
@@ -143,67 +137,64 @@
     </div>
   </main>
 
-  <!-- BOTTOM ACTION & ALARM TOOLBAR -->
   <footer id="bottom-bar">
-    <!-- Burrow Tools -->
     <div id="burrow-tools" class="toolbar-cluster">
-      <button class="game-btn tool-btn active" data-tool="dig" title="Dig dirt, chew tall grass, or click a Lv.1–2 vent during a storm to Mud-Plug it (Q)">
+      <button class="game-btn tool-btn active" data-tool="dig" title="Dig dirt or chew tall grass (A)">
         ⛏️ Dig <span class="kh">A</span>
       </button>
-      <button class="game-btn tool-btn" data-tool="pack" title="Pile dirt on entrance to raise Crater Mound (W)">
+      <button class="game-btn tool-btn" data-tool="pack" title="Pile dirt on entrance to raise Crater Mound (D)">
         ⛰️ Pack <span class="kh">D</span>
       </button>
-      <button class="game-btn tool-btn" data-tool="flatten" title="Lower entrance mound height & reclaim dirt (E)">
+      <button class="game-btn tool-btn" data-tool="flatten" title="Lower entrance mound height & reclaim dirt (S)">
         🧹 Flat <span class="kh">S</span>
       </button>
-      <button class="game-btn tool-btn" data-tool="nursery" title="Build Dry-Grass Nursery deep at 2m+ (12🌾, 4🧱). Each nursery houses 9 more pups. Leave 1 tunnel tile space between Nurseries.">
+      <button class="game-btn tool-btn" data-tool="nursery" title="Build Dry-Grass Nursery deep at 2m+ (12🌾, 4🧱)">
         🪺 Nursery ·12🌾 <span class="kh">F</span>
       </button>
-      <button class="game-btn tool-btn" data-tool="toilet" title="Build Toilet Room (8🌾, 4🧱). Services 18 pups each & composts +2🌾 when clean.">
+      <button class="game-btn tool-btn" data-tool="toilet" title="Build Toilet Room (8🌾, 4🧱)">
         🚽 Toilet ·8🌾 <span class="kh">G</span>
       </button>
-      <button class="game-btn tool-btn" data-tool="listen" title="Listening Room (8🌾, 4🧱, rows 2–3): detects predators within 6 columns & cuts post-alarm hiding time to 3.2s.">
+      <button class="game-btn tool-btn" data-tool="listen" title="Listening Room (8🌾, 4🧱, rows 2–3)">
         👂 Listen ·8🌾 <span class="kh">H</span>
       </button>
-      <button class="game-btn tool-btn" data-tool="hospital" title="Hospital (10🌾, 5🧱, 4 beds). Cures sheltered sick pups for 4🌾 each.">
+      <button class="game-btn tool-btn" data-tool="hospital" title="Hospital (10🌾, 5🧱, 4 beds)">
         🏥 Hospital ·10🌾 <span class="kh">K</span>
       </button>
-      <button id="btn-tree" class="game-btn tool-btn hidden" data-tool="tree" title="Magical Tree (25🌾, 12🧱), max 2. Shoots predators within 5 columns & recharges from purple sky.">
+      <button class="game-btn tool-btn" data-tool="talisman" title="Talisman Book (20🌾, 6🧱, key U): place in a tunnel before a Nursery to banish a Ghost Pup on contact">
+        📕 Talisman ·20🌾 <span class="kh">U</span>
+      </button>
+      <button id="btn-tree" class="game-btn tool-btn hidden" data-tool="tree" title="Magical Tree (25🌾, 12🧱), max 2">
         🌳 0/2 ·25🌾 <span class="kh">T</span>
       </button>
-      <button id="btn-spire" class="game-btn tool-btn hidden" data-tool="spire" title="Stone Lookout Spire (1000🌾, 50🧱), max 1. Auto-alarms predators in radar range; recharges during purple sky only inside a tree dome.">
+      <button id="btn-spire" class="game-btn tool-btn hidden" data-tool="spire" title="Stone Lookout Spire (1000🌾, 50🧱), max 1">
         🗼 0/1 ·1000🌾 <span class="kh">R</span>
       </button>
-      <button id="btn-digger" class="game-btn" title="Auto-Diggers (max 2). Click to cycle 0 → 1 → 2 diggers.">
+      <button id="btn-digger" class="game-btn" title="Auto-Diggers (max 2)">
         👷 <span id="hud-diggers">0</span>/2 <span class="kh">J</span>
       </button>
     </div>
 
-    <!-- Town Map Hint (shown when Town View is active) -->
     <div id="town-hint" class="hidden" style="font-size:12px;font-weight:800;color:#fde68a;">
       🗺️ Click adjacent <strong>🦷 Check?</strong> mounds to touch teeth &amp; link clans, or empty grass (10🌾) to found new mounds!
     </div>
 
-    <!-- Predator Alarm Calls -->
     <div class="toolbar-cluster">
-      <button class="game-btn alarm-btn alarm-hawk" data-alarm="hawk" title="Call Hawk Alarm [1] — Double-tap to decode Size & Speed!">
+      <button class="game-btn alarm-btn alarm-hawk" data-alarm="hawk" title="Call Hawk Alarm [1]">
         🦅 HAWK <span class="kh">1</span>
       </button>
-      <button class="game-btn alarm-btn alarm-coyote" data-alarm="coyote" title="Call Coyote Alarm [2] — Double-tap to decode Size & Speed!">
+      <button class="game-btn alarm-btn alarm-coyote" data-alarm="coyote" title="Call Coyote Alarm [2]">
         🐺 COYOTE <span class="kh">2</span>
       </button>
-      <button class="game-btn alarm-btn alarm-human" data-alarm="human" title="Call Human Alarm [3] — Double-tap to decode Size & Speed!">
+      <button class="game-btn alarm-btn alarm-human" data-alarm="human" title="Call Human Alarm [3]">
         🥾 HUMAN <span class="kh">3</span>
       </button>
-      <button id="btn-shelter" class="game-btn shelter-btn" title="Send every pup underground. Pups shelter underground. If every hole is a Lv.3 crater, nobody can go in or out (B)">
+      <button id="btn-shelter" class="game-btn shelter-btn" title="Send pups underground (B)">
         🏠 SHELTER <span class="kh">B</span>
       </button>
     </div>
   </footer>
 
-  <script src="js/audio.js"></script>
   <script src="js/state.js"></script>
-  <script src="js/tutorial.js"></script>
   <script src="js/burrow.js"></script>
   <script src="js/input-actions.js"></script>
   <script src="js/simulation.js"></script>
