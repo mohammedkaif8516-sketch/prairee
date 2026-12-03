@@ -39,9 +39,9 @@
         <span id="hud-day">Day 1 · Era 1</span>
       </div>
       <div class="stat-pill" title="Colony level"><span>⭐</span><span id="hud-level">Lv 1</span></div>
-      <div id="pill-gold" class="stat-pill" style="cursor:pointer" title="Gold coins"><span>🪙</span><span id="hud-gold">0</span></div>
+      <div id="pill-gold" class="stat-pill" style="cursor:pointer" title="Gold coins. Tap to trade 25 🪙 for +20🌾, +10🧱 and heal every pup."><span>🪙</span><span id="hud-gold">0</span></div>
       <div class="stat-pill" title="Diamonds earned by defeating the Witch (+25 💎)"><span>💎</span><span id="hud-diamonds">0</span></div>
-      <div class="stat-pill" title="Pups died since last Witch cycle (10+ triggers Dark Witch Sky after 25s)"><span>💀</span><span id="hud-deaths">0/10</span></div>
+      <div class="stat-pill" title="Pups died in current cycle (10+ triggers Dark Witch Sky after 25s)"><span>💀</span><span id="hud-deaths">0/10</span></div>
 
       <div class="meter-box" title="Burrow Oxygen">
         <span style="color:#7dd3fc;">O₂</span>
@@ -139,7 +139,7 @@
 
   <footer id="bottom-bar">
     <div id="burrow-tools" class="toolbar-cluster">
-      <button class="game-btn tool-btn active" data-tool="dig" title="Dig dirt or chew tall grass (A)">
+      <button class="game-btn tool-btn active" data-tool="dig" title="Dig dirt, chew tall grass, or Mud-Plug Lv.1–2 vents during a storm (A)">
         ⛏️ Dig <span class="kh">A</span>
       </button>
       <button class="game-btn tool-btn" data-tool="pack" title="Pile dirt on entrance to raise Crater Mound (D)">
@@ -194,7 +194,9 @@
     </div>
   </footer>
 
+  <script src="js/audio.js"></script>
   <script src="js/state.js"></script>
+  <script src="js/tutorial.js"></script>
   <script src="js/burrow.js"></script>
   <script src="js/input-actions.js"></script>
   <script src="js/simulation.js"></script>

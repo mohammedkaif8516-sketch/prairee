@@ -36,6 +36,16 @@ function getRoomCounts(includeFlooded = false) {
   return { nursery, toilet, listen, hospital, nurseryEff, toiletEff, listenEff, hospitalEff };
 }
 
+function getSumpCount() {
+  let sumps = 0;
+  for (let r = 6; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (state.grid[r][c] === 1 && !state.rooms[r][c]) sumps++;
+    }
+  }
+  return sumps;
+}
+
 function getDryTunnelTiles() {
   const tiles = [];
   for (let r = 1; r < ROWS; r++) {
@@ -60,7 +70,6 @@ function hasAdjacentTunnel(r, c) {
   });
 }
 
-// Find a shortest path through dug tunnel tiles from an entrance (row 0) to a Nursery tile
 function findTunnelPathToNursery(startCol, targetR, targetC) {
   if (!state || state.grid[0][startCol] !== 1) return null;
   const queue = [{ r: 0, c: startCol, path: [{ r: 0, c: startCol }] }];
@@ -125,6 +134,7 @@ function damageWitch(amount = 1) {
     wc.ghosts = [];
     wc.cycleDeaths = 0;
     wc.pendingTimer = 0;
+    wc.warned10s = false;
     state.diamonds = (state.diamonds || 0) + 25;
     state.stats.witchKills = (state.stats.witchKills || 0) + 1;
     spawnParticles(wc.witch.x, wc.witch.y, ['#67e8f9', '#fde047', '#f0abfc', '#ffffff'], 28, 1.2);
@@ -238,7 +248,7 @@ function updateWitchCycle(dt) {
     }
   }
 
-  // Structures outside Witch's 3-tile range shoot arrows at her (alarm sentinel never attacks Witch)
+  // Trees & Stone Lookout Spire outside Witch's 3-left/3-right tile range attack her (alarm sentinel never attacks Witch)
   (state.trees || []).forEach(t => {
     const tx = layout.gridLeft + t.x * layout.tileW;
     if (isWitchSuppressingStructure(tx)) return;
@@ -277,7 +287,7 @@ function updateWitchCycle(dt) {
       g.x = goalX;
       g.y = goalY;
 
-      if (state.talismans[node.r] && state.talismans[node.r][node.c]) {
+      if (state.talismans && state.talismans[node.r] && state.talismans[node.r][node.c]) {
         state.talismans[node.r][node.c] = false;
         spawnParticles(g.x, g.y, ['#fde047', '#67e8f9', '#c084fc', '#ffffff'], 20, 1.0);
         addPopup('📕 Talisman engulfed Ghost! Both destroyed!', g.x, g.y - 12, '#fde047');

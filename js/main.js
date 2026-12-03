@@ -1,3 +1,39 @@
+const SAVE_KEY = 'prairieWatchEndless_save_v1';
+const TRANSIENT_KEYS = new Set(['popups', 'particles', 'sonarRings', 'airParticles', 'ambientMotes', 'hoverPos', 'rainDrops', 'drag', 'predators', 'lastAlarm', 'arrows', 'shoo', 'treeDrag', 'spireDrag', 'tileLoad']);
+
+function saveGame() {
+  if (!state || !state.running) return;
+  try {
+    const snap = {};
+    Object.keys(state).forEach(k => { if (!TRANSIENT_KEYS.has(k)) snap[k] = state[k]; });
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, state: snap }));
+  } catch (e) {}
+}
+
+function loadSavedGame() {
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    const sv = data && data.state;
+    if (!data || !sv || !Array.isArray(sv.grid) || !Array.isArray(sv.rooms)) return false;
+    Object.keys(sv).forEach(k => { if (!TRANSIENT_KEYS.has(k)) state[k] = sv[k]; });
+    if (!Array.isArray(state.talismans)) {
+      state.talismans = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+    }
+    if (!state.witchCycle) {
+      state.witchCycle = { cycleDeaths: 0, pendingTimer: 0, warned10s: false, active: false, timeLeft: 0, witch: null, ghosts: [], ghostSummoned: false };
+    }
+    state.running = true;
+    state.paused = false;
+    updateHUD();
+    updateObjectivesUI();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 let lastFrameTime = 0;
 
 function gameLoop(timestamp) {
@@ -13,8 +49,15 @@ function bindEvents() {
   document.querySelectorAll('.tool-btn').forEach(btn => {
     btn.addEventListener('click', () => selectTool(btn.dataset.tool));
   });
+  document.getElementById('btn-shelter')?.addEventListener('click', () => {
+    if (!state || !state.dogs) return;
+    state.dogs.forEach(d => { if (d.role === 'forager') { d.state = 'hiding'; d.hideTimer = 10; } });
+  });
   document.getElementById('btn-pause')?.addEventListener('click', togglePause);
-  document.getElementById('btn-reset')?.addEventListener('click', () => initGame(false));
+  document.getElementById('btn-reset')?.addEventListener('click', () => {
+    window.localStorage.removeItem(SAVE_KEY);
+    initGame(false);
+  });
   document.getElementById('btn-toggle-goals')?.addEventListener('click', () => {
     goalsCollapsed = !goalsCollapsed;
     updateObjectivesUI();
@@ -36,6 +79,8 @@ function startApp() {
   bindEvents();
   resizeCanvas();
   initGame(true);
+  loadSavedGame();
+  setInterval(saveGame, 2000);
   requestAnimationFrame(gameLoop);
 }
 

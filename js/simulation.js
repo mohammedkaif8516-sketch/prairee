@@ -31,6 +31,110 @@ function update(dt) {
   });
   state.particles = state.particles.filter(pt => pt.life > 0);
 
+  // Storm & flood progression
+  if (!state.isStorm) {
+    state.weatherTimer -= dt;
+    if (state.weatherTimer <= 0) {
+      state.isStorm = true;
+      state.weatherTimer = 16;
+      toast('⛈️ Rainstorm started! Shelter pups & watch flood levels.', 4500);
+    }
+  } else {
+    state.weatherTimer -= dt;
+    let leak = 0;
+    (state.entrances || []).forEach(e => {
+      if (!e.plugged && e.level < 3) leak += (3 - e.level) * 1.4;
+    });
+    state.floodLevel = Math.min(100, state.floodLevel + dt * Math.max(0.5, leak));
+    if (state.weatherTimer <= 0) {
+      state.isStorm = false;
+      state.weatherTimer = 36;
+      state.stats.storms = (state.stats.storms || 0) + 1;
+      state.dogs.forEach(d => { if (d.role === 'forager' && !d.healing) d.hideTimer = 0; });
+    }
+  }
+  if (!state.isStorm && state.floodLevel > 0) {
+    state.floodLevel = Math.max(0, state.floodLevel - dt * 4);
+  }
+
+  // Oxygen & Bernoulli flow
+  if (state.bernoulliActive) {
+    state.oxygen = Math.min(100, state.oxygen + dt * 8);
+  } else {
+    state.oxygen = Math.max(0, state.oxygen - dt * 0.75);
+  }
+  if (state.oxygen <= 0 && state.dogs.length > 0) {
+    const victim = state.dogs.pop();
+    state.oxygen = 25;
+    addPopup('💨 Suffocated from low O₂!', layout.width * 0.5, layout.gridTop + 30, '#f87171');
+    recordPupDeath();
+  }
+
+  // Predators
+  state.predatorSpawnTimer -= dt;
+  if (state.predatorSpawnTimer <= 0) {
+    state.predatorSpawnTimer = 15;
+    const fromLeft = Math.random() < 0.5;
+    const species = ['hawk', 'coyote', 'human'][Math.floor(Math.random() * 3)];
+    state.predators.push({
+      id: Math.random(),
+      species,
+      trait: 'PROWLING',
+      x: fromLeft ? -30 : layout.width + 30,
+      y: species === 'hawk' ? 42 : layout.surfaceHeight - 16,
+      vx: (fromLeft ? 1 : -1) * 28,
+      scared: false,
+      attacked: false,
+      walkPhase: 0
+    });
+  }
+
+  state.predators.forEach(p => {
+    p.x += p.vx * dt;
+    if (!p.scared && !p.attacked) {
+      state.dogs.forEach(dog => {
+        if (dog.role === 'forager' && dog.state !== 'hiding' && dog.y < 0.2) {
+          const dogPx = layout.gridLeft + dog.x * layout.tileW;
+          if (Math.abs(dogPx - p.x) < 20) {
+            p.attacked = true;
+            if (state.dogs.length > 1) {
+              state.dogs = state.dogs.filter(d => d.id !== dog.id);
+              addPopup(`💥 ${p.species.toUpperCase()} caught a pup!`, dogPx, layout.surfaceHeight - 24, '#f87171');
+              recordPupDeath();
+            }
+          }
+        }
+      });
+    }
+  });
+  state.predators = state.predators.filter(p => p.x > -90 && p.x < layout.width + 90);
+
+  // Hiding / foraging & rain sickness
+  state.dogs.forEach(dog => {
+    if (dog.role === 'sentinel') return;
+    if (dog.hideTimer > 0) {
+      dog.hideTimer = Math.max(0, dog.hideTimer - dt);
+      dog.state = 'hiding';
+      dog.y += (2.2 - dog.y) * Math.min(1, dt * 4);
+    } else {
+      dog.state = 'foraging';
+      dog.y += (-0.1 - dog.y) * Math.min(1, dt * 3);
+      if (state.isStorm && dog.y < 0.2) {
+        dog.wet = (dog.wet || 0) + dt;
+        if (dog.wet > 4) {
+          dog.wet = 0;
+          dog.sick = (dog.sick || 0) + 20;
+          if (dog.sick >= 60) {
+            dog.sick = 0;
+            state.dogs = state.dogs.filter(d => d.id !== dog.id);
+            addPopup('🤢 Untreated rain sickness claimed a pup!', layout.gridLeft + dog.x * layout.tileW, layout.surfaceHeight - 20, '#f87171');
+            recordPupDeath();
+          }
+        }
+      }
+    }
+  });
+
   updateWitchCycle(dt);
   updateArrows(dt);
 
@@ -40,6 +144,7 @@ function update(dt) {
   });
   state.popups = state.popups.filter(pop => pop.life > 0);
   updateHUD();
+  updateObjectivesUI();
 }
 
 function updateObjectivesUI() {

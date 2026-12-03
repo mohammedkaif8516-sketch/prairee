@@ -7,6 +7,7 @@ const TILE_PUP_CAP = 10;
 const TOILET_PUP_CAP = 18;
 const HOSPITAL_BED_CAP = 4;
 const LISTENER_RANGE_COLS = 6;
+
 const WITCH_TRIGGER_DEATHS = 10;
 const WITCH_SUMMON_DELAY = 25;
 const WITCH_WARN_BEFORE = 10;
@@ -74,12 +75,15 @@ function isTouchDevice() {
 function recordPupDeath() {
   if (!state) return;
   state.stats.deaths = (state.stats.deaths || 0) + 1;
+  if (!state.witchCycle) {
+    state.witchCycle = { cycleDeaths: 0, pendingTimer: 0, warned10s: false, active: false, timeLeft: 0, witch: null, ghosts: [], ghostSummoned: false };
+  }
   if (state.witchCycle.active || state.witchCycle.pendingTimer > 0) return;
   state.witchCycle.cycleDeaths = (state.witchCycle.cycleDeaths || 0) + 1;
   if (state.witchCycle.cycleDeaths >= WITCH_TRIGGER_DEATHS) {
     state.witchCycle.pendingTimer = WITCH_SUMMON_DELAY;
     state.witchCycle.warned10s = false;
-    toast(`🌑 ${state.witchCycle.cycleDeaths} pups lost! A Dark Witch Sky will summon in ${WITCH_SUMMON_DELAY}s.`, 6000);
+    toast(`🌑 ${state.witchCycle.cycleDeaths} pups lost! Dark Witch Sky will summon in ${WITCH_SUMMON_DELAY}s.`, 6000);
   }
 }
 
@@ -212,7 +216,7 @@ function initGame(skipTutorial = false) {
     townGoalReached: false,
     teethChecksDone: 0,
     townRipples: [],
-    townCoyotes: [{ x: 0.15, y: 0.25, vx: 0.04, vy: 0.02 }],
+    townCoyotes: [{ x: 0.15, y: 0.25, vx: 0.04, vy: 0.02 }, { x: 0.85, y: 0.75, vx: -0.035, vy: -0.025 }],
     tutorial: { active: !skipTutorial, step: 0, chewedCount: 0, alarmedCount: 0, dugCount: 0, townChecked: false },
     hungerTimer: 0,
     breedTimer: 0,

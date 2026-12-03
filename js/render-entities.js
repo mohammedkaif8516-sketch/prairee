@@ -11,3 +11,16 @@ function drawDogs() {
     ctx.restore();
   });
 }
+
+function drawPredators() {
+  if (!state || !state.predators) return;
+  state.predators.forEach(p => {
+    ctx.save();
+    ctx.font = '15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const icon = p.species === 'hawk' ? '🦅' : p.species === 'coyote' ? '🐺' : '🧍';
+    ctx.fillText(icon, p.x, p.y);
+    ctx.restore();
+  });
+}

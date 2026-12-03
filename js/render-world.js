@@ -49,6 +49,7 @@ function draw() {
 
   drawTalismans();
   drawDogs();
+  drawPredators();
   drawWitchAndGhosts();
   drawArrows();
   drawParticles();
