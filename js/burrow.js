@@ -1866,6 +1866,7 @@
         ctx.restore();
       });
     }
+    window.drawWitchAndGhosts = drawWitchAndGhosts;
 
     function drawTalismans() {
       if (!state || state.view !== 'burrow' || !state.talismans) return;
@@ -1910,5 +1911,6 @@
         }
       }
     }
+  window.drawTalismans = drawTalismans;
 
   }
