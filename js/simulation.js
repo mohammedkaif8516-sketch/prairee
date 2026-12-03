@@ -1813,6 +1813,7 @@ wc.witchEndAt = state.time;
   }
 }
 
+const WITCH_ANIM_SPEED = 0.55; // 1 = original speed, lower = slower
 function updateWitchCycle(dt) {
   if (!state.witchCycle) {
     state.witchCycle = {
@@ -1950,14 +1951,15 @@ function updateWitchCycle(dt) {
   }
 
   const w = wc.witch;
-  w.phase += dt * 2.6;
+  const wdt = dt * WITCH_ANIM_SPEED;
+w.phase += wdt * 2.6;
   w.hitFlash = Math.max(0, (w.hitFlash || 0) - dt);
-  w.castAnim = Math.max(0, (w.castAnim || 0) - dt);
-  w.entryT = Math.min(1, (w.entryT || 0) + dt / WITCH_ENTRY_DUR);
+  w.castAnim = Math.max(0, (w.castAnim || 0) - wdt);
+  w.entryT = Math.min(1, (w.entryT || 0) + wdt / WITCH_ENTRY_DUR);
   w.appear = Math.min(1, w.entryT * 3);
 
   // ---- Slow graceful patrol (slower still while casting) ----
-  w.sweepPhase += dt * WITCH_SWEEP_SPEED * (w.casting ? 0.3 : 1);
+  w.sweepPhase += wdt * WITCH_SWEEP_SPEED * (w.casting ? 0.3 : 1);
   const spanW = Math.max(120, layout.gridWidth - layout.tileW * 1.5);
   const patrolX =
     layout.gridLeft +
@@ -2016,7 +2018,7 @@ function updateWitchCycle(dt) {
   }
 
   // ---- Summoning ritual: arrive, pause, raise hands, ghosts appear one by one ----
-  if (w.entryT >= 1) w.castWait += dt;
+  if (w.entryT >= 1) w.castWait += wdt;
   if (!wc.ghostSummoned && w.entryT >= 1 && w.castWait >= WITCH_CAST_WAIT) {
     wc.ghostSummoned = true;
     const nurseries = getNurseryTargets();
@@ -2068,7 +2070,7 @@ function updateWitchCycle(dt) {
 
   if (wc.summon) {
     const s = wc.summon;
-    s.clock += dt;
+    s.clock += wdt;
     const hands = witchHandPositions(w);
     s.plan.forEach((p, idx) => {
       if (!p.warmed && s.clock >= p.spawnAt - GHOST_RUNE_WARMUP) {
@@ -2208,9 +2210,9 @@ function updateWitchCycle(dt) {
       g.moveMul = 1;
       g.trailCd = 0;
     }
-    g.appear = Math.min(1, g.appear + dt / GHOST_FADE_IN);
+    g.appear = Math.min(1, g.appear + wdt / GHOST_FADE_IN);
     g.moveMul = easeInOut(Math.max(0, (g.appear - 0.55) / 0.45)); // can't move until mostly solid
-    g.bobPhase = (g.bobPhase || 0) + dt * 2.4;
+    g.bobPhase = (g.bobPhase || 0) + wdt * 2.4;
     g.trailCd -= dt;
     if (g.trailCd <= 0 && g.appear > 0.3) {
       g.trailCd = 0.1;
@@ -2242,7 +2244,7 @@ function updateWitchCycle(dt) {
     const dx = goalX - g.x;
     const dy = goalY - g.y;
     const dist = Math.hypot(dx, dy);
-    const moveStep = g.speed * g.moveMul * layout.tileW * dt;
+    const moveStep = g.speed * g.moveMul * layout.tileW * wdt;
 
     if (dist <= Math.max(4, moveStep) && g.moveMul > 0) {
       g.x = goalX;
@@ -2329,10 +2331,10 @@ function updateWitchCycle(dt) {
 
   // ---- FX integration ----
   wc.fx.forEach((f) => {
-    f.t += dt;
+    f.t += wdt;
     if (f.type === "wisp") {
-      f.x += f.vx * dt;
-      f.y += f.vy * dt;
+      f.x += f.vx * wdt;
+      f.y += f.vy * wdt;
     }
   });
   wc.fx = wc.fx.filter((f) => f.t < f.dur);
@@ -2566,7 +2568,7 @@ function drawWitchAndGhosts() {
     ctx.stroke();
     ctx.fillStyle = "#fbbf24";
     ctx.fillRect(-19, 8.2, 2.2, 3.4);
-    const flutter = Math.sin(t * 14) * 1.4;
+    const flutter = Math.sin(t * 8) * 1.4;
     ctx.fillStyle = "#d97706";
     ctx.beginPath();
     ctx.moveTo(-21, 10);
@@ -2578,7 +2580,7 @@ function drawWitchAndGhosts() {
     ctx.fill();
 
     // cloak with trailing flap
-    const flap = Math.sin(t * 6) * 2.2;
+    const flap = Math.sin(t * 3.5) * 2.2;
     const cloakGrad = ctx.createLinearGradient(0, -6, -6, 10);
     cloakGrad.addColorStop(0, w.hitFlash > 0 ? "#ffffff" : "#6b21a8");
     cloakGrad.addColorStop(1, "#2e1065");
