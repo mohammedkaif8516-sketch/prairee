@@ -274,15 +274,22 @@
       }
       addPopup('🌳 Zap!', sx, sy - 14, TREE_COLOR);
     }
-    function sanctuaryFactor() {
+    // True while the witch is pending, active, or within 5s after she leaves/dies
+function witchEraBusy() {
+  const wc = state && state.witchCycle;
+  if (!wc) return false;
+  if (wc.active || wc.pendingTimer > 0) return true;
+  return wc.witchEndAt !== undefined && state.time - wc.witchEndAt < 5;
+}
+function sanctuaryFactor() {
       const sc = state && state.sanctuary;
-      if (!sc || !(sc.left > 0)) return 0;
+      if (!sc || !(sc.left > 0) || witchEraBusy()) return 0;
       const k = Math.max(0, Math.min(1, (SANCT_DURATION - sc.left) / 2.5, sc.left / 3));
       return k * k * (3 - 2 * k);
     }
     function sanctuaryProtecting() {
       const sc = state && state.sanctuary;
-      return !!(sc && sc.left > 0 && state.trees && state.trees.length > 0);
+      return !!(sc && sc.left > 0 && !witchEraBusy() && state.trees && state.trees.length > 0);
     }
     function sanctuaryZoneHit(px) {
       const r = layout.tileW * SANCT_RADIUS_COLS;
@@ -303,6 +310,17 @@
     function updateSanctuary(dt) {
       let sc = state.sanctuary;
       if (!sc) sc = state.sanctuary = { nextAt: (Math.floor(state.time / SANCT_PERIOD) + 1) * SANCT_PERIOD, left: 0 };
+// Witch era cancels any sanctuary and keeps resetting the next one to a full 3 min away.
+// Once the witch is gone and the 5s buffer ends, the countdown runs the full 180s.
+if (witchEraBusy()) {
+  if (sc.left > 0) {
+    sc.left = 0;
+    sc.warnedSec = null;
+    toast('🧙‍♀️ The Witch\'s darkness shatters the purple sky!', 5000);
+  }
+  sc.nextAt = state.time + SANCT_PERIOD;
+  return;
+}
       if (sc.left > 0) {
         sc.warnedSec = null;
         const protectedNow = sanctuaryProtecting();
@@ -1515,26 +1533,4 @@
       });
     }
 
-    function damageWitch(amount = 1) {
-      const wc = state && state.witchCycle;
-      if (!wc || !wc.active || !wc.witch || wc.witch.hp <= 0) return;
-      wc.witch.hp = Math.max(0, wc.witch.hp - amount);
-      wc.witch.hitFlash = 0.24;
-      if (typeof sfx !== 'undefined' && sfx.playWitchHit) sfx.playWitchHit();
-      spawnParticles(wc.witch.x, wc.witch.y, ['#fde047', '#c084fc', '#e879f9', '#ffffff'], 12, 0.85);
-      if (wc.witch.hp <= 0) {
-        wc.active = false;
-        wc.timeLeft = 0;
-        wc.ghosts = [];
-        wc.cycleDeaths = 0;
-        wc.pendingTimer = 0;
-        wc.warned10s = false;
-        state.diamonds = (state.diamonds || 0) + 25;
-        state.stats.witchKills = (state.stats.witchKills || 0) + 1;
-        if (typeof sfx !== 'undefined' && sfx.playMilestone) sfx.playMilestone();
-        spawnParticles(wc.witch.x, wc.witch.y, ['#67e8f9', '#fde047', '#f0abfc', '#ffffff'], 32, 1.25);
-        addPopup('💎 Witch Banished! +25 Diamonds · Deaths reset to 0', wc.witch.x, wc.witch.y - 18, '#67e8f9');
-        toast('💎 The Witch is defeated! +25 Diamonds earned and death counter reset to 0.', 7500);
-        updateHUD();
-      }
-    }
+    

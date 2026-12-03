@@ -218,7 +218,7 @@ function initGame(skipTutorial = false) {
     entrances: [{ col: startCol, level: 1, plugged: false }],
     dogs: [],
     predators: [],
-    predatorSpawnTimer: 4.0,
+    predatorSpawnTimer: 5,
     lastAlarm: { type: null, time: 0 },
 
     sonarRings: [],

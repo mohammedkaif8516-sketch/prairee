@@ -860,8 +860,8 @@ function update(dt) {
     spawnPredator();
     state.predatorSpawnTimer = sanctuaryProtecting()
       ? 7.5
-      : Math.max(14.0, 26.0 - state.dogs.length * 0.25) *
-        Math.max(0.7, 1 - (state.day - 1) * 0.005);
+      : Math.max(8.0, 20.0 - state.dogs.length * 0.3) *
+        Math.max(0.6, 1 - (state.day - 1) * 0.008);
   }
 
   state.predators.forEach((p) => {
@@ -877,7 +877,7 @@ function update(dt) {
       }
     }
     p.x += p.vx * speedFactor * dt * (p.scared ? 1 : pace);
-            if (!p.scared && sanctuaryProtecting() && !(state.witchCycle && (state.witchCycle.active || state.witchCycle.pendingTimer > 0)) && sanctuaryZoneHit(p.x)) banishPredator(p);
+            if (!p.scared && sanctuaryProtecting() && !witchEraBusy() && sanctuaryZoneHit(p.x)) banishPredator(p);
 
     if (!p.scared && !p.attacked) {
       state.dogs.forEach((dog) => {
@@ -1789,6 +1789,7 @@ function damageWitch(amount = 1) {
     wc.pendingTimer = 0;
     wc.warned10s = false;
     state.diamonds = (state.diamonds || 0) + 25;
+wc.witchEndAt = state.time;
     state.stats.witchKills = (state.stats.witchKills || 0) + 1;
     if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
     spawnParticles(
