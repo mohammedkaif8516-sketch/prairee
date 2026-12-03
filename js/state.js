@@ -21,13 +21,14 @@ let TOWN_GOAL = 10000;
 let bestDay = 1;
 let toastTimer = null;
 
-function toast(msg, ms = 3400) {
+function toast(msg, ms = 2100) {
   const el = document.getElementById('toast');
   if (!el) return;
+  const duration = Math.min(2100, Math.max(200, Number(ms) || 2100));
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+  toastTimer = setTimeout(() => el.classList.remove('show'), duration);
 }
 
 let state = null;
@@ -76,7 +77,7 @@ function recordPupDeath() {
   if (!state) return;
   state.stats.deaths = (state.stats.deaths || 0) + 1;
   if (!state.witchCycle) {
-    state.witchCycle = { cycleDeaths: 0, pendingTimer: 0, warned10s: false, active: false, timeLeft: 0, witch: null, ghosts: [], ghostSummoned: false };
+    state.witchCycle = { cycleDeaths: 0, pendingTimer: 0, warned10s: false, active: false, timeLeft: 0, witch: null, ghosts: [], ghostSummoned: false, skyFade: 0 };
   }
   if (state.witchCycle.active || state.witchCycle.pendingTimer > 0) return;
   state.witchCycle.cycleDeaths = (state.witchCycle.cycleDeaths || 0) + 1;
@@ -105,9 +106,10 @@ function spawnPrairieDog(role = 'forager') {
   });
 }
 
-function addPopup(text, x, y, color = '#fde68a') {
+function addPopup(text, x, y, color = '#fde68a', life = 1.45) {
   if (!state || !state.popups) return;
-  state.popups.push({ text, x, y, color, life: 1.45 });
+  const cappedLife = Math.min(2.1, Math.max(0.1, Number(life) || 1.45));
+  state.popups.push({ text, x, y, color, life: cappedLife });
 }
 
 function spawnParticles(x, y, colors, count = 10, speedScale = 1) {
@@ -173,7 +175,8 @@ function initGame(skipTutorial = false) {
       timeLeft: 0,
       witch: null,
       ghosts: [],
-      ghostSummoned: false
+      ghostSummoned: false,
+      skyFade: 0
     },
     o2WarnCd: 0,
     compostTimer: 0,

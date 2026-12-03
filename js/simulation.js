@@ -8,8 +8,14 @@ function updateArrows(dt) {
     }
     a.t += dt / a.dur;
     const t = Math.min(1, a.t);
-    a.x = a.sx + (a.tx - a.sx) * t;
-    a.y = a.sy + (a.ty - a.sy) * t + Math.sin(t * Math.PI) * a.arc;
+    const nx = a.sx + (a.tx - a.sx) * t;
+    const ny = a.sy + (a.ty - a.sy) * t + Math.sin(t * Math.PI) * a.arc;
+    if (Math.hypot(nx - a.x, ny - a.y) > 0.5) a.angle = Math.atan2(ny - a.y, nx - a.x);
+    a.trail = a.trail || [];
+    a.trail.push({ x: a.x, y: a.y });
+    if (a.trail.length > 6) a.trail.shift();
+    a.x = nx;
+    a.y = ny;
     if (a.t >= 1 && !a.hit) {
       a.hit = true;
       spawnParticles(a.x, a.y, [a.color, '#ffffff'], 8, 0.7);
@@ -31,7 +37,6 @@ function update(dt) {
   });
   state.particles = state.particles.filter(pt => pt.life > 0);
 
-  // Storm & flood progression
   if (!state.isStorm) {
     state.weatherTimer -= dt;
     if (state.weatherTimer <= 0) {
@@ -57,20 +62,18 @@ function update(dt) {
     state.floodLevel = Math.max(0, state.floodLevel - dt * 4);
   }
 
-  // Oxygen & Bernoulli flow
   if (state.bernoulliActive) {
     state.oxygen = Math.min(100, state.oxygen + dt * 8);
   } else {
     state.oxygen = Math.max(0, state.oxygen - dt * 0.75);
   }
   if (state.oxygen <= 0 && state.dogs.length > 0) {
-    const victim = state.dogs.pop();
+    state.dogs.pop();
     state.oxygen = 25;
     addPopup('💨 Suffocated from low O₂!', layout.width * 0.5, layout.gridTop + 30, '#f87171');
     recordPupDeath();
   }
 
-  // Predators
   state.predatorSpawnTimer -= dt;
   if (state.predatorSpawnTimer <= 0) {
     state.predatorSpawnTimer = 15;
@@ -109,7 +112,6 @@ function update(dt) {
   });
   state.predators = state.predators.filter(p => p.x > -90 && p.x < layout.width + 90);
 
-  // Hiding / foraging & rain sickness
   state.dogs.forEach(dog => {
     if (dog.role === 'sentinel') return;
     if (dog.hideTimer > 0) {
@@ -139,6 +141,7 @@ function update(dt) {
   updateArrows(dt);
 
   state.popups.forEach(pop => {
+    if (pop.life > 2.1) pop.life = 2.1;
     pop.y -= dt * 26;
     pop.life -= dt;
   });

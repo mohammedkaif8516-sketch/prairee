@@ -22,7 +22,7 @@ function loadSavedGame() {
       state.talismans = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
     }
     if (!state.witchCycle) {
-      state.witchCycle = { cycleDeaths: 0, pendingTimer: 0, warned10s: false, active: false, timeLeft: 0, witch: null, ghosts: [], ghostSummoned: false };
+      state.witchCycle = { cycleDeaths: 0, pendingTimer: 0, warned10s: false, active: false, timeLeft: 0, witch: null, ghosts: [], ghostSummoned: false, skyFade: 0 };
     }
     state.running = true;
     state.paused = false;
