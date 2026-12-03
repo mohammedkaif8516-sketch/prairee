@@ -340,6 +340,14 @@ function recordPupDeath() {
   if (state.witchCycle.cycleDeaths >= WITCH_TRIGGER_DEATHS) {
     state.witchCycle.pendingTimer = WITCH_SUMMON_DELAY;
     state.witchCycle.warned10s = false;
+    const sc = state.sanctuary;
+    if (sc && sc.left > 0) {
+      sc.left = 0;
+      sc.warnedSec = null;
+      sc.nextAt = state.time + SANCT_PERIOD;
+      if (typeof sfx !== 'undefined' && sfx.playSanctuaryEnd) sfx.playSanctuaryEnd();
+      addPopup('🌑 The Dark Witch Sky snuffs out the purple dome!', layout.width * 0.5, 60, '#c084fc');
+    }
     toast(
       `🌑 ${state.witchCycle.cycleDeaths} pups lost! Dark Witch Sky will summon in ${WITCH_SUMMON_DELAY}s.`,
       6000,
