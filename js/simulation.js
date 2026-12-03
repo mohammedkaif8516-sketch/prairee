@@ -2768,13 +2768,16 @@ function drawTalismans() {
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (!state.talismans[r][c]) continue;
-      const tx = layout.gridLeft + (c + 0.5) * layout.tileW;
-      const ty = layout.gridTop + (r + 0.5) * layout.tileH;
+      const dragT = state.talismanDrag;
+      const isDragged = dragT && dragT.r === r && dragT.c === c;
+      const tx = isDragged ? dragT.px : layout.gridLeft + (c + 0.5) * layout.tileW;
+      const ty = isDragged ? dragT.py : layout.gridTop + (r + 0.5) * layout.tileH;
       const pulse = 0.85 + 0.15 * Math.sin(state.time * 4 + r * 3 + c);
       const bw = Math.max(12, Math.min(20, layout.tileW * 0.44));
       const bh = Math.max(14, Math.min(22, layout.tileH * 0.52));
 
       ctx.save();
+      if (isDragged) ctx.globalAlpha = 0.8;
       ctx.translate(tx, ty);
 
       const wardGlow = ctx.createRadialGradient(
@@ -2819,6 +2822,140 @@ function drawTalismans() {
     }
   }
 }
+// ---- Talisman drag & drop, right-click menu, long-press ----
+function talismanCellAt(clientX, clientY) {
+  if (!state || state.view !== "burrow" || !state.talismans) return null;
+  const cell = burrowCellAt(clientX, clientY);
+  if (!cell || !state.talismans[cell.row] || !state.talismans[cell.row][cell.col])
+    return null;
+  return cell;
+}
+function talismanDropValid(r, c, fromR, fromC) {
+  if (r < 1 || r >= ROWS || c < 0 || c >= COLS) return false;
+  if (state.grid[r][c] !== 1) return false;
+  if (state.rooms[r][c]) return false;
+  if (state.talismans[r][c] && !(r === fromR && c === fromC)) return false;
+  return true;
+}
+function openTalismanMenu(clientX, clientY, cell) {
+  if (!state || !state.running || state.paused || !cell) return false;
+  const menu = document.getElementById("room-menu");
+  if (!menu) return false;
+  menuCtx = null;
+  const rf = 10, rd = 3; // half of 20🌾 / 6🧱
+  menu.innerHTML = `<div class="rm-title">📕 Talisman Book</div>
+    <div class="rm-sub">Seals the next Ghost Pup that enters this tunnel tile (both vanish). Drag it to move it.</div>
+    <button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove talisman (+${rf}🌾 +${rd}🧱)</button>
+    <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
+  menu.classList.add("show");
+  const mw = menu.offsetWidth, mh = menu.offsetHeight;
+  menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX - mw / 2)) + "px";
+  menu.style.top = Math.max(8, Math.min(window.innerHeight - mh - 8, clientY - mh - 12 < 8 ? clientY + 12 : clientY - mh - 12)) + "px";
+  document.getElementById("rm-cancel")?.addEventListener("click", closeRoomMenu);
+  const rmBtn = document.getElementById("rm-remove");
+  let armed = false;
+  rmBtn?.addEventListener("click", () => {
+    if (!armed) {
+      armed = true;
+      rmBtn.textContent = "⚠️ Tap again to confirm removal";
+      rmBtn.style.borderColor = "#ef4444";
+      rmBtn.style.color = "#fecaca";
+      return;
+    }
+    closeRoomMenu();
+    if (!state.talismans[cell.row][cell.col]) return;
+    state.talismans[cell.row][cell.col] = false;
+    state.food += rf;
+    state.dirt += rd;
+    addPopup(
+      `Removed 📕 (+${rf}🌾 +${rd}🧱)`,
+      layout.gridLeft + (cell.col + 0.5) * layout.tileW,
+      layout.gridTop + (cell.row + 0.5) * layout.tileH,
+      "#fde68a",
+    );
+    sfx.playBuild();
+    updateHUD();
+  });
+  return true;
+}
+(function installTalismanInput() {
+  let pending = null; // {r, c, sx, sy, id, timer}
+  const isCanvas = (e) => typeof canvas !== "undefined" && e.target === canvas;
+  const clearPending = () => {
+    if (pending && pending.timer) clearTimeout(pending.timer);
+    pending = null;
+  };
+
+  window.addEventListener("pointerdown", (e) => {
+    if (!isCanvas(e) || e.button > 0 || !state || !state.running || state.paused) return;
+    const cell = talismanCellAt(e.clientX, e.clientY);
+    if (!cell) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    closeRoomMenu();
+    pending = { r: cell.row, c: cell.col, sx: e.clientX, sy: e.clientY, id: e.pointerId };
+    if (e.pointerType === "touch") {
+      pending.timer = setTimeout(() => {
+        if (pending && !state.talismanDrag) {
+          const p = pending;
+          pending = null;
+          openTalismanMenu(p.sx, p.sy, { row: p.r, col: p.c });
+        }
+      }, 500);
+    }
+  }, true);
+
+  window.addEventListener("pointermove", (e) => {
+    if (!pending || e.pointerId !== pending.id) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!state.talismanDrag) {
+      if (Math.hypot(e.clientX - pending.sx, e.clientY - pending.sy) < 6) return;
+      clearTimeout(pending.timer);
+      state.talismanDrag = { r: pending.r, c: pending.c, px: 0, py: 0, valid: true };
+    }
+    const d = state.talismanDrag;
+    d.px = e.clientX - rect.left;
+    d.py = e.clientY - rect.top;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+
+  window.addEventListener("pointerup", (e) => {
+    if (!pending || e.pointerId !== pending.id) return;
+    const d = state.talismanDrag;
+    const p = pending;
+    clearPending();
+    if (!d) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    state.talismanDrag = null;
+    const cell = burrowCellAt(e.clientX, e.clientY);
+    if (cell && talismanDropValid(cell.row, cell.col, p.r, p.c)) {
+      if (cell.row !== p.r || cell.col !== p.c) {
+        state.talismans[p.r][p.c] = false;
+        state.talismans[cell.row][cell.col] = true;
+        sfx.playBuild();
+        addPopup("📕 Talisman moved", layout.gridLeft + (cell.col + 0.5) * layout.tileW, layout.gridTop + (cell.row + 0.5) * layout.tileH - 14, "#fde047");
+      }
+    } else {
+      addPopup("Needs an empty tunnel tile", e.clientX - canvas.getBoundingClientRect().left, e.clientY - canvas.getBoundingClientRect().top, "#fca5a5");
+    }
+  }, true);
+
+  window.addEventListener("pointercancel", () => {
+    clearPending();
+    if (state) state.talismanDrag = null;
+  }, true);
+
+  window.addEventListener("contextmenu", (e) => {
+    if (!isCanvas(e)) return;
+    const cell = talismanCellAt(e.clientX, e.clientY);
+    if (!cell) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    openTalismanMenu(e.clientX, e.clientY, cell);
+  }, true);
+})();
 
 const ROOM_ICONS = {
   nursery: "🪺",
