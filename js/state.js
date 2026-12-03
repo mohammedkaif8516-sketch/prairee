@@ -13,7 +13,7 @@ const LISTENER_RANGE_COLS = 6; // acoustic detection radius in columns
 const WITCH_TRIGGER_DEATHS = 10;
 const WITCH_SUMMON_DELAY = 25;
 const WITCH_WARN_BEFORE = 10;
-const WITCH_SKY_DURATION = 30;
+const WITCH_SKY_DURATION = 50;
 const WITCH_POST_BUFFER = 5; 
 // ---- Witch Sky pacing & FX tuning ----
 const WITCH_ENTRY_DUR = 5.0; // seconds she takes to glide in
@@ -44,7 +44,7 @@ function witchHandPositions(w) {
     { x: w.x + d * 10, y: w.y - 8 - 11 * raise + bob },
   ];
 }
-const WITCH_MAX_HP = 8;
+const WITCH_MAX_HP = 15;
 const WITCH_RANGE_COLS = 3; // 3 cols left & 3 cols right
 const MAX_GHOST_PUPS = 4;
 const TALISMAN_COST = { food: 20, dirt: 6 };
