@@ -600,6 +600,7 @@ function update(dt) {
           state.dirt += scaled(2);
           dog.x = pick.c + 0.5;
           dog.y = pick.r + 0.5;
+          if (state.view === "burrow") sfx.playDig();
         }
       }
       return;

@@ -79,7 +79,10 @@
       }
 
       playDig() {
-        this.playTone(180, 95, 0.12, 'triangle', 0.16, 0);
+        // Earthy thud + crisp dirt-scrape crunch
+        this.playTone(240, 110, 0.11, 'triangle', 0.22, 0);
+        this.playTone(520, 260, 0.06, 'sawtooth', 0.08, 0.02);
+        this.playTone(340, 170, 0.08, 'triangle', 0.14, 0.06);
       }
 
       playBuild() {
