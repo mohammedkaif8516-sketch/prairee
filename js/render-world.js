@@ -661,43 +661,144 @@
       } else if (room === 'moss') {
         const t = state.time;
         const activeBoost = !state.bernoulliActive && !roomFlooded && !penalized;
-        const pulse = 0.78 + 0.22 * Math.sin(t * (activeBoost ? 4.2 : 2.1) + tx * 0.1);
+        const breath = 0.78 + 0.22 * Math.sin(t * (activeBoost ? 3.8 : 1.9) + tx * 0.08);
 
-        // Ambient bioluminescent cavern glow (brighter cyan when Bernoulli is off)
-        const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(w, h) * 0.68);
-        glow.addColorStop(0, roomFlooded ? 'rgba(239, 68, 68, 0.35)' : penalized ? 'rgba(161, 98, 7, 0.3)' : activeBoost ? `rgba(34, 211, 238, ${0.46 * pulse})` : `rgba(20, 184, 166, ${0.32 * pulse})`);
-        glow.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(tx + 1, ty + 1, w - 2, h - 2, 4);
+        ctx.clip();
+
+        // 1. Deep, cozy bioluminescent cavern glow (shifts to bright cyan when actively supplying O2)
+        const glow = ctx.createRadialGradient(cx, cy - h * 0.05, 1, cx, cy, Math.max(w, h) * 0.72);
+        if (roomFlooded) {
+          glow.addColorStop(0, 'rgba(239, 68, 68, 0.38)');
+          glow.addColorStop(1, 'rgba(185, 28, 28, 0)');
+        } else if (penalized) {
+          glow.addColorStop(0, 'rgba(161, 98, 7, 0.28)');
+          glow.addColorStop(1, 'rgba(120, 113, 108, 0)');
+        } else if (activeBoost) {
+          glow.addColorStop(0, `rgba(103, 232, 249, ${0.42 * breath})`);
+          glow.addColorStop(0.55, `rgba(20, 184, 166, ${0.26 * breath})`);
+          glow.addColorStop(1, 'rgba(6, 78, 59, 0)');
+        } else {
+          glow.addColorStop(0, `rgba(45, 212, 191, ${0.30 * breath})`);
+          glow.addColorStop(0.55, `rgba(16, 185, 129, ${0.18 * breath})`);
+          glow.addColorStop(1, 'rgba(6, 78, 59, 0)');
+        }
         ctx.fillStyle = glow;
         ctx.fillRect(tx + 1, ty + 1, w - 2, h - 2);
 
-        // Hanging teal-and-emerald moss curtains draped from the ceiling
-        const strands = 5;
-        for (let i = 0; i < strands; i++) {
-          const fx = tx + (i + 0.5) * (w / strands);
-          const len = h * (0.36 + ((i * 7) % 3) * 0.14);
-          const sway = Math.sin(t * 1.8 + i * 1.3 + tx) * 2.2;
-          ctx.strokeStyle = penalized ? '#78716c' : i % 2 === 0 ? '#10b981' : '#14b8a6';
-          ctx.lineWidth = Math.max(1.8, w * 0.08);
+        // 2. Back-layer deep moss vines for depth
+        const backStrands = 4;
+        for (let i = 0; i < backStrands; i++) {
+          const fx = tx + (i + 0.7) * (w / (backStrands + 0.4));
+          const len = h * (0.34 + ((i * 5 + 1) % 3) * 0.12);
+          const sway = Math.sin(t * 1.3 + i * 1.7 + tx) * 1.8;
+          ctx.strokeStyle = penalized ? 'rgba(87, 83, 78, 0.7)' : 'rgba(6, 95, 70, 0.85)';
+          ctx.lineWidth = Math.max(1.4, w * 0.065);
           ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(fx, ty + 2);
-          ctx.quadraticCurveTo(fx + sway, ty + len * 0.6, fx + sway * 0.7, ty + len);
+          ctx.quadraticCurveTo(fx + sway * 0.8, ty + len * 0.55, fx + sway, ty + len);
           ctx.stroke();
         }
 
-        // Soft pulsing bioluminescent spores drifting gently upward
-        if (!roomFlooded && !penalized) {
-          for (let i = 0; i < 6; i++) {
-            const u = (t * (activeBoost ? 0.42 : 0.24) + i * 0.19 + tx * 0.03) % 1;
-            const sx = tx + 5 + ((i * 17 + 7) % 10) / 10 * (w - 10) + Math.sin(t * 2.5 + i) * 2;
-            const sy = ty + h - 4 - u * (h - 10);
-            const sa = Math.sin(u * Math.PI) * (activeBoost ? 0.95 : 0.72);
-            ctx.fillStyle = activeBoost ? `rgba(165, 243, 252, ${sa})` : `rgba(94, 234, 212, ${sa})`;
+        // 3. Soft scalloped moss canopy along the ceiling
+        ctx.fillStyle = penalized ? '#57534e' : '#065f46';
+        for (let i = 0; i < 5; i++) {
+          const mx = tx + (i + 0.5) * (w / 5);
+          const mr = Math.max(3.5, w * 0.14);
+          ctx.beginPath();
+          ctx.arc(mx, ty + 2.5, mr, 0, Math.PI);
+          ctx.fill();
+        }
+        ctx.fillStyle = penalized ? '#78716c' : activeBoost ? '#2dd4bf' : '#10b981';
+        for (let i = 0; i < 4; i++) {
+          const mx = tx + (i + 0.75) * (w / 4.5);
+          const mr = Math.max(2.4, w * 0.095);
+          ctx.beginPath();
+          ctx.arc(mx, ty + 2, mr, 0, Math.PI);
+          ctx.fill();
+        }
+
+        // 4. Front-layer swaying teal & emerald curtains with glowing dew-drop tips
+        const frontStrands = 5;
+        for (let i = 0; i < frontStrands; i++) {
+          const fx = tx + (i + 0.5) * (w / frontStrands);
+          const len = h * (0.32 + ((i * 7 + 2) % 3) * 0.15);
+          const sway = Math.sin(t * 1.8 + i * 1.35 + tx) * 2.2;
+          const endX = fx + sway * 0.85;
+          const endY = ty + len;
+
+          const vineGrad = ctx.createLinearGradient(fx, ty + 2, endX, endY);
+          if (penalized) {
+            vineGrad.addColorStop(0, '#57534e');
+            vineGrad.addColorStop(1, '#a8a29e');
+          } else {
+            vineGrad.addColorStop(0, i % 2 === 0 ? '#059669' : '#0d9488');
+            vineGrad.addColorStop(1, activeBoost ? '#67e8f9' : '#5eead4');
+          }
+          ctx.strokeStyle = vineGrad;
+          ctx.lineWidth = Math.max(1.5, w * 0.068);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(fx, ty + 2);
+          ctx.quadraticCurveTo(fx + sway * 1.1, ty + len * 0.55, endX, endY);
+          ctx.stroke();
+
+          // Glowing bioluminescent dew-bulb at the tip of each vine
+          if (!roomFlooded && !penalized) {
+            const tipPulse = 0.65 + 0.35 * Math.sin(t * (activeBoost ? 4.5 : 2.6) + i * 2.1);
+            ctx.fillStyle = activeBoost ? `rgba(103, 232, 249, ${0.38 * tipPulse})` : `rgba(45, 212, 191, ${0.32 * tipPulse})`;
             ctx.beginPath();
-            ctx.arc(sx, sy, activeBoost ? 1.8 : 1.3, 0, Math.PI * 2);
+            ctx.arc(endX, endY, activeBoost ? 3.4 : 2.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = activeBoost ? `rgba(236, 254, 255, ${0.95 * tipPulse})` : `rgba(204, 251, 241, ${0.85 * tipPulse})`;
+            ctx.beginPath();
+            ctx.arc(endX, endY, activeBoost ? 1.35 : 1.05, 0, Math.PI * 2);
             ctx.fill();
           }
         }
+
+        // 5. Cozy mossy floor tufts in the bottom corners
+        ctx.fillStyle = penalized ? '#57534e' : '#064e3b';
+        ctx.beginPath();
+        ctx.ellipse(tx + w * 0.22, ty + h - 1, w * 0.24, 4.2, 0, Math.PI, Math.PI * 2);
+        ctx.ellipse(tx + w * 0.78, ty + h - 1, w * 0.26, 4.8, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+
+        if (!roomFlooded && !penalized) {
+          ctx.fillStyle = activeBoost ? '#5eead4' : '#34d399';
+          ctx.beginPath();
+          ctx.arc(tx + w * 0.22, ty + h - 4.2, 1.3, 0, Math.PI * 2);
+          ctx.arc(tx + w * 0.74, ty + h - 4.8, 1.5, 0, Math.PI * 2);
+          ctx.arc(tx + w * 0.82, ty + h - 3.6, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 6. Soft haloed bioluminescent spores drifting gently upward
+          for (let i = 0; i < 7; i++) {
+            const u = (t * (activeBoost ? 0.36 : 0.20) + i * 0.16 + tx * 0.03) % 1;
+            const sx = tx + 5 + ((i * 19 + 5) % 10) / 10 * (w - 10) + Math.sin(t * 2.2 + i * 1.4) * 2.4;
+            const sy = ty + h - 5 - u * (h - 11);
+            const sa = Math.sin(u * Math.PI) * (activeBoost ? 0.95 : 0.75);
+            const coreR = activeBoost ? 1.45 : 1.1;
+
+            // Outer soft halo
+            ctx.fillStyle = activeBoost ? `rgba(34, 211, 238, ${sa * 0.38})` : `rgba(45, 212, 191, ${sa * 0.30})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, coreR * 2.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Bright core
+            ctx.fillStyle = activeBoost ? `rgba(236, 254, 255, ${sa})` : `rgba(204, 251, 241, ${sa})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, coreR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
       }
 
       if (room !== 'moss') {
@@ -707,7 +808,6 @@
         const icon = room === 'nursery' ? '🪺' : room === 'toilet' ? '🚽' : room === 'hospital' ? '🏥' : '👂';
         ctx.fillText(icon, cx, cy - 1);
       }
-
       if (roomFlooded) {
         ctx.fillStyle = 'rgba(185, 28, 28, 0.92)';
         ctx.fillRect(tx + 2, ty + 2, w - 4, 11);
