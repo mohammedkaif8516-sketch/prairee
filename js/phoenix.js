@@ -138,6 +138,36 @@ function updatePhoenixAndBoxes(dt) {
       });
     }
 
+    // Magical Trees & Stone Lookout Spire auto-target the Phoenix in range
+    const sf = treeScale();
+    (state.trees || []).forEach(t => {
+      if (t.witchLocked || (t.sprout ?? 1) < 1) return;
+      if (t.magicPower !== undefined && t.magicPower <= 0) return;
+      const tx = layout.gridLeft + t.x * layout.tileW;
+      if (Math.abs(ph.x - tx) > layout.tileW * TREE_RANGE_COLS) return;
+      t.phoenixCd = Math.max(0, (t.phoenixCd || 0) - dt);
+      if (t.phoenixCd <= 0) {
+        t.phoenixCd = 2.6;
+        if (t.magicPower !== undefined) t.magicPower = Math.max(0, t.magicPower - 4);
+        fireArrowAtPhoenix(tx, layout.surfaceHeight - 54 * sf, '#c4b5fd');
+      }
+    });
+
+    (state.spires || []).forEach(s => {
+      if (s.witchLocked || (s.buildAnim ?? 1) < 1) return;
+      if (s.energy !== undefined && s.energy <= 0) return;
+      const sx = layout.gridLeft + s.x * layout.tileW;
+      const pCol = Math.floor((ph.x - layout.gridLeft) / layout.tileW);
+      if (Math.abs(pCol - Math.floor(s.x)) > getSpireRadarRangeCols(s)) return;
+      s.phoenixCd = Math.max(0, (s.phoenixCd || 0) - dt);
+      if (s.phoenixCd <= 0) {
+        s.phoenixCd = 2.4;
+        s.radarPulse = 1.0;
+        if (s.energy !== undefined) s.energy = Math.max(0, s.energy - 4);
+        fireArrowAtPhoenix(sx, layout.surfaceHeight - 74 * sf, '#fbbf24');
+      }
+    });
+
     // Remove if she flies off-screen
     if (ph.x < -75 || ph.x > layout.width + 75) {
       state.phoenix = null;
