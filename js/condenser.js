@@ -82,6 +82,10 @@ function updateCondensers(dt) {
   const sanctOn = sanctuaryProtecting();
 
   state.condensers.forEach(c => {
+    if (c.witchLocked) {
+      c.mode = 'locked';
+      return;
+    }
     if (c.buildAnim !== undefined && c.buildAnim < 1) {
       c.buildAnim = Math.min(1, c.buildAnim + dt / 1.3);
     }

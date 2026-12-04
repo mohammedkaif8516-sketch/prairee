@@ -21,18 +21,18 @@ function isNearSundialBoost(dogPx) {
   if (!state || !state.sundials || !state.sundials.length) return false;
   if (!getSundialDayPhase().isDay) return false;
   const r = layout.tileW * SUNDIAL_BOOST_COLS;
-  return state.sundials.some(s => (s.buildAnim ?? 1) >= 1 && Math.abs(dogPx - (layout.gridLeft + s.x * layout.tileW)) <= r);
+  return state.sundials.some(s => !s.witchLocked && (s.buildAnim ?? 1) >= 1 && Math.abs(dogPx - (layout.gridLeft + s.x * layout.tileW)) <= r);
 }
 
 function isUnderSundialUmbrella(dogPx) {
   if (!state || !state.isStorm || !state.sundials || !state.sundials.length) return false;
   const r = layout.tileW * SUNDIAL_UMBRELLA_COLS;
-  return state.sundials.some(s => (s.buildAnim ?? 1) >= 1 && Math.abs(dogPx - (layout.gridLeft + s.x * layout.tileW)) <= r);
+  return state.sundials.some(s => !s.witchLocked && (s.buildAnim ?? 1) >= 1 && Math.abs(dogPx - (layout.gridLeft + s.x * layout.tileW)) <= r);
 }
 
 function getSundialFloodMult() {
   if (!state || !state.isStorm || !state.sundials || !state.sundials.length) return 1;
-  const active = state.sundials.some(s => (s.buildAnim ?? 1) >= 1);
+  const active = state.sundials.some(s => !s.witchLocked && (s.buildAnim ?? 1) >= 1);
   return active ? 0.85 : 1; // collects rainwater, cutting flood rise by 15%
 }
 
@@ -95,6 +95,7 @@ function updateSundials(dt) {
   const { isDay } = getSundialDayPhase();
 
   state.sundials.forEach(s => {
+    if (s.witchLocked) return;
     if (s.buildAnim !== undefined && s.buildAnim < 1) {
       s.buildAnim = Math.min(1, s.buildAnim + dt / 1.3);
     }

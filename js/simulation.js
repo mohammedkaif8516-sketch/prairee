@@ -1922,6 +1922,114 @@ wc.witchEndAt = state.time;
   }
 }
 
+function getSurfaceBuildings() {
+  const list = [];
+  (state.trees || []).forEach((obj) => list.push({ type: "tree", label: "Magical Tree", obj, yOff: 42 }));
+  (state.spires || []).forEach((obj) => list.push({ type: "spire", label: "Lookout Spire", obj, yOff: 52 }));
+  (state.condensers || []).forEach((obj) => list.push({ type: "condenser", label: "Starlight Condenser", obj, yOff: 38 }));
+  (state.sundials || []).forEach((obj) => list.push({ type: "sundial", label: "Sun-Dial Beacon", obj, yOff: 36 }));
+  return list;
+}
+
+function drawWitchLockSeal(x, y, sf) {
+  const t = state.time;
+  const pulse = 0.85 + 0.15 * Math.sin(t * 4.5 + x * 0.05);
+  const r = 13.5 * sf;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Dark cursed aura behind the seal
+  const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 2.1);
+  aura.addColorStop(0, "rgba(15, 5, 24, 0.72)");
+  aura.addColorStop(0.55, `rgba(126, 34, 206, ${0.32 * pulse})`);
+  aura.addColorStop(1, "rgba(15, 5, 24, 0)");
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Black devilish thorny roots wrapped like a necklace around the seal
+  ctx.strokeStyle = "#09070c";
+  ctx.lineWidth = 3.2 * sf;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 2; i++) {
+    ctx.beginPath();
+    for (let a = 0; a <= Math.PI * 2 + 0.1; a += 0.25) {
+      const wobble = Math.sin(a * 6 + i * 2.4) * 2.4 * sf;
+      const rx = Math.cos(a) * (r + 3.2 * sf + wobble);
+      const ry = Math.sin(a) * (r + 2.2 * sf + wobble * 0.8);
+      if (a === 0) ctx.moveTo(rx, ry);
+      else ctx.lineTo(rx, ry);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  // Devilish jagged thorns & hanging root tendrils
+  ctx.fillStyle = "#09070c";
+  ctx.strokeStyle = "#1e1b2e";
+  ctx.lineWidth = 1.0 * sf;
+  for (let i = 0; i < 8; i++) {
+    const ang = (i * Math.PI * 2) / 8 + 0.2;
+    const bx = Math.cos(ang) * (r + 2.8 * sf);
+    const by = Math.sin(ang) * (r + 2.2 * sf);
+    const tx = Math.cos(ang + 0.18) * (r + 9.5 * sf);
+    const ty = Math.sin(ang + 0.18) * (r + 8.5 * sf);
+    const px = Math.cos(ang - 0.18) * (r + 5.0 * sf);
+    const py = Math.sin(ang - 0.18) * (r + 4.5 * sf);
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(tx, ty);
+    ctx.lineTo(px, py);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Circle medallion
+  ctx.fillStyle = "rgba(18, 6, 30, 0.92)";
+  ctx.strokeStyle = `rgba(216, 180, 254, ${0.85 * pulse})`;
+  ctx.lineWidth = 2.0 * sf;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner crimson-violet ring
+  ctx.strokeStyle = "rgba(244, 63, 94, 0.7)";
+  ctx.lineWidth = 1.0 * sf;
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 2.6 * sf, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Sharp stylized "W" rune inside the circle
+  ctx.strokeStyle = "#f5d0fe";
+  ctx.lineWidth = 2.4 * sf;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-6.5 * sf, -4.5 * sf);
+  ctx.lineTo(-3.4 * sf, 5.0 * sf);
+  ctx.lineTo(0, -1.5 * sf);
+  ctx.lineTo(3.4 * sf, 5.0 * sf);
+  ctx.lineTo(6.5 * sf, -4.5 * sf);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawAllWitchLocks() {
+  if (!state || state.view !== "burrow") return;
+  const sf = treeScale();
+  const base = layout.surfaceHeight - 2;
+  getSurfaceBuildings().forEach((b) => {
+    if (!b.obj.witchLocked) return;
+    const bx = layout.gridLeft + b.obj.x * layout.tileW;
+    drawWitchLockSeal(bx, base - b.yOff * sf, sf);
+  });
+}
+
 const WITCH_ANIM_SPEED = 0.55; // 1 = original speed, lower = slower
 function updateWitchCycle(dt) {
   if (!state.witchCycle) {
@@ -2249,6 +2357,52 @@ w.phase += wdt * 2.6;
     if (s.clock >= s.endAt) {
       w.casting = false;
       wc.summon = null;
+      w.lockCd = 1.0;
+    }
+  }
+
+  // ---- Target closest unlocked surface building & channel 3s sky strike ----
+  if (wc.ghostSummoned && !wc.summon && w.entryT >= 1) {
+    w.lockCd = Math.max(0, (w.lockCd || 0) - dt);
+    if (!wc.lockTarget && w.lockCd <= 0) {
+      const unlocked = getSurfaceBuildings().filter((b) => !b.obj.witchLocked);
+      if (unlocked.length > 0) {
+        unlocked.sort((a, b) => {
+          const ax = layout.gridLeft + a.obj.x * layout.tileW;
+          const bx = layout.gridLeft + b.obj.x * layout.tileW;
+          return Math.abs(ax - w.x) - Math.abs(bx - w.x);
+        });
+        const pick = unlocked[0];
+        wc.lockTarget = { type: pick.type, label: pick.label, obj: pick.obj, yOff: pick.yOff, timer: 0, dur: 3.0 };
+        w.casting = true;
+        w.castAnim = 3.0;
+        const tx = layout.gridLeft + pick.obj.x * layout.tileW;
+        addPopup(`🧙‍♀️ Witch targeting ${pick.label}...`, tx, layout.surfaceHeight - 78, "#f0abfc");
+      }
+    } else if (wc.lockTarget) {
+      const lt = wc.lockTarget;
+      const stillExists = getSurfaceBuildings().some((b) => b.obj === lt.obj && !b.obj.witchLocked);
+      if (!stillExists) {
+        wc.lockTarget = null;
+        w.casting = false;
+      } else {
+        w.casting = true;
+        lt.timer += dt;
+        if (lt.timer >= lt.dur) {
+          lt.obj.witchLocked = true;
+          const tx = layout.gridLeft + lt.obj.x * layout.tileW;
+          const ty = layout.surfaceHeight - lt.yOff * treeScale();
+          wc.fx.push({ type: "bolt", x1: tx, y1: 0, x2: tx, y2: ty, t: 0, dur: 0.65, seed: Math.random() * 100 });
+          wc.fx.push({ type: "ring", x: tx, y: ty, t: 0, dur: 1.0, maxR: 54, color: "#a855f7" });
+          if (typeof sfx !== "undefined" && sfx.playWitchHex) sfx.playWitchHex();
+          spawnParticles(tx, ty, ["#09070c", "#a855f7", "#f43f5e", "#f5d0fe"], 24, 1.05);
+          addPopup(`🔒 ${lt.label} LOCKED by Witch!`, tx, ty - 26, "#f43f5e");
+          toast(`🔒 The Witch locked your ${lt.label}! Its abilities are disabled.`, 2500);
+          wc.lockTarget = null;
+          w.casting = false;
+          w.lockCd = 1.6;
+        }
+      }
     }
   }
 
@@ -2292,6 +2446,7 @@ w.phase += wdt * 2.6;
   // ---- Structures outside the Witch's range shoot at her (only once she's on screen) ----
   if (w.entryT >= 0.5) {
     (state.trees || []).forEach((t) => {
+      if (t.witchLocked) return;
       const tx = layout.gridLeft + t.x * layout.tileW;
       if (isWitchSuppressingStructure(tx)) return;
       t.witchCd = Math.max(0, (t.witchCd || 0) - dt);
@@ -2301,6 +2456,7 @@ w.phase += wdt * 2.6;
       }
     });
     (state.spires || []).forEach((s) => {
+      if (s.witchLocked) return;
       const sx = layout.gridLeft + s.x * layout.tileW;
       if (isWitchSuppressingStructure(sx)) return;
       s.witchCd = Math.max(0, (s.witchCd || 0) - dt);
@@ -2523,6 +2679,49 @@ function drawWitchAndGhosts() {
       }
       ctx.restore();
     });
+  }
+
+  // ---- 3-second Sky Strike Channeling Telegraph ----
+  if (wc.witch && wc.lockTarget) {
+    const lt = wc.lockTarget;
+    const prog = Math.min(1, lt.timer / lt.dur);
+    const tx = layout.gridLeft + lt.obj.x * layout.tileW;
+    const ty = layout.surfaceHeight - lt.yOff * treeScale();
+    const wandHand = witchHandPositions(wc.witch)[1];
+
+    ctx.save();
+    // Wand waving energy beam shooting up into the sky
+    const waveX = wandHand.x + Math.sin(t * 10) * 8;
+    const skyBeam = ctx.createLinearGradient(wandHand.x, wandHand.y, waveX, 0);
+    skyBeam.addColorStop(0, "rgba(244, 63, 94, 0.85)");
+    skyBeam.addColorStop(0.5, "rgba(192, 132, 252, 0.5)");
+    skyBeam.addColorStop(1, "rgba(88, 28, 135, 0)");
+    ctx.strokeStyle = skyBeam;
+    ctx.lineWidth = 2.5 + prog * 2.5;
+    ctx.beginPath();
+    ctx.moveTo(wandHand.x, wandHand.y - 4);
+    ctx.lineTo(waveX, 0);
+    ctx.stroke();
+
+    // Gathering dark storm column above the targeted building
+    const colGrad = ctx.createLinearGradient(tx, 0, tx, ty);
+    colGrad.addColorStop(0, `rgba(15, 5, 24, ${0.45 * prog})`);
+    colGrad.addColorStop(0.7, `rgba(168, 85, 247, ${0.28 * prog})`);
+    colGrad.addColorStop(1, `rgba(244, 63, 94, ${0.55 * prog})`);
+    ctx.fillStyle = colGrad;
+    const colW = (18 - prog * 10) * treeScale();
+    ctx.fillRect(tx - colW, 0, colW * 2, ty);
+
+    // Tightening target lock ring on the building
+    ctx.strokeStyle = "#f43f5e";
+    ctx.lineWidth = 2.0;
+    ctx.setLineDash([4, 4]);
+    ctx.lineDashOffset = -t * 36;
+    ctx.beginPath();
+    ctx.arc(tx, ty, (28 - prog * 14) * treeScale(), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   // ---- FX: runes, rings, wisps, bolts ----

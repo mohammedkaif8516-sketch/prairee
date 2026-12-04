@@ -293,11 +293,11 @@ function sanctuaryFactor() {
     }
     function sanctuaryProtecting() {
       const sc = state && state.sanctuary;
-      return !!(sc && sc.left > 0 && !witchEraBusy() && state.trees && state.trees.length > 0);
+      return !!(sc && sc.left > 0 && !witchEraBusy() && state.trees && state.trees.some(t => !t.witchLocked));
     }
     function sanctuaryZoneHit(px) {
       const r = layout.tileW * SANCT_RADIUS_COLS;
-      return state.trees.some(t => Math.abs(px - (layout.gridLeft + t.x * layout.tileW)) <= r);
+      return state.trees.some(t => !t.witchLocked && Math.abs(px - (layout.gridLeft + t.x * layout.tileW)) <= r);
     }
     function banishPredator(p) {
       if (p.scared) return;
@@ -514,6 +514,7 @@ if (witchEraBusy()) {
       }
       if (!state.trees.length) return;
       state.trees.forEach(t => {
+        if (t.witchLocked) return;
         if (t.magicPower === undefined) t.magicPower = 100;
         if (t.sprout !== undefined && t.sprout < 1) {
           const dur = t.sproutDur || TREE_SPROUT_DUR;
@@ -738,6 +739,7 @@ if (witchEraBusy()) {
       const sanctF = sanctuaryFactor();
       if (sanctF > 0) {
         state.trees.forEach(tree => {
+          if (tree.witchLocked) return;
           const dr = state.treeDrag && state.treeDrag.tree === tree;
           drawSanctuaryDome(dr ? state.treeDrag.px : layout.gridLeft + tree.x * layout.tileW, base, tree.id, sanctF);
         });
@@ -906,6 +908,7 @@ if (witchEraBusy()) {
         toast('🗼 Stone Lookout Spire unlocked in toolbar (1000🌾, 50🧱)! Automates predator alarms & radar.', 6500);
       }
       state.spires.forEach(s => {
+        if (s.witchLocked) return;
         if (s.energy === undefined) s.energy = 100;
         if (s.buildAnim !== undefined && s.buildAnim < 1) {
           s.buildAnim = Math.min(1, s.buildAnim + dt / 1.4);

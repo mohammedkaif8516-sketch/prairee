@@ -503,6 +503,7 @@
       drawSpires();
       drawCondensers();
       if (typeof drawSundials === 'function') drawSundials();
+      if (typeof drawAllWitchLocks === 'function') drawAllWitchLocks();
       drawTalismans();
       drawWitchAndGhosts();
       if (typeof drawPhoenixAndBoxes === 'function') drawPhoenixAndBoxes();
