@@ -106,7 +106,7 @@ function updateSundials(dt) {
     if (s.timer >= SUNDIAL_FOOD_INTERVAL) {
       s.timer -= SUNDIAL_FOOD_INTERVAL;
       s.harvestFlash = 1.0;
-      const gainFood = scaled(SUNDIAL_FOOD_GAIN);
+      const gainFood = scaledFood(SUNDIAL_FOOD_GAIN);
       state.food += gainFood;
       if (sfx.playSundialChime) sfx.playSundialChime();
       const sx = layout.gridLeft + s.x * layout.tileW;

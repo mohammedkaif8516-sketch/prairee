@@ -388,7 +388,7 @@ function update(dt) {
     state.compostTimer = (state.compostTimer || 0) + dt;
     if (state.compostTimer >= 20) {
       state.compostTimer = 0;
-      const compostGain = Math.max(2, Math.round(2 * rooms.toiletEff));
+      const compostGain = Math.max(1, Math.round(2 * rooms.toiletEff * FOOD_INCOME_MULT));
       const dirtCompost = Math.max(1, Math.round(rooms.toiletEff));
       state.food += compostGain;
       state.dirt += dirtCompost;
@@ -648,7 +648,7 @@ function update(dt) {
               0.15,
               state.grass[col].height - 0.25,
             );
-            state.food += levelMult() * sanctFoodBoost;
+            state.food += levelMult() * sanctFoodBoost * FOOD_INCOME_MULT;
           }
           dog.targetX = 1 + Math.random() * (COLS - 2);
         }
@@ -997,7 +997,7 @@ function update(dt) {
       }
     }
     const townFoodMult = sanctuaryProtecting() ? 3 : 1;
-    state.food += Math.floor(linkedCount * 0.35 * townFoodMult);
+    state.food += Math.floor(linkedCount * 0.35 * townFoodMult * FOOD_INCOME_MULT);
     updateTownPopulation();
   }
 
@@ -1093,11 +1093,15 @@ function getPace(t) {
   return 1;
 }
 
+const FOOD_INCOME_MULT = 0.75; // -25% food income
 function levelMult() {
   return 1 + Math.max(0, ((state && state.level) || 1) - 1) * 0.25;
 }
 function scaled(n) {
   return Math.max(n, Math.round(n * levelMult()));
+}
+function scaledFood(n) {
+  return Math.max(1, Math.round(scaled(n) * FOOD_INCOME_MULT));
 }
 
 function gain(xp, gold) {

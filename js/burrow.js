@@ -891,7 +891,7 @@ if (witchEraBusy()) {
       state.streak += 1;
       if (state.stats) state.stats.alarms = (state.stats.alarms || 0) + 1;
       gain(5, 1);
-      const foodBonus = scaled(2);
+      const foodBonus = scaledFood(2);
       const dirtBonus = scaled(1);
       state.food += foodBonus;
       state.dirt += dirtBonus;
@@ -1484,7 +1484,7 @@ if (witchEraBusy()) {
         if (state.stats) state.stats.alarms = (state.stats.alarms || 0) + 1;
         gain(isDoubleTap ? 10 : 5, isDoubleTap ? 2 : 1);
         if (state.tutorial) state.tutorial.alarmedCount += 1;
-        const foodBonus = scaled(isDoubleTap ? 5 : 2);
+        const foodBonus = scaledFood(isDoubleTap ? 5 : 2);
         const dirtBonus = scaled(isDoubleTap ? 2 : 1);
         state.food += foodBonus;
         state.dirt += dirtBonus;
