@@ -16,19 +16,22 @@
       });
     }
 
-    // Toilet odor penalty if placed directly adjacent to a Nursery or Hospital
+    // Toilet odor penalty (halves Toilet near Nursery/Hospital; kills Moss Chamber)
     function getRoomEfficiency(r, c) {
       const room = state.rooms[r][c];
       if (!room) return 1;
       if (room === 'toilet' && (hasAdjacentRoomOfType(r, c, 'nursery') || hasAdjacentRoomOfType(r, c, 'hospital'))) {
         return 0.5;
       }
+      if (room === 'moss' && hasAdjacentRoomOfType(r, c, 'toilet')) {
+        return 0;
+      }
       return 1;
     }
 
     function getRoomCounts(includeFlooded = false) {
-      let nursery = 0, toilet = 0, listen = 0, hospital = 0;
-      let nurseryEff = 0, toiletEff = 0, listenEff = 0, hospitalEff = 0;
+      let nursery = 0, toilet = 0, listen = 0, hospital = 0, moss = 0;
+      let nurseryEff = 0, toiletEff = 0, listenEff = 0, hospitalEff = 0, mossEff = 0;
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           const room = state.rooms[r][c];
@@ -39,9 +42,10 @@
           if (room === 'toilet') { toilet++; toiletEff += eff; }
           if (room === 'listen') { listen++; listenEff += eff; }
           if (room === 'hospital') { hospital++; hospitalEff += eff; }
+          if (room === 'moss') { moss++; mossEff += eff; }
         }
       }
-      return { nursery, toilet, listen, hospital, nurseryEff, toiletEff, listenEff, hospitalEff };
+      return { nursery, toilet, listen, hospital, moss, nurseryEff, toiletEff, listenEff, hospitalEff, mossEff };
     }
 
     function getSumpCount() {
@@ -895,6 +899,7 @@ if (witchEraBusy()) {
     function updateSpires(dt) {
       if (!state.spires) state.spires = [];
         if (!state.condensers) state.condensers = [];
+        if (!state.sundials) state.sundials = [];
       if (!state.spireUnlocked && (state.food >= 600 || state.spires.length > 0)) {
         state.spireUnlocked = true;
         toast('🗼 Stone Lookout Spire unlocked in toolbar (1000🌾, 50🧱)! Automates predator alarms & radar.', 6500);

@@ -44,6 +44,14 @@
           condBtn.innerHTML = `${cLabel}<span class="kh">Y</span>`;
         }
       }
+      const dialBtn = document.getElementById('btn-sundial');
+      if (dialBtn && typeof MAX_SUNDIALS !== 'undefined') {
+        const dLabel = `☀️ ${(state.sundials || []).length}/${MAX_SUNDIALS} ·${SUNDIAL_COST.food}🌾 `;
+        if (dialBtn.dataset.label !== dLabel) {
+          dialBtn.dataset.label = dLabel;
+          dialBtn.innerHTML = `${dLabel}<span class="kh">X</span>`;
+        }
+      }
 
       const shortBirth = state.birthStatus
         ? (state.birthStatus.startsWith('colony full') ? 'Full'

@@ -69,6 +69,11 @@ function handleCanvasClick(clientX, clientY) {
       updateHUD();
       return;
     }
+    if (state.tool === "sundial") {
+      placeSundialAt(col, x, y);
+      updateHUD();
+      return;
+    }
     const entrance = state.entrances.find((e) => e.col === col);
     if (entrance && state.tool === "pack") {
       if (entrance.level >= 3) {
@@ -276,6 +281,25 @@ function handleCanvasClick(clientX, clientY) {
         `🏥 Hospital built (${HOSPITAL_BED_CAP} beds, 4🌾 per pup). Shelter sick pups, then press V or right-click / long-press the Hospital to heal.`,
         7000,
       );
+    }
+  } else if (state.tool === "moss") {
+    if (state.grid[row][col] !== 1 || state.rooms[row][col]) {
+      addPopup("Click an empty dug tunnel!", x, y, "#fca5a5");
+    } else if (row < 1 || row > 3) {
+      addPopup("Moss Chamber must be in rows 1–3 (shallow root seepage)!", x, y, "#fca5a5");
+    } else if (hasAdjacentRoomOfType(row, col, "toilet")) {
+      addPopup("Cannot place Moss next to a Toilet (odor kills it)!", x, y, "#fca5a5");
+    } else if (state.food < cc(16) || state.dirt < cc(6) || (state.diamonds || 0) < 4) {
+      addPopup(`Need ${cc(16)}🌾, ${cc(6)}🧱 & 4💎!`, x, y, "#fca5a5");
+    } else {
+      state.food -= cc(16);
+      state.dirt -= cc(6);
+      state.diamonds -= 4;
+      state.rooms[row][col] = "moss";
+      sfx.playBuild();
+      spawnParticles(x, y, ["#2dd4bf", "#34d399", "#67e8f9", "#ffffff"], 16, 0.95);
+      addPopup("🌿 Bioluminescent Moss Chamber Built!", x, y, "#2dd4bf");
+      toast("🌿 Moss Chamber active! Slows O₂ drain by 35% & trickles +1.5 O₂/s even when vents are plugged or all holes are Lv.3.", 7000);
     }
   } else if (state.tool === "talisman") {
     if (

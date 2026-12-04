@@ -31,6 +31,7 @@ function condenserValidCol(col, ignoreCondenser) {
 
 function placeCondenserAt(col, x, y) {
   if (!state.condensers) state.condensers = [];
+        if (!state.sundials) state.sundials = [];
   if (state.condensers.length >= MAX_CONDENSERS) {
     addPopup('Max 1 Starlight Condenser! Drag it to move', x, y, '#fca5a5');
     return;
@@ -72,6 +73,7 @@ function condenserAtClient(clientX, clientY) {
 
 function updateCondensers(dt) {
   if (!state.condensers) state.condensers = [];
+        if (!state.sundials) state.sundials = [];
   if (!state.condensers.length) return;
 
   const nightF = getNightFactor();

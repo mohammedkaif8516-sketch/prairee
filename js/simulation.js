@@ -238,9 +238,10 @@ function update(dt) {
 
     if (totalLeak > 0) {
       const sumpBuffer = 1 / (1 + sumpCount * 0.08);
+      const dialMult = typeof getSundialFloodMult === "function" ? getSundialFloodMult() : 1;
       state.floodLevel = Math.min(
         100,
-        state.floodLevel + hdt * totalLeak * sumpBuffer,
+        state.floodLevel + hdt * totalLeak * sumpBuffer * dialMult,
       );
     } else {
       state.floodLevel = Math.max(
@@ -310,7 +311,13 @@ function update(dt) {
       });
     }
   } else {
-    state.oxygen = Math.max(0, state.oxygen - hdt * 1.15);
+    const activeMoss = rooms.mossEff || 0;
+    const drainMult = activeMoss > 0 ? 0.65 : 1;
+    const mossTrickle = activeMoss * 1.5;
+    state.oxygen = Math.max(
+      0,
+      Math.min(100, state.oxygen - hdt * 1.15 * drainMult + dt * mossTrickle),
+    );
   }
 
   state.o2WarnCd = Math.max(0, (state.o2WarnCd || 0) - dt);
@@ -618,7 +625,8 @@ function update(dt) {
           Math.abs(layout.gridLeft + t.x * layout.tileW - dogPx) <=
           layout.tileW * 3,
       );
-      const shadeSpeed = underTree ? 1.15 : 1.0;
+      const sunBoost = typeof isNearSundialBoost === "function" && isNearSundialBoost(dogPx) ? 1.1 : 1.0;
+      const shadeSpeed = (underTree ? 1.15 : 1.0) * sunBoost;
 
       if (Math.abs(dx) < 0.15) {
         const sanctFoodBoost = sanctuaryProtecting() ? 3 : 1;
@@ -712,8 +720,9 @@ function update(dt) {
     dog.healing = false;
     const dogPx = layout.gridLeft + dog.x * layout.tileW;
     const underPurpleDome = sanctuaryProtecting() && sanctuaryZoneHit(dogPx);
+    const underUmbrella = typeof isUnderSundialUmbrella === "function" && isUnderSundialUmbrella(dogPx);
     const outside = dog.state !== "hiding" && dog.y < 0.2;
-    if (state.isStorm && outside && !underPurpleDome) {
+    if (state.isStorm && outside && !underPurpleDome && !underUmbrella) {
       dog.wet = (dog.wet || 0) + hdt;
       if (dog.wet > 3) {
         dog.sick = 40;
@@ -1014,6 +1023,7 @@ function update(dt) {
   updateTrees(dt);
   updateSpires(dt);
   updateCondensers(dt);
+  if (typeof updateSundials === "function") updateSundials(dt);
   updateWitchCycle(dt);
 
   // 9. Game Over Checks
@@ -1452,12 +1462,14 @@ const ROOM_COST = {
   toilet: { food: cc(8), dirt: cc(4) },
   listen: { food: cc(8), dirt: cc(4) },
   hospital: { food: cc(10), dirt: cc(5) },
+  moss: { food: cc(16), dirt: cc(6), diamonds: 4 },
 };
 const ROOM_NAMES = {
   nursery: "🪺 Nursery",
   toilet: "🚽 Toilet",
   listen: "👂 Listening Room",
   hospital: "🏥 Hospital",
+  moss: "🌿 Moss Chamber",
 };
 let menuCtx = null;
 
@@ -1515,10 +1527,12 @@ function removeRoomAt(row, col) {
   if (!room) return;
   const cost = ROOM_COST[room];
   const rf = Math.floor(cost.food / 2),
-    rd = Math.floor(cost.dirt / 2);
+    rd = Math.floor(cost.dirt / 2),
+    rdia = Math.floor((cost.diamonds || 0) / 2);
   state.rooms[row][col] = null;
   state.food += rf;
   state.dirt += rd;
+  if (rdia > 0) state.diamonds = (state.diamonds || 0) + rdia;
   const px = layout.gridLeft + (col + 0.5) * layout.tileW,
     py = layout.gridTop + (row + 0.5) * layout.tileH;
   sfx.playBuild();
@@ -1577,6 +1591,8 @@ function roomInfoText(room) {
     return `Detects predators within ${LISTENER_RANGE_COLS} cols with direction cues & cuts post-alarm hide time to 3.2s.${off}`;
   if (room === "hospital")
     return `${HOSPITAL_BED_CAP} beds per room (${live.hospitalEff * HOSPITAL_BED_CAP} active beds). Heals sheltered sick pups for 4🌾 each${state.hygiene < 50 ? " (50% speed: low hygiene)" : ""}.${off}`;
+  if (room === "moss")
+    return `Air Lung (rows 1–3, away from Toilets): slows O₂ drain by 35% & trickles +1.5 O₂/s even when vents are plugged or all holes are Lv.3.${off}`;
   return "";
 }
 function openRoomMenu(clientX, clientY, cell) {
@@ -2967,6 +2983,7 @@ const ROOM_ICONS = {
   toilet: "🚽",
   listen: "👂",
   hospital: "🏥",
+  moss: "🌿",
 };
 function roomPlacementValid(type, r, c, ignoreCell = null) {
   if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return false;
@@ -2994,6 +3011,14 @@ function roomPlacementValid(type, r, c, ignoreCell = null) {
     return true;
   }
   if (type === "listen") return r >= 1 && r <= 2;
+  if (type === "moss") {
+    if (r < 1 || r > 3) return false;
+    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    return !dirs.some(([dr, dc]) => {
+      const nr = r + dr, nc = c + dc;
+      return nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && state.rooms[nr][nc] === "toilet";
+    });
+  }
   return r >= 1;
 }
 function burrowCellAt(clientX, clientY) {
