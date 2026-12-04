@@ -198,11 +198,11 @@ function handleCanvasClick(clientX, clientY) {
       addPopup("Nursery must be deep (2m+ / bottom half)!", x, y, "#fca5a5");
     } else if (hasAdjacentRoomOfType(row, col, "nursery")) {
       addPopup("Leave 1 tunnel space between Nurseries!", x, y, "#fca5a5");
-    } else if (state.food < 12 || state.dirt < 4) {
-      addPopup("Need 12🌾 & 4🧱!", x, y, "#fca5a5");
+    } else if (state.food < cc(12) || state.dirt < cc(4)) {
+      addPopup(`Need ${cc(12)}🌾 & ${cc(4)}🧱!`, x, y, "#fca5a5");
     } else {
-      state.food -= 12;
-      state.dirt -= 4;
+      state.food -= cc(12);
+      state.dirt -= cc(4);
       state.rooms[row][col] = "nursery";
       sfx.playBuild();
       spawnParticles(x, y, ["#fde047", "#f59e0b", "#fef3c7"], 14, 0.95);
@@ -213,11 +213,11 @@ function handleCanvasClick(clientX, clientY) {
       addPopup("Click an empty dug tunnel!", x, y, "#fca5a5");
     } else if (row === 0) {
       addPopup("Dig deeper than row 1!", x, y, "#fca5a5");
-    } else if (state.food < 8 || state.dirt < 4) {
-      addPopup("Need 8🌾 & 4🧱!", x, y, "#fca5a5");
+    } else if (state.food < cc(8) || state.dirt < cc(4)) {
+      addPopup(`Need ${cc(8)}🌾 & ${cc(4)}🧱!`, x, y, "#fca5a5");
     } else {
-      state.food -= 8;
-      state.dirt -= 4;
+      state.food -= cc(8);
+      state.dirt -= cc(4);
       state.rooms[row][col] = "toilet";
       state.hygiene = 100;
       sfx.playBuild();
@@ -239,11 +239,11 @@ function handleCanvasClick(clientX, clientY) {
       addPopup("Click an empty dug tunnel!", x, y, "#fca5a5");
     } else if (row < 1 || row > 2) {
       addPopup("Build Listening Room near exit (row 2–3)!", x, y, "#fca5a5");
-    } else if (state.food < 8 || state.dirt < 4) {
-      addPopup("Need 8🌾 & 4🧱!", x, y, "#fca5a5");
+    } else if (state.food < cc(8) || state.dirt < cc(4)) {
+      addPopup(`Need ${cc(8)}🌾 & ${cc(4)}🧱!`, x, y, "#fca5a5");
     } else {
-      state.food -= 8;
-      state.dirt -= 4;
+      state.food -= cc(8);
+      state.dirt -= cc(4);
       state.rooms[row][col] = "listen";
       sfx.playBuild();
       spawnParticles(x, y, ["#38bdf8", "#7dd3fc", "#bae6fd"], 14, 0.95);
@@ -258,11 +258,11 @@ function handleCanvasClick(clientX, clientY) {
       addPopup("Click an empty dug tunnel!", x, y, "#fca5a5");
     } else if (row === 0) {
       addPopup("Dig deeper than row 1!", x, y, "#fca5a5");
-    } else if (state.food < 10 || state.dirt < 5) {
-      addPopup("Need 10🌾 & 5🧱!", x, y, "#fca5a5");
+    } else if (state.food < cc(10) || state.dirt < cc(5)) {
+      addPopup(`Need ${cc(10)}🌾 & ${cc(5)}🧱!`, x, y, "#fca5a5");
     } else {
-      state.food -= 10;
-      state.dirt -= 5;
+      state.food -= cc(10);
+      state.dirt -= cc(5);
       state.rooms[row][col] = "hospital";
       sfx.playBuild();
       spawnParticles(x, y, ["#fb7185", "#fecdd3", "#ffffff"], 14, 0.95);
@@ -366,11 +366,11 @@ function handleTownClick(x, y) {
     state.townRipples.push({ x, y, radius: 10, maxRadius: 260, alpha: 0.95 });
     addPopup("🦷 Teeth-Touch Match! Clan Linked!", x, y, "#fde047");
   } else {
-    if (state.food < 10) {
-      addPopup("Need 10🌾 to found a new mound!", x, y, "#fca5a5");
+    if (state.food < cc(10)) {
+      addPopup(`Need ${cc(10)}🌾 to found a new mound!`, x, y, "#fca5a5");
       return;
     }
-    state.food -= 10;
+    state.food -= cc(10);
     cell.hasMound = true;
     cell.verified = true;
     cell.pop = 12;
@@ -378,7 +378,7 @@ function handleTownClick(x, y) {
     if (state.tutorial) state.tutorial.townChecked = true;
     sfx.playBuild();
     spawnParticles(x, y, ["#86efac", "#fde047"], 12, 0.9);
-    addPopup("🐹 New Mound Founded! (-10🌾)", x, y, "#86efac");
+    addPopup(`🐹 New Mound Founded! (-${cc(10)}🌾)`, x, y, "#86efac");
   }
   updateTownPopulation();
   updateHUD();
