@@ -43,7 +43,8 @@
       <div class="stat-pill" title="Colony level. Complete each level's goals to advance."><span>⭐</span><span id="hud-level">Lv 1</span></div>
       <div id="pill-gold" class="stat-pill" style="cursor:pointer" title="Gold coins. Tap to trade 25 🪙 for +20🌾, +10🧱 and to heal every pup."><span>🪙</span><span id="hud-gold">0</span></div>
       <div class="stat-pill" title="Diamonds earned by defeating the Witch (+25 💎)"><span>💎</span><span id="hud-diamonds">0</span></div>
-      <div class="stat-pill" title="Pups lost since the last Witch cycle (10 triggers Dark Witch Sky after 25s)"><span>💀</span><span id="hud-deaths">0/10</span></div>
+      <div class="stat-pill" title="Time played this run (pauses when the game is paused)"><span>⏱️</span><span id="hud-playtime">0:00</span></div>
+<div class="stat-pill" title="Pups lost since the last Witch cycle (10 triggers Dark Witch Sky after 25s)"><span>💀</span><span id="hud-deaths">0/10</span></div>
 
       <div class="meter-box" title="Burrow Oxygen. If it hits 0% the game ends! Keep two open exits whose mounds differ by 2+ levels (e.g. Lv.1 + Lv.3) for Bernoulli airflow.">
         <span style="color:#7dd3fc;">O₂</span>
@@ -216,5 +217,23 @@
   <script src="js/render-world.js"></script>
   <script src="js/render-entities.js"></script>
   <script src="js/main.js"></script>
+<script src="js/ledger.js"></script>
+<script>
+  // Play-time display: reads state.time (seconds of unpaused play)
+  (function () {
+    function fmt(sec) {
+      sec = Math.max(0, Math.floor(sec));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      const ss = String(s).padStart(2, "0");
+      return h > 0 ? h + ":" + String(m).padStart(2, "0") + ":" + ss : m + ":" + ss;
+    }
+    setInterval(function () {
+      const el = document.getElementById("hud-playtime");
+      if (el && typeof state !== "undefined" && state) el.textContent = fmt(state.time);
+    }, 250);
+  })();
+</script>
 </body>
 </html>
