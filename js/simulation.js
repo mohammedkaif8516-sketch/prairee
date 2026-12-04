@@ -1357,7 +1357,7 @@ const CODEX = [
         <ul><li>Boosts nearby grass growth <b>2×</b> and zaps a predator within 5 cols every 12s while it has Magic Power.</li>
         <li>Every <b>3 minutes</b> (with a 3-2-1 countdown), the <b>50-second purple sky</b> arrives: grass grows <b>8× faster</b>, foragers gather <b>3× food</b>, no food is eaten, and predators touching the dome catch <b>purple fire</b> and flee slowly!</li>
         <li>Trees slowly drain Magic Power in normal skies and recharge from sky light beams during the purple dome.</li>
-        <li><b>The Witch overrides the dome:</b> while a Dark Witch Sky is pending, active, or within 5s after it ends, the purple sky is cancelled and cannot start. The next purple sky is a full <b>3 minutes</b> away once the Witch is gone.</li></ul>`,
+        <li><b>The Witch overrides the dome:</b> while a Dark Witch Sky is pending, active, or within 5s after it ends, the purple sky is cancelled and cannot start. The next purple sky returns <b>45 seconds</b> after the Witch is gone.</li></ul>`,
   ],
   [
     "🗼 Stone Lookout Spire",

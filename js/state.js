@@ -14,7 +14,8 @@ const WITCH_TRIGGER_DEATHS = 10;
 const WITCH_SUMMON_DELAY = 25;
 const WITCH_WARN_BEFORE = 10;
 const WITCH_SKY_DURATION = 50;
-const WITCH_POST_BUFFER = 5; 
+const WITCH_POST_BUFFER = 5;
+const SANCT_WITCH_DELAY = 45; // dome returns this many seconds after the witch era ends 
 // ---- Witch Sky pacing & FX tuning ----
 const WITCH_ENTRY_DUR = 5.0; // seconds she takes to glide in
 const WITCH_SWEEP_SPEED = 0.16; // was 0.45 (lower = slower patrol)
@@ -346,7 +347,7 @@ function recordPupDeath() {
     if (sc && sc.left > 0) {
       sc.left = 0;
       sc.warnedSec = null;
-      sc.nextAt = state.time + SANCT_PERIOD;
+      sc.nextAt = state.time + SANCT_WITCH_DELAY;
       if (typeof sfx !== 'undefined' && sfx.playSanctuaryEnd) sfx.playSanctuaryEnd();
       addPopup('🌑 The Dark Witch Sky snuffs out the purple dome!', layout.width * 0.5, 60, '#c084fc');
     }

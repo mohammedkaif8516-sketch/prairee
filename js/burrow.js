@@ -318,7 +318,7 @@ if (witchEraBusy()) {
     sc.warnedSec = null;
     toast('🧙‍♀️ The Witch\'s darkness shatters the purple sky!', 5000);
   }
-  sc.nextAt = state.time + SANCT_PERIOD;
+  sc.nextAt = state.time + SANCT_WITCH_DELAY;
   return;
 }
       if (sc.left > 0) {
@@ -341,7 +341,7 @@ if (witchEraBusy()) {
         } else if (state.time >= sc.nextAt) {
     const wc = state.witchCycle;
     if (wc && (wc.active || wc.pendingTimer > 0)) {
-      sc.nextAt = state.time + SANCT_PERIOD;
+      sc.nextAt = state.time + SANCT_WITCH_DELAY
       return;
     }
     sc.left = SANCT_DURATION;
