@@ -75,8 +75,8 @@
     pending.forEach((p) => {
       let r;
       if (p.res === "food") {
-        if (nb > 0 && p.amt >= 3.99 && p.amt <= 6.01) { nb--; r = "🪺 Pup births (Nursery)"; }
-        else if (state.healOrder && Math.abs(p.amt - 4) < 0.01) r = "🏥 Hospital healing (4🌾/pup)";
+        if (nb > 0 && Math.abs(p.amt - cc(6)) < 0.01) { nb--; r = "🪺 Pup births (Nursery)"; }
+else if (state.healOrder && Math.abs(p.amt - cc(4)) < 0.01) r = "🏥 Hospital healing (" + cc(4) + "🌾/pup)";
         else if (p.amt < 1) r = "🍽️ Starving sealed pups";
         else r = "🐹 Colony eating (every 18s)";
       } else r = "Other (simulation)";

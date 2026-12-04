@@ -183,7 +183,7 @@
 
     // ---- Magical Trees (unlocked by 3+ hospitals or 3+ nurseries) ----
     const MAX_TREES = 2;
-    const TREE_COST = { food: 25, dirt: 12 };
+    const TREE_COST = { food: cc(25), dirt: cc(12) };
     const TREE_INTERVAL = 12;
     const TREE_RANGE_COLS = 5;
     const TREE_COLOR = '#c4b5fd';
@@ -802,7 +802,7 @@ if (witchEraBusy()) {
 
     // ---- Stone Lookout Spire (1000🌾, 50🧱 — Automated Alarm & Radar) ----
     const MAX_SPIRES = 1;
-    const SPIRE_COST = { food: 1000, dirt: 50 };
+    const SPIRE_COST = { food: cc(1000), dirt: cc(50) };
     const SPIRE_INTERVAL = 10;
     const SPIRE_COLOR = '#fbbf24';
 

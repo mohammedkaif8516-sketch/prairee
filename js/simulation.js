@@ -435,7 +435,7 @@ function update(dt) {
     state.breedTimer += dt * nurseryPace;
     if (state.breedTimer >= 20) {
       state.breedTimer = 0;
-      state.food -= 6;
+      state.food -= cc(6);
       spawnPrairieDog("forager");
       state.stats.births += 1;
       gain(8, 0);
@@ -667,11 +667,11 @@ function update(dt) {
         activeBedsUsed < maxBeds
       ) {
         if (!dog.healPaid) {
-          if (state.food >= 4) {
-            state.food -= 4;
+          if (state.food >= cc(4)) {
+            state.food -= cc(4);
             dog.healPaid = true;
             addPopup(
-              "-4🌾 Healing",
+              "-${cc(4)}🌾 Healing",
               layout.gridLeft + dog.x * layout.tileW,
               layout.gridTop + dog.y * layout.tileH - 16,
               "#fda4af",
@@ -680,7 +680,7 @@ function update(dt) {
             dog.healing = false;
             if (state.sickToastCd <= 0) {
               state.sickToastCd = 10;
-              toast("🌾 Need 4 food per pup to start Hospital healing!", 4000);
+              toast("🌾 Need ${cc(4)} food per pup to start Hospital healing!", 4000);
             }
             return;
           }
@@ -1447,10 +1447,10 @@ function shelterSealed() {
 }
 
 const ROOM_COST = {
-  nursery: { food: 12, dirt: 4 },
-  toilet: { food: 8, dirt: 4 },
-  listen: { food: 8, dirt: 4 },
-  hospital: { food: 10, dirt: 5 },
+  nursery: { food: cc(12), dirt: cc(4) },
+  toilet: { food: cc(8), dirt: cc(4) },
+  listen: { food: cc(8), dirt: cc(4) },
+  hospital: { food: cc(10), dirt: cc(5) },
 };
 const ROOM_NAMES = {
   nursery: "🪺 Nursery",
@@ -2846,7 +2846,7 @@ function openTalismanMenu(clientX, clientY, cell) {
   const menu = document.getElementById("room-menu");
   if (!menu) return false;
   menuCtx = null;
-  const rf = 10, rd = 3; // half of 20🌾 / 6🧱
+  const rf = Math.floor(TALISMAN_COST.food / 2), rd = Math.floor(TALISMAN_COST.dirt / 2);
   menu.innerHTML = `<div class="rm-title">📕 Talisman Book</div>
     <div class="rm-sub">Seals the next Ghost Pup that enters this tunnel tile (both vanish). Drag it to move it.</div>
     <button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove talisman (+${rf}🌾 +${rd}🧱)</button>
