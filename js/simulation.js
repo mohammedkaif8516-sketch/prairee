@@ -2405,8 +2405,9 @@ w.phase += wdt * 2.6;
           lt.obj.witchLocked = true;
           const tx = layout.gridLeft + lt.obj.x * layout.tileW;
           const ty = layout.surfaceHeight - lt.yOff * treeScale();
-          wc.fx.push({ type: "bolt", x1: tx, y1: 0, x2: tx, y2: ty, t: 0, dur: 0.65, seed: Math.random() * 100 });
-          wc.fx.push({ type: "ring", x: tx, y: ty, t: 0, dur: 1.0, maxR: 54, color: "#a855f7" });
+          wc.fx.push({ type: "darkStrike", x: tx, y: ty, t: 0, dur: 0.95, seed: Math.random() * 100 });
+          wc.fx.push({ type: "ring", x: tx, y: ty, t: 0, dur: 1.1, maxR: 62, color: "#f43f5e" });
+          wc.flashT = 0.45;
           if (typeof sfx !== "undefined" && sfx.playWitchHex) sfx.playWitchHex();
           spawnParticles(tx, ty, ["#09070c", "#a855f7", "#f43f5e", "#f5d0fe"], 24, 1.05);
           addPopup(`🔒 ${lt.label} LOCKED by Witch!`, tx, ty - 26, "#f43f5e");
@@ -2695,45 +2696,134 @@ function drawWitchAndGhosts() {
   }
 
   // ---- 3-second Sky Strike Channeling Telegraph ----
+  // ---- 3-second Sky Strike Channeling Telegraph ----
   if (wc.witch && wc.lockTarget) {
     const lt = wc.lockTarget;
     const prog = Math.min(1, lt.timer / lt.dur);
+    const sf = treeScale();
     const tx = layout.gridLeft + lt.obj.x * layout.tileW;
-    const ty = layout.surfaceHeight - lt.yOff * treeScale();
+    const ty = layout.surfaceHeight - lt.yOff * sf;
     const wandHand = witchHandPositions(wc.witch)[1];
+    const riftY = 12;
 
     ctx.save();
-    // Wand waving energy beam shooting up into the sky
-    const waveX = wandHand.x + Math.sin(t * 10) * 8;
-    const skyBeam = ctx.createLinearGradient(wandHand.x, wandHand.y, waveX, 0);
-    skyBeam.addColorStop(0, "rgba(244, 63, 94, 0.85)");
-    skyBeam.addColorStop(0.5, "rgba(192, 132, 252, 0.5)");
-    skyBeam.addColorStop(1, "rgba(88, 28, 135, 0)");
+
+    // 1. Dark-crimson energy ribbon curving from her raised wand into the sky rift
+    const ctrlX = (wandHand.x + tx) * 0.5 + Math.sin(t * 9) * 14;
+    const ctrlY = Math.min(wandHand.y, riftY) - 18;
+    const skyBeam = ctx.createLinearGradient(wandHand.x, wandHand.y, tx, riftY);
+    skyBeam.addColorStop(0, "rgba(244, 63, 94, 0.92)");
+    skyBeam.addColorStop(0.5, "rgba(168, 85, 247, 0.72)");
+    skyBeam.addColorStop(1, "rgba(15, 5, 24, 0.9)");
     ctx.strokeStyle = skyBeam;
-    ctx.lineWidth = 2.5 + prog * 2.5;
+    ctx.lineWidth = (2.2 + prog * 2.8) * sf;
+    ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(wandHand.x, wandHand.y - 4);
-    ctx.lineTo(waveX, 0);
+    ctx.quadraticCurveTo(ctrlX, ctrlY, tx, riftY);
     ctx.stroke();
 
-    // Gathering dark storm column above the targeted building
-    const colGrad = ctx.createLinearGradient(tx, 0, tx, ty);
-    colGrad.addColorStop(0, `rgba(15, 5, 24, ${0.45 * prog})`);
-    colGrad.addColorStop(0.7, `rgba(168, 85, 247, ${0.28 * prog})`);
-    colGrad.addColorStop(1, `rgba(244, 63, 94, ${0.55 * prog})`);
-    ctx.fillStyle = colGrad;
-    const colW = (18 - prog * 10) * treeScale();
-    ctx.fillRect(tx - colW, 0, colW * 2, ty);
+    // Pulsing energy beads racing up the wand ribbon
+    for (let k = 0; k < 3; k++) {
+      const u = (t * 1.4 + k / 3) % 1, iu = 1 - u;
+      const bx = iu * iu * wandHand.x + 2 * iu * u * ctrlX + u * u * tx;
+      const by = iu * iu * (wandHand.y - 4) + 2 * iu * u * ctrlY + u * u * riftY;
+      ctx.fillStyle = k % 2 === 0 ? "#fda4af" : "#f0abfc";
+      ctx.beginPath();
+      ctx.arc(bx, by, (2.2 + prog) * sf, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    // Tightening target lock ring on the building
-    ctx.strokeStyle = "#f43f5e";
-    ctx.lineWidth = 2.0;
-    ctx.setLineDash([4, 4]);
-    ctx.lineDashOffset = -t * 36;
+    // 2. Swirling Obsidian & Crimson Sky Rift opening directly above the building
+    const riftRx = (12 + prog * 26) * sf;
+    const riftRy = (4 + prog * 7.5) * sf;
+    const riftGlow = ctx.createRadialGradient(tx, riftY, 2, tx, riftY, riftRx * 1.45);
+    riftGlow.addColorStop(0, "rgba(9, 5, 16, 0.96)");
+    riftGlow.addColorStop(0.55, `rgba(147, 51, 234, ${0.55 * prog})`);
+    riftGlow.addColorStop(0.8, `rgba(244, 63, 94, ${0.38 * prog})`);
+    riftGlow.addColorStop(1, "rgba(15, 5, 24, 0)");
+    ctx.fillStyle = riftGlow;
     ctx.beginPath();
-    ctx.arc(tx, ty, (28 - prog * 14) * treeScale(), 0, Math.PI * 2);
+    ctx.ellipse(tx, riftY, riftRx * 1.45, riftRy * 2.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dark void core + spinning rift rim
+    ctx.fillStyle = "#06020a";
+    ctx.beginPath();
+    ctx.ellipse(tx, riftY, riftRx * 0.72, riftRy * 0.65, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(244, 63, 94, ${0.5 + 0.5 * prog})`;
+    ctx.lineWidth = 1.6 * sf;
+    ctx.setLineDash([6, 4]);
+    ctx.lineDashOffset = -t * 42;
+    ctx.beginPath();
+    ctx.ellipse(tx, riftY, riftRx * 0.95, riftRy * 0.85, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // 3. Narrowing Dark Storm Funnel + Crackling Pre-Strike Tendrils
+    const colW = (20 - prog * 11) * sf;
+    const colGrad = ctx.createLinearGradient(tx, riftY, tx, ty);
+    colGrad.addColorStop(0, `rgba(9, 5, 16, ${0.65 * prog})`);
+    colGrad.addColorStop(0.6, `rgba(126, 34, 206, ${0.28 * prog})`);
+    colGrad.addColorStop(1, `rgba(244, 63, 94, ${0.52 * prog})`);
+    ctx.fillStyle = colGrad;
+    ctx.beginPath();
+    ctx.moveTo(tx - colW * 1.15, riftY);
+    ctx.lineTo(tx + colW * 1.15, riftY);
+    ctx.lineTo(tx + colW * 0.55, ty);
+    ctx.lineTo(tx - colW * 0.55, ty);
+    ctx.closePath();
+    ctx.fill();
+
+    // Jagged pre-strike arcs snapping down from the rift as tension peaks
+    if (prog > 0.25) {
+      const arcCount = prog > 0.7 ? 3 : 2;
+      for (let a = 0; a < arcCount; a++) {
+        ctx.strokeStyle = a === 0 ? `rgba(251, 113, 133, ${0.45 + prog * 0.45})` : `rgba(216, 180, 254, ${0.35 + prog * 0.4})`;
+        ctx.lineWidth = (1.1 + prog * 0.8) * sf;
+        ctx.beginPath();
+        ctx.moveTo(tx + (a - 0.5) * 8 * sf, riftY);
+        const reach = riftY + (ty - riftY) * Math.min(1, prog * 1.12);
+        for (let s = 1; s <= 6; s++) {
+          const u = s / 6;
+          const jx = Math.sin(t * 28 + s * 9.3 + a * 5) * (6 + prog * 6) * sf;
+          ctx.lineTo(tx + jx, riftY + (reach - riftY) * u);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // 4. Rising Cursed Embers pulled upward from the building
+    for (let i = 0; i < 6; i++) {
+      const u = (t * (0.7 + prog * 0.9) + i * 0.17) % 1;
+      const ex = tx + Math.sin(t * 5 + i * 2.3) * (14 - u * 8) * sf;
+      const ey = ty - u * (ty - riftY);
+      ctx.fillStyle = i % 2 === 0 ? `rgba(244, 63, 94, ${Math.sin(u * Math.PI) * 0.9})` : `rgba(216, 180, 254, ${Math.sin(u * Math.PI) * 0.85})`;
+      ctx.beginPath();
+      ctx.arc(ex, ey, (1.4 + prog * 1.1) * sf, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. Tightening Double Cursed Seal Ring on the Building
+    const lockR = (30 - prog * 15) * sf;
+    ctx.strokeStyle = "#f43f5e";
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([5, 4]);
+    ctx.lineDashOffset = -t * 48;
+    ctx.beginPath();
+    ctx.arc(tx, ty, lockR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Solid inner charge progress arc
+    ctx.strokeStyle = "#f5d0fe";
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(tx, ty, Math.max(8 * sf, lockR - 5 * sf), -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+    ctx.stroke();
+
     ctx.restore();
   }
 
@@ -2794,6 +2884,84 @@ function drawWitchAndGhosts() {
       ctx.beginPath();
       ctx.arc(f.x, f.y, f.r * (1 - p * 0.5), 0, Math.PI * 2);
       ctx.fill();
+    } else if (f.type === "darkStrike") {
+      const fade = Math.max(0, 1 - p);
+      const sharp = Math.pow(fade, 0.55);
+      const sf = treeScale();
+      const topY = 0;
+
+      // 1. Wide crimson-violet outer plasma glow
+      ctx.globalAlpha = sharp * 0.85;
+      const glowW = (26 * sharp + 6) * sf;
+      const beamG = ctx.createLinearGradient(f.x - glowW, 0, f.x + glowW, 0);
+      beamG.addColorStop(0, "rgba(88, 28, 135, 0)");
+      beamG.addColorStop(0.28, "rgba(168, 85, 247, 0.55)");
+      beamG.addColorStop(0.5, "rgba(244, 63, 94, 0.92)");
+      beamG.addColorStop(0.72, "rgba(168, 85, 247, 0.55)");
+      beamG.addColorStop(1, "rgba(88, 28, 135, 0)");
+      ctx.fillStyle = beamG;
+      ctx.fillRect(f.x - glowW, topY, glowW * 2, f.y - topY + 12 * sf);
+
+      // 2. Jagged multi-layered dark lightning bolt (Magenta aura -> Black obsidian core -> White-violet flash)
+      const segs = 10;
+      const pts = [];
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const jitter = (i === 0 || i === segs) ? 0 : Math.sin(f.seed + i * 17.3 + Math.floor(t * 24)) * 11 * sf;
+        pts.push({ x: f.x + jitter, y: topY + (f.y - topY) * u });
+      }
+
+      const layers = [
+        [14 * sharp * sf, "rgba(244, 63, 94, 0.55)"],
+        [8 * sharp * sf, "#09040f"],
+        [2.6 * sharp * sf, p < 0.25 ? "#ffffff" : "#f5d0fe"]
+      ];
+      layers.forEach(([lw, col]) => {
+        if (lw < 0.4) return;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+        ctx.stroke();
+      });
+
+      // 3. Forked side-bolts crackling off the main strike
+      if (p < 0.65) {
+        ctx.globalAlpha = (1 - p / 0.65) * 0.9;
+        [3, 6].forEach((idx, fi) => {
+          const origin = pts[idx];
+          const side = fi === 0 ? -1 : 1;
+          ctx.strokeStyle = "#f43f5e";
+          ctx.lineWidth = 2.0 * sf;
+          ctx.beginPath();
+          ctx.moveTo(origin.x, origin.y);
+          ctx.lineTo(origin.x + side * 16 * sf, origin.y + 14 * sf);
+          ctx.lineTo(origin.x + side * 26 * sf, origin.y + 28 * sf);
+          ctx.stroke();
+        });
+      }
+
+      // 4. Impact shockwave ellipse + erupting black thorny spikes
+      ctx.globalAlpha = sharp;
+      const shockR = (10 + easeOutCubic(p) * 38) * sf;
+      const impGlow = ctx.createRadialGradient(f.x, f.y, 2, f.x, f.y, shockR);
+      impGlow.addColorStop(0, "rgba(255, 255, 255, 0.9)");
+      impGlow.addColorStop(0.35, "rgba(244, 63, 94, 0.65)");
+      impGlow.addColorStop(0.7, "rgba(15, 5, 24, 0.5)");
+      impGlow.addColorStop(1, "rgba(15, 5, 24, 0)");
+      ctx.fillStyle = impGlow;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, shockR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ground shockwave ring
+      ctx.strokeStyle = "#f43f5e";
+      ctx.lineWidth = 2.4 * sharp * sf;
+      ctx.beginPath();
+      ctx.ellipse(f.x, layout.surfaceHeight - 2, shockR * 1.15, 5.5 * sf, 0, 0, Math.PI * 2);
+      ctx.stroke();
     } else if (f.type === "bolt") {
       ctx.globalAlpha = 1 - p;
       const segs = 7;
