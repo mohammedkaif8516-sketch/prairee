@@ -165,7 +165,9 @@
       }).join('');
       const nextXp = 30 + state.level * 15;
       const nextGold = 10 + state.level * 5;
-      const html = `<div class="lvl-head">LEVEL ${state.level} · ${L.title}</div><div class="lvl-bar"><i style="width:${(done / L.goals.length) * 100}%"></i></div>${rows}<div class="lvl-foot">🎁 Reward: +${nextXp} XP · +${nextGold} 🪙</div>`;
+      const nextDia = L.diamonds || (state.level > COLONY_LEVELS.length ? 8 : 0);
+      const diaReward = nextDia > 0 ? ` · +${nextDia} 💎` : '';
+      const html = `<div class="lvl-head">LEVEL ${state.level} · ${L.title}</div><div class="lvl-bar"><i style="width:${(done / L.goals.length) * 100}%"></i></div>${rows}<div class="lvl-foot">🎁 Reward: +${nextXp} XP · +${nextGold} 🪙${diaReward}</div>`;
       if (html !== state.goalsHtml) { state.goalsHtml = html; list.innerHTML = html; }
     }
 

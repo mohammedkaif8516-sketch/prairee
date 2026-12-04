@@ -945,7 +945,7 @@ function update(dt) {
   }
 
   state.popups.forEach((pop) => {
-    if (pop.life > 2.1) pop.life = 2.1;
+    if (pop.life > 2.5) pop.life = 2.5;
     pop.y -= dt * 26;
     pop.life -= dt;
   });
@@ -1211,26 +1211,67 @@ const COLONY_LEVELS = [
     ],
   },
   {
-    title: "Sanctuary & Radar",
+    title: "Solar & Starlight",
+    diamonds: 4,
     goals: [
+      {
+        label: "Build a Sun-Dial Beacon (120🌾, 25🧱, key X)",
+        test: (s) => (s.sundials || []).length >= 1,
+      },
+      {
+        label: "Build a Starlight Condenser (150🌾, 35🧱, key Y)",
+        test: (s) => (s.condensers || []).length >= 1,
+      },
+      {
+        label: "Collect 4 Diamonds (Night, Dome, or Witch)",
+        test: (s) => (s.diamonds || 0) >= 4 || getRoomCounts(true).moss >= 1,
+        prog: (s) => `${Math.min(4, s.diamonds || 0)}/4`,
+      },
+    ],
+  },
+  {
+    title: "Living Burrow",
+    diamonds: 6,
+    goals: [
+      {
+        label: "Build a Bioluminescent Moss Chamber (key Z)",
+        test: (s) => getRoomCounts(true).moss >= 1,
+      },
       {
         label: "Repel 2 predators with the Purple Dome",
         test: (s) => (s.stats.burns || 0) >= 2,
         prog: (s) => `${Math.min(2, s.stats.burns || 0)}/2`,
       },
       {
+        label: "Link 6 clans on the Town Map",
+        test: (s) => s.teethChecksDone >= 6,
+        prog: (s) => `${Math.min(6, s.teethChecksDone)}/6`,
+      },
+    ],
+  },
+  {
+    title: "Sanctuary & Radar",
+    diamonds: 10,
+    goals: [
+      {
         label: "Build a Stone Lookout Spire (1,000🌾, key R)",
         test: (s) => (s.spires || []).length >= 1,
       },
       {
-        label: "Link 8 clans on the Town Map",
-        test: (s) => s.teethChecksDone >= 8,
-        prog: (s) => `${Math.min(8, s.teethChecksDone)}/8`,
+        label: "Grow both Magical Trees (3 Hospitals & 3 Nurseries)",
+        test: (s) => (s.trees || []).length >= 2,
+        prog: (s) => `${Math.min(2, (s.trees || []).length)}/2`,
+      },
+      {
+        label: "Link 10 clans on the Town Map",
+        test: (s) => s.teethChecksDone >= 10,
+        prog: (s) => `${Math.min(10, s.teethChecksDone)}/10`,
       },
     ],
   },
   {
     title: "Prairie Metropolis",
+    diamonds: 15,
     goals: [
       {
         label: "Grow a mega-coterie of 35 pups",
@@ -1297,13 +1338,16 @@ function progressColonyLevel() {
   if (all) {
     const lv = state.level;
     const xp = 30 + lv * 15,
-      gold = 10 + lv * 5;
+      gold = 10 + lv * 5,
+      dia = L.diamonds || (lv > COLONY_LEVELS.length ? 8 : 0);
     state.level += 1;
     gain(xp, gold);
+    if (dia > 0) state.diamonds = (state.diamonds || 0) + dia;
     sfx.playMilestone();
+    const diaTxt = dia > 0 ? `, +${dia} 💎` : "";
     toast(
-      `⭐ Level ${state.level}: ${goalsForLevel(state.level).title}! +${xp} XP, +${gold} 🪙. Food and dirt gains are now x${levelMult().toFixed(2)}.`,
-      6500,
+      `⭐ Level ${state.level}: ${goalsForLevel(state.level).title}! +${xp} XP, +${gold} 🪙${diaTxt}. Harvests x${levelMult().toFixed(2)}.`,
+      2500,
     );
   }
 }
@@ -1386,23 +1430,43 @@ const CODEX = [
         <li><b>Drag &amp; drop</b> a Talisman onto another empty tunnel tile to move it. <b>Right-click</b> (or <b>long-press</b> on mobile) to remove it for a half refund (10🌾, 3🧱).</li></ul>`,
   ],
   [
-    "🌅 Sky cycle, pace & eras",
+    "🔭 Starlight Condenser (Diamonds)",
+    `<p>Surface structure (<b>150🌾, 35🧱</b>, key <b>Y</b>, max 1; keep 2+ cols from holes) that passively mines <b>💎 Diamonds</b>.</p>
+        <ul><li><b>Night (78s):</b> condenses <b>1💎 every 30s</b> (~2💎 per full night).</li>
+        <li><b>Purple Dome (50s):</b> condenses <b>1💎 every 16.5s</b> (~3💎) when placed inside a Magical Tree's dome.</li>
+        <li>Pauses during daytime and rainstorms without losing progress. Drag to move; right-click to dismantle.</li></ul>`,
+  ],
+  [
+    "� Bioluminescent Moss Chamber",
+    `<p>Underground Air Lung (<b>16🌾, 6🧱, 4💎</b>, key <b>Z</b>) built in shallow <b>rows 1–3</b> (cannot be placed next to a Toilet).</p>
+        <ul><li>When Bernoulli airflow is off—even if vents are mud-plugged or every hole is a Lv.3 crater—it slows O₂ drain by <b>35%</b> and trickles <b>+1.5 O₂/s</b>.</li>
+        <li>Glows brighter cyan whenever it is actively keeping the colony breathing.</li></ul>`,
+  ],
+  [
+    "☀️ Sun-Dial Beacon",
+    `<p>Surface utility structure (<b>120🌾, 25🧱</b>, key <b>X</b>, max 1; keep 2+ cols from holes) synced to the sky cycle.</p>
+        <ul><li><b>Daytime (80s):</b> generates <b>+3🌾 every 15s</b> and speeds up nearby foragers by <b>+10%</b> (within 3 cols).</li>
+        <li><b>Rainstorms:</b> cuts burrow flood rise by <b>15%</b> and acts as a <b>1.5-column umbrella</b> shielding outside pups from rain sickness.</li></ul>`,
+  ],
+  [
+    "�🌅 Sky cycle, pace & eras",
     `<p>The sky loops every <b>283 seconds</b> through <b>dawn (60s), day (80s), sunset (65s), and night (78s)</b>, overridden during the 50s purple sky, the Witch sky, or storms.</p>
         <ul><li>Hazard pace starts gentle (0.35×) and scales gradually.</li>
         <li>Predators arrive sooner and more often as your coterie and the days grow.</li>
         <li>Reach the Town Map population goal to advance <b>Eras</b> for bonus supplies and new colonies.</li></ul>`,
   ],
   [
-    "⭐ Levels, XP & gold",
-    `<p>Finish a Colony Level's goals to level up, earn XP &amp; 🪙 Gold, and boost resource harvests by +25% per level.</p>
+    "⭐ Levels, XP, gold & diamonds",
+    `<p>Finish a Colony Level's goals to level up, earn XP &amp; 🪙 Gold, and boost resource harvests by +25% per level. Clearing harder milestone levels also awards bonus <b>💎 Diamonds</b>.</p>
         <ul><li>Tap the 🪙 pill to trade 25 gold for +20🌾, +10🧱 and full pup healing.</li></ul>`,
   ],
   [
     "⌨️ Keyboard shortcuts",
     `<ul><li><b>A</b> Dig · <b>S</b> Flat · <b>D</b> Pack</li>
-        <li><b>F</b> Nursery · <b>G</b> Toilet · <b>H</b> Listen · <b>K</b> Hospital · <b>J</b> Diggers · <b>T</b> Tree · <b>R</b> Spire · <b>U</b> Talisman</li>
+        <li><b>F</b> Nursery · <b>G</b> Toilet · <b>H</b> Listen · <b>K</b> Hospital · <b>Z</b> Moss · <b>J</b> Diggers</li>
+        <li><b>T</b> Tree · <b>R</b> Spire · <b>Y</b> Condenser · <b>X</b> Sun-Dial · <b>U</b> Talisman</li>
         <li><b>1 / 2 / 3</b> Hawk, Coyote, Human alarms · <b>V</b> Heal sick pups</li>
-        <li><b>Drag &amp; drop</b> a room, Tree, Spire, or Talisman to move it; <b>right-click</b> (or <b>long-press</b> on mobile) for info &amp; removal.</li>
+        <li><b>Drag &amp; drop</b> any room or surface structure to move it; <b>right-click</b> (or <b>long-press</b> on mobile) for info &amp; removal.</li>
         <li><b>B</b> Shelter · <b>M</b> Town map · <b>P</b> Pause · <b>C</b> Codex</li></ul>`,
   ],
 ];

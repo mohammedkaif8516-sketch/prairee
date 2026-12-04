@@ -160,6 +160,25 @@
         this.playTone(880.00, 1318.51, 0.20, 'triangle', 0.11, 0.08);
       }
 
+      playCondenserHarvest() {
+        // Crystalline high chime for condensed Diamond
+        this.playTone(1046.50, 1567.98, 0.16, 'sine', 0.12, 0);
+        this.playTone(1318.51, 2093.00, 0.24, 'triangle', 0.10, 0.09);
+        this.playTone(2093.00, 2093.00, 0.28, 'sine', 0.08, 0.18);
+      }
+
+      playSundialChime() {
+        // Warm golden solar bell for daytime food harvest
+        this.playTone(523.25, 659.25, 0.14, 'sine', 0.10, 0);
+        this.playTone(783.99, 783.99, 0.20, 'triangle', 0.08, 0.08);
+      }
+
+      playMossBuild() {
+        // Soft bioluminescent hum when planting a Moss Chamber
+        this.playTone(293.66, 440.00, 0.22, 'sine', 0.11, 0);
+        this.playTone(440.00, 587.33, 0.26, 'triangle', 0.09, 0.10);
+      }
+
       toggleMute() {
         this.muted = !this.muted;
         return this.muted;

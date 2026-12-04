@@ -296,7 +296,7 @@ function handleCanvasClick(clientX, clientY) {
       state.dirt -= cc(6);
       state.diamonds -= 4;
       state.rooms[row][col] = "moss";
-      sfx.playBuild();
+      if (sfx.playMossBuild) sfx.playMossBuild(); else sfx.playBuild();
       spawnParticles(x, y, ["#2dd4bf", "#34d399", "#67e8f9", "#ffffff"], 16, 0.95);
       addPopup("🌿 Bioluminescent Moss Chamber Built!", x, y, "#2dd4bf");
       toast("🌿 Moss Chamber active! Slows O₂ drain by 35% & trickles +1.5 O₂/s even when vents are plugged or all holes are Lv.3.", 7000);

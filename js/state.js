@@ -54,10 +54,10 @@ const TALISMAN_COST = { food: cc(20), dirt: cc(6) };
 let TOWN_GOAL = 10000;
 let bestDay = 1;
 let toastTimer = null;
-function toast(msg, ms = 2100) {
+function toast(msg, ms = 2500) {
   const el = document.getElementById("toast");
   if (!el) return;
-  const duration = Math.min(2100, Math.max(200, Number(ms) || 2100));
+  const duration = Math.min(2500, Math.max(200, Number(ms) || 2500));
   el.textContent = msg;
   el.classList.add("show");
   clearTimeout(toastTimer);
@@ -364,9 +364,9 @@ function recordPupDeath() {
   }
 }
 
-function addPopup(text, x, y, color = "#fde68a", life = 1.45) {
+function addPopup(text, x, y, color = "#fde68a", life = 2.0) {
   if (!state || !state.popups) return;
-  const cappedLife = Math.min(2.1, Math.max(0.1, Number(life) || 1.45));
+  const cappedLife = Math.min(2.5, Math.max(0.1, Number(life) || 2.0));
   state.popups.push({ text, x, y, color, life: cappedLife });
 }
 

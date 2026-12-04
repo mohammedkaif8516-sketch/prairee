@@ -115,7 +115,8 @@ function updateCondensers(dt) {
       c.progress -= 1;
       c.harvestFlash = 1.0;
       state.diamonds = (state.diamonds || 0) + 1;
-      sfx.playTone(784, 1174.66, 0.28, 'sine', 0.14);
+      if (sfx.playCondenserHarvest) sfx.playCondenserHarvest();
+      else sfx.playTone(784, 1174.66, 0.28, 'sine', 0.14);
       const sf = treeScale();
       spawnParticles(cx, layout.surfaceHeight - 54 * sf, ['#67e8f9', '#ffffff', '#e0f2fe', '#c084fc'], 20, 0.95);
       addPopup('💎 +1 Diamond condensed!', cx, layout.surfaceHeight - 72 * sf, '#67e8f9');

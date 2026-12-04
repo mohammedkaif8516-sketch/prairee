@@ -105,6 +105,7 @@ function updateSundials(dt) {
       s.harvestFlash = 1.0;
       const gainFood = scaled(SUNDIAL_FOOD_GAIN);
       state.food += gainFood;
+      if (sfx.playSundialChime) sfx.playSundialChime();
       const sx = layout.gridLeft + s.x * layout.tileW;
       spawnParticles(sx, layout.surfaceHeight - 46 * treeScale(), ['#fde047', '#f59e0b', '#fef3c7'], 12, 0.8);
       addPopup(`☀️ +${gainFood}🌾`, sx, layout.surfaceHeight - 64 * treeScale(), '#fde047');
