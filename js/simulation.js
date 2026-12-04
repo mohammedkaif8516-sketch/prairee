@@ -864,14 +864,14 @@ function update(dt) {
         ),
     );
 
-  // 6. Predators
-  state.predatorSpawnTimer -= sanctuaryProtecting() ? dt * 1.6 : hdt;
+  // 6. Predators (increased spawn rate)
+  state.predatorSpawnTimer -= sanctuaryProtecting() ? dt * 1.8 : hdt;
   if (state.predatorSpawnTimer <= 0) {
     spawnPredator();
     state.predatorSpawnTimer = sanctuaryProtecting()
-      ? 7.5
-      : Math.max(8.0, 20.0 - state.dogs.length * 0.3) *
-        Math.max(0.6, 1 - (state.day - 1) * 0.008);
+      ? 5.5
+      : Math.max(5.0, 13.5 - state.dogs.length * 0.25) *
+        Math.max(0.55, 1 - (state.day - 1) * 0.01);
   }
 
   state.predators.forEach((p) => {
@@ -1025,6 +1025,7 @@ function update(dt) {
   updateSpires(dt);
   updateCondensers(dt);
   if (typeof updateSundials === "function") updateSundials(dt);
+  if (typeof updatePhoenixAndBoxes === "function") updatePhoenixAndBoxes(dt);
   updateWitchCycle(dt);
 
   // 9. Game Over Checks

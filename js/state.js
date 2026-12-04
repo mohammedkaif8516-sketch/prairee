@@ -197,6 +197,9 @@ function initGame(skipTutorial = false) {
     condenserDrag: null,
     sundials: [],
     sundialDrag: null,
+    phoenix: null,
+    phoenixTimer: 50,
+    goldBoxes: [],
     sanctuary: { nextAt: SANCT_PERIOD, left: 0 },
       witchCycle: {
       cycleDeaths: 0,

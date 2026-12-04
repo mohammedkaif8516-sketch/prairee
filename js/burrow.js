@@ -900,6 +900,7 @@ if (witchEraBusy()) {
       if (!state.spires) state.spires = [];
         if (!state.condensers) state.condensers = [];
         if (!state.sundials) state.sundials = [];
+        if (!state.goldBoxes) state.goldBoxes = [];
       if (!state.spireUnlocked && (state.food >= 600 || state.spires.length > 0)) {
         state.spireUnlocked = true;
         toast('🗼 Stone Lookout Spire unlocked in toolbar (1000🌾, 50🧱)! Automates predator alarms & radar.', 6500);
@@ -1375,10 +1376,15 @@ if (witchEraBusy()) {
           a.tx = state.witchCycle.witch.x;
           a.ty = state.witchCycle.witch.y;
         }
+        if (a.hitPhoenix && state.phoenix) {
+          a.tx = state.phoenix.x;
+          a.ty = state.phoenix.y;
+        }
         if (a.t >= 1 && !a.hit) {
           a.hit = true;
           spawnParticles(a.x, a.y, [a.color, '#ffffff'], a.scare ? 14 : 6, 0.7);
           if (a.hitWitch) damageWitch(1);
+          if (a.hitPhoenix && typeof damagePhoenix === 'function') damagePhoenix(1);
           if (a.scare) {
             const pr = state.predators.find(p => p.id === a.pid);
             if (pr && !pr.scared) {
@@ -1438,6 +1444,16 @@ if (witchEraBusy()) {
 
       const activePreds = state.predators.filter(p => !p.scared);
       const matching = activePreds.filter(p => p.species === species);
+
+      if (species === 'hawk' && state.phoenix && state.phoenix.hp > 0 && typeof fireArrowAtPhoenix === 'function') {
+        const src = sentinelScreenPos();
+        fireArrowAtPhoenix(src.x, src.y, '#fde047');
+        if (matching.length === 0) {
+          sfx.playAlarm('hawk', false);
+          updateHUD();
+          return;
+        }
+      }
 
       if (matching.length > 0) {
         sfx.playAlarm(species, isDoubleTap);

@@ -50,6 +50,7 @@ function sundialValidCol(col, ignoreDial) {
 
 function placeSundialAt(col, x, y) {
   if (!state.sundials) state.sundials = [];
+        if (!state.goldBoxes) state.goldBoxes = [];
   if (state.sundials.length >= MAX_SUNDIALS) {
     addPopup('Max 1 Sun-Dial Beacon! Drag it to move', x, y, '#fca5a5');
     return;
@@ -89,6 +90,7 @@ function sundialAtClient(clientX, clientY) {
 
 function updateSundials(dt) {
   if (!state.sundials) state.sundials = [];
+        if (!state.goldBoxes) state.goldBoxes = [];
   if (!state.sundials.length) return;
   const { isDay } = getSundialDayPhase();
 

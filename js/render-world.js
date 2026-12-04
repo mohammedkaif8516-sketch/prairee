@@ -505,6 +505,7 @@
       if (typeof drawSundials === 'function') drawSundials();
       drawTalismans();
       drawWitchAndGhosts();
+      if (typeof drawPhoenixAndBoxes === 'function') drawPhoenixAndBoxes();
 
       // --- 3. REALISTIC VECTOR PRAIRIE DOGS ---
       const hasUnalarmedPredator = state.predators.some(p => !p.scared);
