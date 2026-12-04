@@ -10,7 +10,7 @@
   const TOOL_LABEL = {
     nursery: "🪺 Nursery built", toilet: "🚽 Toilet built", listen: "👂 Listening Room built",
     hospital: "🏥 Hospital built", talisman: "📕 Talisman Book", tree: "🌳 Magical Tree",
-    spire: "🗼 Stone Lookout Spire", pack: "⛰️ Packing mounds", flatten: "🧹 Flattening mounds",
+    spire: "🗼 Stone Lookout Spire", condenser: "🔭 Starlight Condenser", pack: "⛰️ Packing mounds", flatten: "🧹 Flattening mounds",
     dig: "⛏️ Dig tool",
   };
   const fresh = () => ({ totals: { food: {}, dirt: {}, gold: {}, diamonds: {} }, log: [] });
@@ -58,6 +58,7 @@
     let reason;
     if (/placeTreeAt/i.test(name)) reason = TOOL_LABEL.tree;
     else if (/placeSpireAt/i.test(name)) reason = TOOL_LABEL.spire;
+    else if (/placeCondenserAt/i.test(name)) reason = TOOL_LABEL.condenser;
     else if (/tradeGold/i.test(name)) reason = "🪙 Gold trade-in (+20🌾 +10🧱, heal all)";
     else if (/digger/i.test(name)) reason = "👷 Auto-Digger assignment";
     else if (/click|place|build|tool|pointer|input|handle|mouse|touch/i.test(name) && TOOL_LABEL[state.tool])

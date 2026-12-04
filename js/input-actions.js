@@ -64,6 +64,11 @@ function handleCanvasClick(clientX, clientY) {
       updateHUD();
       return;
     }
+    if (state.tool === "condenser") {
+      placeCondenserAt(col, x, y);
+      updateHUD();
+      return;
+    }
     const entrance = state.entrances.find((e) => e.col === col);
     if (entrance && state.tool === "pack") {
       if (entrance.level >= 3) {

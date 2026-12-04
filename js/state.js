@@ -193,6 +193,8 @@ function initGame(skipTutorial = false) {
     spires: [],
     spireUnlocked: false,
     spireDrag: null,
+    condensers: [],
+    condenserDrag: null,
     sanctuary: { nextAt: SANCT_PERIOD, left: 0 },
       witchCycle: {
       cycleDeaths: 0,

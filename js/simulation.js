@@ -1013,6 +1013,7 @@ function update(dt) {
 
   updateTrees(dt);
   updateSpires(dt);
+  updateCondensers(dt);
   updateWitchCycle(dt);
 
   // 9. Game Over Checks
@@ -1376,7 +1377,7 @@ const CODEX = [
   ],
   [
     "🌅 Sky cycle, pace & eras",
-    `<p>The cosmetic sky loops every <b>200 seconds</b> through <b>dawn, day, sunset, and night</b>, overridden during the 50s purple sky, the Witch sky, or storms.</p>
+    `<p>The sky loops every <b>283 seconds</b> through <b>dawn (60s), day (80s), sunset (65s), and night (78s)</b>, overridden during the 50s purple sky, the Witch sky, or storms.</p>
         <ul><li>Hazard pace starts gentle (0.35×) and scales gradually.</li>
         <li>Predators arrive sooner and more often as your coterie and the days grow.</li>
         <li>Reach the Town Map population goal to advance <b>Eras</b> for bonus supplies and new colonies.</li></ul>`,

@@ -894,6 +894,7 @@ if (witchEraBusy()) {
 
     function updateSpires(dt) {
       if (!state.spires) state.spires = [];
+        if (!state.condensers) state.condensers = [];
       if (!state.spireUnlocked && (state.food >= 600 || state.spires.length > 0)) {
         state.spireUnlocked = true;
         toast('🗼 Stone Lookout Spire unlocked in toolbar (1000🌾, 50🧱)! Automates predator alarms & radar.', 6500);

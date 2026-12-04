@@ -180,6 +180,9 @@
       <button id="btn-spire" class="game-btn tool-btn hidden" data-tool="spire" title="Stone Lookout Spire (1000🌾, 50🧱), max 1. Auto-alarms predators in radar range; recharges during purple sky only inside a tree dome.">
         🗼 0/1 ·1000🌾 <span class="kh">R</span>
       </button>
+<button id="btn-condenser" class="game-btn tool-btn" data-tool="condenser" title="Starlight Condenser (150🌾, 35🧱), max 1. Condenses +2💎 per night and +3💎 inside a Purple Dome (pauses during storms).">
+  🔭 0/1 ·150🌾 <span class="kh">Y</span>
+</button>
       <button id="btn-digger" class="game-btn" title="Auto-Diggers (max 2). Click to cycle 0 → 1 → 2 diggers.">
         👷 <span id="hud-diggers">0</span>/2 <span class="kh">J</span>
       </button>
@@ -218,6 +221,7 @@
   <script src="js/render-entities.js"></script>
   <script src="js/main.js"></script>
 <script src="js/ledger.js"></script>
+<script src="js/condenser.js"></script>
 <script>
   // Play-time display: reads state.time (seconds of unpaused play)
   (function () {

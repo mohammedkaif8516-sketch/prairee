@@ -258,7 +258,7 @@
     // ============================================================================
     const SAVE_KEY = 'prairieWatchEndless_save_v1';
     const BEST_KEY = 'prairieWatchEndless_bestDay';
-    const TRANSIENT_KEYS = new Set(['popups', 'particles', 'sonarRings', 'airParticles', 'ambientMotes', 'hoverPos', 'rainDrops', 'drag', 'predators', 'lastAlarm', 'arrows', 'shoo', 'treeDrag', 'spireDrag', 'tileLoad', 'witchCycle']);
+    const TRANSIENT_KEYS = new Set(['popups', 'particles', 'sonarRings', 'airParticles', 'ambientMotes', 'hoverPos', 'rainDrops', 'drag', 'predators', 'lastAlarm', 'arrows', 'shoo', 'treeDrag', 'spireDrag', 'condenserDrag', 'tileLoad', 'witchCycle']);
 
     function lsGet(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
     function lsSet(key, val) { try { window.localStorage.setItem(key, val); return true; } catch (e) { return false; } }
@@ -323,6 +323,7 @@ if (typeof data.townGoal === 'number' && data.townGoal > 0) TOWN_GOAL = data.tow
         state.healOrder = !!state.healOrder;
         if (state.autoHeal === undefined) state.autoHeal = true;
         if (!state.spires) state.spires = [];
+        if (!state.condensers) state.condensers = [];
         if (!state.sealed) {
           state.dogs.forEach(d => {
             if (d.role === 'forager' && !d.healing && d.hideTimer > 6) d.hideTimer = 0;

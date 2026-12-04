@@ -13,15 +13,15 @@
         return;
       }
 
-      // --- 1. DYNAMIC SKY & PRAIRIE SURFACE (200s Cycle) ---
-      const dayPhase = (state.time / 200) % 1;
-      const nightFactor = dayPhase > 0.76
-        ? Math.sin(((dayPhase - 0.76) / 0.24) * Math.PI)
+      // --- 1. DYNAMIC SKY & PRAIRIE SURFACE (283s Cycle: 60s Dawn, 80s Day, 65s Sunset, 78s Night) ---
+      const cycleSec = state.time % 283;
+      const nightFactor = cycleSec >= 205
+        ? Math.sin(((cycleSec - 205) / 78) * Math.PI)
         : 0;
-      const sunsetFactor = dayPhase > 0.58 && dayPhase <= 0.80
-        ? Math.sin(((dayPhase - 0.58) / 0.22) * Math.PI)
-        : dayPhase < 0.16
-        ? Math.sin((dayPhase / 0.16) * Math.PI) * 0.75
+      const sunsetFactor = cycleSec >= 140 && cycleSec < 205
+        ? Math.sin(((cycleSec - 140) / 65) * Math.PI)
+        : cycleSec < 60
+        ? Math.sin((cycleSec / 60) * Math.PI) * 0.75
         : 0;
 
       const stormApproach = !state.isStorm && state.weatherTimer <= 10
@@ -501,6 +501,7 @@
       }
       drawTrees();
       drawSpires();
+      drawCondensers();
       drawTalismans();
       drawWitchAndGhosts();
 

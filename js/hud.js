@@ -36,6 +36,14 @@
           spireBtn.innerHTML = `${sLabel}<span class="kh">R</span>`;
         }
       }
+      const condBtn = document.getElementById('btn-condenser');
+      if (condBtn) {
+        const cLabel = `🔭 ${(state.condensers || []).length}/${MAX_CONDENSERS} ·${CONDENSER_COST.food}🌾 `;
+        if (condBtn.dataset.label !== cLabel) {
+          condBtn.dataset.label = cLabel;
+          condBtn.innerHTML = `${cLabel}<span class="kh">Y</span>`;
+        }
+      }
 
       const shortBirth = state.birthStatus
         ? (state.birthStatus.startsWith('colony full') ? 'Full'
