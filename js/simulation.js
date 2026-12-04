@@ -1055,6 +1055,7 @@ function update(dt) {
   updateCondensers(dt);
   if (typeof updateSundials === "function") updateSundials(dt);
   if (typeof updatePhoenixAndBoxes === "function") updatePhoenixAndBoxes(dt);
+  if (typeof updateFairyAndStatue === "function") updateFairyAndStatue(dt);
   updateWitchCycle(dt);
 
   // 9. Game Over Checks

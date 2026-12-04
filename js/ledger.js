@@ -60,6 +60,7 @@
     else if (/placeSpireAt/i.test(name)) reason = TOOL_LABEL.spire;
     else if (/placeCondenserAt/i.test(name)) reason = TOOL_LABEL.condenser;
     else if (/placeSundialAt/i.test(name)) reason = TOOL_LABEL.sundial;
+    else if (/installFairyInput/i.test(name)) reason = "🌙 Charged Moon for Fairy Statue";
     else if (/tradeGold/i.test(name)) reason = "🪙 Gold trade-in (+20🌾 +10🧱, heal all)";
     else if (/digger/i.test(name)) reason = "👷 Auto-Digger assignment";
     else if (/click|place|build|tool|pointer|input|handle|mouse|touch/i.test(name) && TOOL_LABEL[state.tool])

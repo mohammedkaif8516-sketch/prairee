@@ -200,6 +200,11 @@ function initGame(skipTutorial = false) {
     phoenix: null,
     phoenixTimer: 50,
     goldBoxes: [],
+    fairy: null,
+    fairyStatue: null,
+    fairyStatueDrag: null,
+    fairySpawnedThisDome: false,
+    moonChargedNight: -1,
     sanctuary: { nextAt: SANCT_PERIOD, left: 0 },
       witchCycle: {
       cycleDeaths: 0,
