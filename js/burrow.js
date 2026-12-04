@@ -892,10 +892,12 @@ if (witchEraBusy()) {
       if (state.stats) state.stats.alarms = (state.stats.alarms || 0) + 1;
       gain(5, 1);
       const foodBonus = scaled(2);
+      const dirtBonus = scaled(1);
       state.food += foodBonus;
+      state.dirt += dirtBonus;
       state.townPopulation += 5;
 
-      addPopup(`🗼 RADAR ALARM: ${species.toUpperCase()}! +${foodBonus}🌾`, sx, sy - 18, '#fde047');
+      addPopup(`🗼 RADAR ALARM: ${species.toUpperCase()}! +${foodBonus}🌾 +${dirtBonus}🧱`, sx, sy - 18, '#fde047');
     }
 
     function updateSpires(dt) {
@@ -1483,12 +1485,14 @@ if (witchEraBusy()) {
         gain(isDoubleTap ? 10 : 5, isDoubleTap ? 2 : 1);
         if (state.tutorial) state.tutorial.alarmedCount += 1;
         const foodBonus = scaled(isDoubleTap ? 5 : 2);
+        const dirtBonus = scaled(isDoubleTap ? 2 : 1);
         state.food += foodBonus;
+        state.dirt += dirtBonus;
         state.townPopulation += isDoubleTap ? 14 : 5;
 
         const label = isDoubleTap
-          ? `🎯 CRITICAL CALL: ${species.toUpperCase()} (${matching[0].trait})! +${foodBonus}🌾`
-          : `📣 ${species.toUpperCase()}! Pups dive to burrow! +${foodBonus}🌾`;
+          ? `🎯 CRITICAL CALL: ${species.toUpperCase()} (${matching[0].trait})! +${foodBonus}🌾 +${dirtBonus}🧱`
+          : `📣 ${species.toUpperCase()}! Pups dive! +${foodBonus}🌾 +${dirtBonus}🧱`;
         addPopup(label, sx, sy - 22, isDoubleTap ? '#fde047' : '#86efac');
       } else {
         sfx.playAlarm(species, false);

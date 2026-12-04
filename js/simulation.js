@@ -205,6 +205,9 @@ function update(dt) {
     } else {
       state.stats.storms += 1;
       gain(10, 2);
+      const siltGain = scaled(4);
+      state.dirt += siltGain;
+      addPopup(`🧱 Storm cleared! +${siltGain}🧱 washed-in dirt`, layout.width * 0.5, 86, "#fcd34d");
       const hadPlugged = state.entrances.some((e) => e.plugged);
       state.entrances.forEach((e) => {
         e.plugged = false;
@@ -386,9 +389,11 @@ function update(dt) {
     if (state.compostTimer >= 20) {
       state.compostTimer = 0;
       const compostGain = Math.max(2, Math.round(2 * rooms.toiletEff));
+      const dirtCompost = Math.max(1, Math.round(rooms.toiletEff));
       state.food += compostGain;
+      state.dirt += dirtCompost;
       addPopup(
-        `♻️ Toilet Compost +${compostGain}🌾`,
+        `♻️ Toilet Compost +${compostGain}🌾 +${dirtCompost}🧱`,
         layout.width * 0.5,
         layout.gridTop + 26,
         "#6ee7b7",
@@ -601,6 +606,9 @@ function update(dt) {
           dog.x = pick.c + 0.5;
           dog.y = pick.r + 0.5;
           if (state.view === "burrow") sfx.playDig();
+        } else {
+          // Burrow fully dug: diggers still scrape & reinforce walls for +1 dirt
+          state.dirt += scaled(1);
         }
       }
       return;
