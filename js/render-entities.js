@@ -84,25 +84,45 @@
       const p = Math.max(0, Math.min(1, 1 - dog.sick / SICK_MAX));
       return { p, stage: p < 0.25 ? 0 : p < 0.5 ? 1 : p < 0.75 ? 2 : 3 };
     }
+    function drawYellowHeart(cx, cy, size, filled) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.beginPath();
+      ctx.moveTo(0, size * 0.35);
+      ctx.bezierCurveTo(-size, -size * 0.35, -size * 0.55, -size * 1.05, 0, -size * 0.35);
+      ctx.bezierCurveTo(size * 0.55, -size * 1.05, size, -size * 0.35, 0, size * 0.35);
+      ctx.closePath();
+      ctx.fillStyle = filled ? '#facc15' : 'rgba(15, 23, 42, 0.55)';
+      ctx.fill();
+      ctx.strokeStyle = filled ? '#854d0e' : 'rgba(250, 204, 21, 0.35)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function drawHealBadge(x, y, dog) {
       const { stage } = healStage(dog);
       const by = y - 28 + Math.sin(state.time * 4 + dog.id * 9) * 1.5;
+      const lifeLeft = dog.sickLife === undefined ? 13 : dog.sickLife;
+      const heartsLeft = Math.max(0, Math.min(3, Math.ceil((lifeLeft / 13) * 3)));
+      const heartY = stage === 0 ? by : by - 14;
+      const urgentPulse = heartsLeft === 1 && !dog.healing ? 0.55 + 0.45 * Math.sin(state.time * 12) : 1;
+
       ctx.save();
       ctx.fillStyle = stage === 0 ? 'rgba(250, 204, 21, 0.26)' : 'rgba(74, 222, 128, 0.26)';
       ctx.beginPath();
       ctx.arc(x, y - 6, 14, 0, Math.PI * 2);
       ctx.fill();
-      if (stage === 0) {
-        const pulse = dog.healing ? 1 : 0.75 + 0.25 * Math.sin(state.time * 6 + dog.id * 5);
-        ctx.globalAlpha = pulse;
-        ctx.fillStyle = '#facc15';
-        ctx.strokeStyle = '#854d0e';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(x, by, 6.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      } else {
+
+      // 3 Yellow Hearts (3 -> 2 -> 1 over 13s; pauses while healing)
+      ctx.save();
+      ctx.globalAlpha = urgentPulse;
+      for (let i = 0; i < 3; i++) {
+        drawYellowHeart(x + (i - 1) * 10, heartY, 4.6, i < heartsLeft);
+      }
+      ctx.restore();
+
+      if (stage > 0) {
         const w = 36, h = 14;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
         ctx.beginPath();

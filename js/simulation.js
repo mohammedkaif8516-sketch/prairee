@@ -667,6 +667,7 @@ function update(dt) {
     if (dog.role === "sentinel") return;
     if (dog.sick > 0) {
       sickTotal++;
+      if (dog.sickLife === undefined) dog.sickLife = 13;
       state.hygiene = Math.max(20, state.hygiene - dt * 0.4);
       const underground = dog.y > 1.0 && dog.lock !== "out";
       if (
@@ -680,16 +681,17 @@ function update(dt) {
             state.food -= cc(4);
             dog.healPaid = true;
             addPopup(
-              "-${cc(4)}🌾 Healing",
+              `-${cc(4)}🌾 Healing`,
               layout.gridLeft + dog.x * layout.tileW,
               layout.gridTop + dog.y * layout.tileH - 16,
               "#fda4af",
             );
           } else {
             dog.healing = false;
+            dog.sickLife = Math.max(0, dog.sickLife - dt);
             if (state.sickToastCd <= 0) {
               state.sickToastCd = 10;
-              toast("🌾 Need ${cc(4)} food per pup to start Hospital healing!", 4000);
+              toast(`🌾 Need ${cc(4)} food per pup to start Hospital healing!`, 2500);
             }
             return;
           }
@@ -704,6 +706,7 @@ function update(dt) {
         if (dog.sick === 0) {
           dog.healing = false;
           dog.healPaid = false;
+          dog.sickLife = undefined;
           sickTotal--;
           addPopup(
             "💚 Pup healed!",
@@ -715,6 +718,7 @@ function update(dt) {
         }
       } else {
         dog.healing = false;
+        dog.sickLife = Math.max(0, dog.sickLife - dt);
       }
       return;
     }
@@ -727,6 +731,7 @@ function update(dt) {
       dog.wet = (dog.wet || 0) + hdt;
       if (dog.wet > 3) {
         dog.sick = 40;
+        dog.sickLife = 13;
         dog.wet = 0;
         if (state.sickToastCd <= 0) {
           state.sickToastCd = 12;
@@ -742,6 +747,22 @@ function update(dt) {
       dog.wet = Math.max(0, (dog.wet || 0) - dt);
     }
   });
+
+  const sickDied = state.dogs.filter((d) => d.sick > 0 && d.sickLife <= 0);
+  if (sickDied.length > 0) {
+    sickDied.forEach((d) => {
+      const dx = layout.gridLeft + d.x * layout.tileW;
+      const dy = d.y < 0 ? layout.surfaceHeight - 20 : layout.gridTop + d.y * layout.tileH - 12;
+      addPopup("💀 Pup died from rain sickness!", dx, dy, "#f87171");
+      recordPupDeath();
+    });
+    state.dogs = state.dogs.filter((d) => !(d.sick > 0 && d.sickLife <= 0));
+    state.stats.deaths += sickDied.length;
+    state.streak = 0;
+    sfx.playDanger();
+    toast(`💀 ${sickDied.length} sick pup${sickDied.length > 1 ? "s" : ""} died untreated!`, 2500);
+    sickTotal = Math.max(0, sickTotal - sickDied.length);
+  }
 
   if (sickTotal === 0) {
     state.healOrder = false;
@@ -1090,6 +1111,7 @@ function tradeGold() {
   state.dogs.forEach((d) => {
     d.life = 100;
     d.sick = 0;
+    d.sickLife = undefined;
     d.healPaid = false;
   });
   sfx.playBuild();

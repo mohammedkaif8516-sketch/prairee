@@ -258,7 +258,7 @@
     // ============================================================================
     const SAVE_KEY = 'prairieWatchEndless_save_v1';
     const BEST_KEY = 'prairieWatchEndless_bestDay';
-    const TRANSIENT_KEYS = new Set(['popups', 'particles', 'sonarRings', 'airParticles', 'ambientMotes', 'hoverPos', 'rainDrops', 'drag', 'predators', 'lastAlarm', 'arrows', 'shoo', 'treeDrag', 'spireDrag', 'condenserDrag', 'sundialDrag', 'phoenix', 'goldBoxes', 'tileLoad', 'witchCycle']);
+    const TRANSIENT_KEYS = new Set(['popups', 'particles', 'sonarRings', 'airParticles', 'ambientMotes', 'hoverPos', 'rainDrops', 'drag', 'predators', 'lastAlarm', 'arrows', 'shoo', 'treeDrag', 'spireDrag', 'condenserDrag', 'sundialDrag', 'phoenix', 'goldBoxes', 'tileLoad', 'witchCycle', 'goalsHtml']);
 
     function lsGet(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
     function lsSet(key, val) { try { window.localStorage.setItem(key, val); return true; } catch (e) { return false; } }
@@ -335,6 +335,7 @@ if (typeof data.townGoal === 'number' && data.townGoal > 0) TOWN_GOAL = data.tow
 
         setGameView(state.view === 'town' ? 'town' : 'burrow');
         selectTool(state.tool || 'dig');
+        state.goalsHtml = '';
         syncPauseUI();
         updateHUD();
         updateObjectivesUI();
