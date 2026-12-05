@@ -77,6 +77,7 @@ function prismDropValid(r, c, room) {
 
 function placePrismAt(r, c) {
   if (!state || r < 0 || r >= ROWS || c < 0 || c >= COLS) return false;
+  if (state.tool && state.tool !== "prism" && state.mode && state.mode !== "prism") return false;
   if (!isDeep3mRow(r)) {
     toast("💎 Prism-Shard Piercer must be built at 3m depth (bottom row)!", 2500);
     return false;
@@ -768,6 +769,7 @@ function openPrismMenu(clientX, clientY, room) {
       if (placed && state) {
         state.tool = "dig";
         state.mode = "dig";
+        syncPrismButton();
       }
     }
   }, true);
@@ -876,6 +878,18 @@ function openPrismMenu(clientX, clientY, room) {
     syncPrismButton();
   }
 
+  function clearPrismIfOtherTool(el) {
+    if (!state || !el) return;
+    const t = el.dataset && el.dataset.tool;
+    if (t && t !== "prism") {
+      if (state.tool === "prism") state.tool = t;
+      if (state.mode === "prism") state.mode = t;
+    } else if (el.id && el.id !== "btn-prism") {
+      if (state.tool === "prism") state.tool = "dig";
+      if (state.mode === "prism") state.mode = "dig";
+    }
+  }
+
   window.addEventListener("DOMContentLoaded", () => {
     const btn = document.getElementById("btn-prism");
     if (btn) {
@@ -885,6 +899,11 @@ function openPrismMenu(clientX, clientY, room) {
         selectPrismTool();
       }, true);
     }
+    document.querySelectorAll("#bottom-bar .game-btn").forEach((el) => {
+      if (el.id === "btn-prism") return;
+      el.addEventListener("pointerdown", () => clearPrismIfOtherTool(el), true);
+      el.addEventListener("click", () => clearPrismIfOtherTool(el), true);
+    });
     syncPrismButton();
   });
 
