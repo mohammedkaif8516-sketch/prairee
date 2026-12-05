@@ -844,9 +844,11 @@ function update(dt) {
     if (d.role !== "forager") return;
     if (d.life === undefined) d.life = 100;
     if (state.sealed && d.lock === "in") {
+      const larderSave = typeof getLarderEnduranceBonus === "function" ? getLarderEnduranceBonus() : 0;
+      const graceSec = 15 + larderSave * 24;
       d.lockedFor = (d.lockedFor || 0) + dt;
-      if (d.lockedFor > 15) {
-        d.life -= dt * 2.5;
+      if (d.lockedFor > graceSec) {
+        d.life -= dt * 2.5 * Math.max(0.2, 1 - larderSave);
         hungryCount++;
       }
     } else {
@@ -1056,6 +1058,7 @@ function update(dt) {
   if (typeof updateSundials === "function") updateSundials(dt);
   if (typeof updatePhoenixAndBoxes === "function") updatePhoenixAndBoxes(dt);
   if (typeof updateFairyAndStatue === "function") updateFairyAndStatue(dt);
+  if (typeof updateLarders === "function") updateLarders(dt);
   updateWitchCycle(dt);
 
   // 9. Game Over Checks

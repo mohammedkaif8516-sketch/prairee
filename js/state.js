@@ -205,6 +205,7 @@ function initGame(skipTutorial = false) {
     fairyStatueDrag: null,
     fairySpawnedThisDome: false,
     moonChargedNight: -1,
+    larders: [],
     sanctuary: { nextAt: SANCT_PERIOD, left: 0 },
       witchCycle: {
       cycleDeaths: 0,
