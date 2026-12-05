@@ -764,7 +764,11 @@ function openPrismMenu(clientX, clientY, room) {
       e.preventDefault();
       e.stopImmediatePropagation();
       closeRoomMenu();
-      placePrismAt(cell.row, cell.col);
+      const placed = placePrismAt(cell.row, cell.col);
+      if (placed && state) {
+        state.tool = "dig";
+        state.mode = "dig";
+      }
     }
   }, true);
 
