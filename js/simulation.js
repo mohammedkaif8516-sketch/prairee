@@ -2729,6 +2729,548 @@ w.phase += wdt * 2.6;
   });
   wc.fx = wc.fx.filter((f) => f.t < f.dur);
 }
+// ============================================================================
+// DARK WITCH BODY (v2, devilish)
+// Draws: bat wings, barbed tail, charred ember broom, tattered cloak, hooved
+// legs, clawed arms + wand, hellfire orbs, horned/fanged face and a crooked hat.
+//
+// Call it inside drawWitchAndGhosts, right after the first `ctx.scale(dir, 1);`
+// (the one before "// broom (bristles flutter)"), in place of all the old
+// broom / cloak / arms / orbs / head / hat code.
+//
+//     drawWitchBody(w, t, cast, ap);
+//
+// Hand positions come from witchHandPositions(w), so summoning beams and the
+// sky-strike ribbon still start at her hands.
+// ============================================================================
+function drawWitchBody(w, t, cast, ap) {
+  const hit = (w.hitFlash || 0) > 0;
+  const dir = w.dir || 1;
+  const flap = Math.sin(t * 3.5) * 2.2;     // cloak flap (same rate as before)
+  const beat = Math.sin(t * 5.2);           // wing beat
+  const flick = Math.sin(t * 8) * 1.4;      // bristle flutter
+  const sw = Math.sin(t * 4.1) * 1.5;       // hair sway
+  const pulse = 0.8 + 0.2 * Math.sin(t * 6);
+
+  const hands = witchHandPositions(w);
+  const hL = { x: (hands[0].x - w.x) * dir, y: hands[0].y - w.y };
+  const hR = { x: (hands[1].x - w.x) * dir, y: hands[1].y - w.y };
+
+  const SK = hit ? "#ffffff" : "#cdb4db";
+  const SK_SH = hit ? "#f1f5f9" : "#9f7fb8";
+  const INK = "#12031a";
+
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // ---- 1. Leathery bat wings (behind everything) ---------------------------
+  const batWing = (sx, sy, sc, rot, a) => {
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(rot);
+    ctx.scale(sc, sc);
+    ctx.globalAlpha *= a;
+    const W = [-13, -17], T1 = [-25, -27], T2 = [-31, -12], T3 = [-24, -1], B = [-5, 7];
+    const mg = ctx.createLinearGradient(0, 0, -30, -12);
+    mg.addColorStop(0, hit ? "#fecdd3" : "#7f1d3a");
+    mg.addColorStop(1, hit ? "#e9d5ff" : "#1e0a2e");
+    ctx.fillStyle = mg;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(W[0], W[1]);
+    ctx.lineTo(T1[0], T1[1]);
+    ctx.quadraticCurveTo(-21, -18, T2[0], T2[1]);
+    ctx.quadraticCurveTo(-23, -7, T3[0], T3[1]);
+    ctx.quadraticCurveTo(-15, 2, B[0], B[1]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Wing bones
+    ctx.strokeStyle = "#0a0210";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(W[0], W[1]);
+    ctx.moveTo(W[0], W[1]); ctx.lineTo(T1[0], T1[1]);
+    ctx.moveTo(W[0], W[1]); ctx.lineTo(T2[0], T2[1]);
+    ctx.moveTo(W[0], W[1]); ctx.lineTo(T3[0], T3[1]);
+    ctx.stroke();
+    // Wrist claw
+    ctx.fillStyle = "#0a0210";
+    ctx.beginPath();
+    ctx.moveTo(W[0] - 1.2, W[1] - 1);
+    ctx.lineTo(W[0] + 0.5, W[1] - 5.5);
+    ctx.lineTo(W[0] + 1.6, W[1] - 0.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  };
+  batWing(-1.5, -5, 0.78, 0.22 + beat * 0.25, 0.7);
+  batWing(-2.5, -4, 1.0, beat * 0.28, 0.95);
+
+  // ---- 2. Barbed devil tail ------------------------------------------------
+  const ts = Math.sin(t * 3.1);
+  const tex = -23 + ts * 1.5;
+  const tey = 5 + Math.cos(t * 2.7) * 2;
+  const tailPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-4, 5);
+    ctx.bezierCurveTo(-12, 10 + ts * 2, -24, 16, tex, tey);
+  };
+  ctx.strokeStyle = "#2a0614";
+  ctx.lineWidth = 2.8;
+  tailPath();
+  ctx.stroke();
+  ctx.strokeStyle = hit ? "#ffffff" : "#be123c";
+  ctx.lineWidth = 1.1;
+  tailPath();
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(tex, tey);
+  ctx.rotate(-0.5 + ts * 0.25);
+  ctx.fillStyle = hit ? "#ffffff" : "#be123c";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-2.6, -2.8);
+  ctx.lineTo(0, -6.4);
+  ctx.lineTo(2.6, -2.8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // ---- 3. Charred broom with ember binding and burning bristles ------------
+  ctx.strokeStyle = "#241008";
+  ctx.lineWidth = 3.6;
+  ctx.beginPath();
+  ctx.moveTo(-22, 10);
+  ctx.lineTo(19, 6);
+  ctx.stroke();
+  ctx.strokeStyle = "#5b2a14";
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(-21, 9.1);
+  ctx.lineTo(18, 5.2);
+  ctx.stroke();
+  ctx.fillStyle = "#120804";
+  ctx.beginPath();
+  ctx.arc(-6, 8.7, 1.1, 0, Math.PI * 2);
+  ctx.arc(8, 7.1, 1.0, 0, Math.PI * 2);
+  ctx.fill();
+  // Sharpened tip
+  ctx.fillStyle = "#241008";
+  ctx.beginPath();
+  ctx.moveTo(18, 4.4);
+  ctx.lineTo(24, 5.7);
+  ctx.lineTo(18, 7.6);
+  ctx.closePath();
+  ctx.fill();
+  // Ember binding ring
+  const bind = ctx.createRadialGradient(-18.5, 9.6, 0.5, -18.5, 9.6, 7);
+  bind.addColorStop(0, `rgba(239,68,68,${0.5 * pulse})`);
+  bind.addColorStop(1, "rgba(239,68,68,0)");
+  ctx.fillStyle = bind;
+  ctx.beginPath();
+  ctx.arc(-18.5, 9.6, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#b91c1c";
+  ctx.fillRect(-19.8, 7.8, 2.6, 4.2);
+  ctx.fillStyle = "#fb923c";
+  ctx.fillRect(-19.8, 9.2, 2.6, 0.8);
+  // Charred bristles
+  ctx.fillStyle = "#1c1917";
+  ctx.beginPath();
+  ctx.moveTo(-21, 10);
+  ctx.lineTo(-31, 5.5 + flick);
+  ctx.lineTo(-28, 10.2);
+  ctx.lineTo(-33, 9.6);
+  ctx.lineTo(-28.5, 11.4);
+  ctx.lineTo(-32, 14.5 - flick);
+  ctx.lineTo(-21, 11.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#44403c";
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.moveTo(-21, 10.4); ctx.lineTo(-31, 5.5 + flick);
+  ctx.moveTo(-21, 10.8); ctx.lineTo(-33, 9.6);
+  ctx.moveTo(-21, 11.2); ctx.lineTo(-32, 14.5 - flick);
+  ctx.stroke();
+  // Flames licking off the bristle tips
+  const flameBase = [[-31, 5.5 + flick], [-33, 9.6], [-32, 14.5 - flick]];
+  flameBase.forEach(([bx, by], i) => {
+    const len = 6 + Math.sin(t * 10 + i * 2) * 2.2;
+    ctx.fillStyle = "rgba(249,115,22,0.85)";
+    ctx.beginPath();
+    ctx.moveTo(bx, by - 1.5);
+    ctx.quadraticCurveTo(bx - len * 0.6, by - 2.6, bx - len, by + Math.sin(t * 9 + i) * 1.5);
+    ctx.quadraticCurveTo(bx - len * 0.6, by + 2, bx, by + 1.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(253,224,71,0.9)";
+    ctx.beginPath();
+    ctx.moveTo(bx, by - 0.7);
+    ctx.quadraticCurveTo(bx - len * 0.35, by - 1.2, bx - len * 0.6, by);
+    ctx.quadraticCurveTo(bx - len * 0.35, by + 1, bx, by + 0.7);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  // ---- 4. Dangling legs with cloven hooves ---------------------------------
+  const legs = [
+    [-3, 10.5, -4.5 + flap * 0.4, 16.2],
+    [1, 10.5, 2.4 - flap * 0.4, 15.6],
+  ];
+  ctx.strokeStyle = "#2b1038";
+  ctx.lineWidth = 1.7;
+  legs.forEach(([lx, ly, fx, fy]) => {
+    ctx.beginPath();
+    ctx.moveTo(lx, ly);
+    ctx.lineTo(fx, fy);
+    ctx.stroke();
+  });
+  legs.forEach(([, , fx, fy]) => {
+    ctx.fillStyle = "#0f0610";
+    ctx.beginPath();
+    ctx.ellipse(fx + 0.5, fy + 0.8, 2.0, 1.5, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#be123c";
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(fx + 0.5, fy - 0.2);
+    ctx.lineTo(fx + 0.5, fy + 2.0);
+    ctx.stroke();
+  });
+
+  // ---- 5. Wild spiky hair streaming behind the head ------------------------
+  ctx.fillStyle = "#1a0626";
+  ctx.strokeStyle = "rgba(190,18,60,0.7)";
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.moveTo(-1, -13.5);
+  ctx.lineTo(-8 - sw, -14.8);
+  ctx.lineTo(-5, -12.2);
+  ctx.lineTo(-12 - sw * 1.3, -10);
+  ctx.lineTo(-6, -9.2);
+  ctx.lineTo(-13.5 - sw * 1.6, -5.2);
+  ctx.lineTo(-5, -6.8);
+  ctx.lineTo(-3, -6);
+  ctx.lineTo(0, -8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // ---- 6. Tattered cloak ---------------------------------------------------
+  const hemEdge = -9 - flap * 1.4;
+  const cloakPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-5, -5);
+    ctx.quadraticCurveTo(-11 - flap, 4, hemEdge, 11);
+    ctx.lineTo(-7.5, 8.6);
+    ctx.lineTo(-6.3, 12.8);
+    ctx.lineTo(-4, 9.2);
+    ctx.lineTo(-2.4, 13.6);
+    ctx.lineTo(0, 9.6);
+    ctx.lineTo(2, 13);
+    ctx.lineTo(4, 9.4);
+    ctx.lineTo(6, 11);
+    ctx.quadraticCurveTo(7.5, 1, 4, -5);
+    ctx.closePath();
+  };
+  // Crimson lining peeking at the flapping back edge
+  ctx.fillStyle = hit ? "#fecdd3" : "#9f1239";
+  ctx.beginPath();
+  ctx.moveTo(-5, -4.5);
+  ctx.quadraticCurveTo(-13 - flap * 1.3, 4, hemEdge - 2.4, 12.4);
+  ctx.lineTo(-6, 9);
+  ctx.closePath();
+  ctx.fill();
+  // Spiked collar behind the neck
+  ctx.fillStyle = "#1a0626";
+  ctx.beginPath();
+  ctx.moveTo(-4, -5.5);
+  ctx.lineTo(-9.5, -14.5);
+  ctx.lineTo(-1.2, -8);
+  ctx.closePath();
+  ctx.fill();
+  // Main cloak
+  const cloakGrad = ctx.createLinearGradient(0, -6, -6, 12);
+  cloakGrad.addColorStop(0, hit ? "#ffffff" : "#2b0a3d");
+  cloakGrad.addColorStop(1, "#12031a");
+  ctx.fillStyle = cloakGrad;
+  cloakPath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(190,18,60,0.65)";
+  ctx.lineWidth = 0.8;
+  cloakPath();
+  ctx.stroke();
+  // Torn fold lines
+  ctx.strokeStyle = "rgba(0,0,0,0.45)";
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(-1, -2); ctx.lineTo(-3.4, 9);
+  ctx.moveTo(2, -2); ctx.lineTo(1.6, 9.5);
+  ctx.stroke();
+
+  // ---- 7. Clawed arms ------------------------------------------------------
+  const arm = (sx, sy, h) => {
+    ctx.strokeStyle = "#2b0a3d";
+    ctx.lineWidth = 2.6; // sleeve
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + (h.x - sx) * 0.62, sy + (h.y - sy) * 0.62);
+    ctx.stroke();
+    ctx.strokeStyle = SK_SH; // bony forearm
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(sx + (h.x - sx) * 0.55, sy + (h.y - sy) * 0.55);
+    ctx.lineTo(h.x, h.y);
+    ctx.stroke();
+    ctx.fillStyle = SK;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+    // Three black talons
+    const ang = Math.atan2(h.y - sy, h.x - sx);
+    ctx.fillStyle = "#0a0210";
+    [-0.6, 0, 0.6].forEach((o) => {
+      const a = ang + o;
+      const bx = h.x + Math.cos(a) * 1.4;
+      const by = h.y + Math.sin(a) * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(bx + Math.cos(a + 1.57) * 0.7, by + Math.sin(a + 1.57) * 0.7);
+      ctx.lineTo(h.x + Math.cos(a) * 4.6, h.y + Math.sin(a) * 4.6);
+      ctx.lineTo(bx + Math.cos(a - 1.57) * 0.7, by + Math.sin(a - 1.57) * 0.7);
+      ctx.closePath();
+      ctx.fill();
+    });
+  };
+  arm(-1, -3, hL);
+  arm(3, -3, hR);
+
+  // Twisted wand with a blood-red crystal
+  const wtx = hR.x + 5;
+  const wty = hR.y - 6 - cast * 3;
+  ctx.strokeStyle = "#0a0210";
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(hR.x, hR.y);
+  ctx.quadraticCurveTo(hR.x + 3.6, hR.y - 1.2, wtx, wty);
+  ctx.stroke();
+  ctx.strokeStyle = "#7f1d3a";
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(hR.x, hR.y);
+  ctx.quadraticCurveTo(hR.x + 3.6, hR.y - 1.2, wtx, wty);
+  ctx.stroke();
+  const wg = ctx.createRadialGradient(wtx, wty, 0, wtx, wty, 5.5);
+  wg.addColorStop(0, `rgba(251,113,133,${0.55 * pulse})`);
+  wg.addColorStop(1, "rgba(244,63,94,0)");
+  ctx.fillStyle = wg;
+  ctx.beginPath();
+  ctx.arc(wtx, wty, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fb7185";
+  ctx.beginPath();
+  ctx.moveTo(wtx, wty - 2.6);
+  ctx.lineTo(wtx + 1.5, wty);
+  ctx.lineTo(wtx, wty + 2.6);
+  ctx.lineTo(wtx - 1.5, wty);
+  ctx.closePath();
+  ctx.fill();
+
+  // ---- 8. Hellfire orbs + swirling embers ----------------------------------
+  [hL, hR].forEach((h, i) => {
+    const og = (4 + cast * 9 + (w.castAnim > 0 ? 4 : 0)) * (0.85 + 0.15 * Math.sin(t * 9 + i));
+    const hg = ctx.createRadialGradient(h.x, h.y - 2, 0.5, h.x, h.y - 2, og);
+    hg.addColorStop(0, "rgba(255,255,255,0.85)");
+    hg.addColorStop(0.4, "rgba(244,63,94,0.55)");
+    hg.addColorStop(1, "rgba(88,28,135,0)");
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y - 2, og, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  if (cast > 0.1) {
+    ctx.save();
+    for (let k = 0; k < 8; k++) {
+      const a = t * 3 + k * 0.785;
+      const rr = 9 + (k % 3) * 3;
+      const h = k % 2 ? hR : hL;
+      ctx.globalAlpha = cast * 0.7 * ap;
+      ctx.fillStyle = k % 2 ? "#fb923c" : "#f43f5e";
+      ctx.beginPath();
+      ctx.arc(h.x + Math.cos(a) * rr, h.y - 2 + Math.sin(a) * rr * 0.6, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ---- 9. Head: horns, face, hat -------------------------------------------
+  // Curved horns (drawn first so the hat brim overlaps their roots)
+  const hornG = ctx.createLinearGradient(-4, -13, -9, -24);
+  hornG.addColorStop(0, "#1c0a16");
+  hornG.addColorStop(0.7, "#7f1d1d");
+  hornG.addColorStop(1, "#f87171");
+  ctx.fillStyle = hornG;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.moveTo(-4.4, -12.6);
+  ctx.quadraticCurveTo(-12, -15.5, -8.8, -23.5);
+  ctx.quadraticCurveTo(-8.6, -17.5, -1.8, -13.6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  const hornG2 = ctx.createLinearGradient(6, -13, 11, -23);
+  hornG2.addColorStop(0, "#1c0a16");
+  hornG2.addColorStop(0.7, "#7f1d1d");
+  hornG2.addColorStop(1, "#f87171");
+  ctx.fillStyle = hornG2;
+  ctx.beginPath();
+  ctx.moveTo(6.0, -13.4);
+  ctx.quadraticCurveTo(14, -15, 11.4, -22.6);
+  ctx.quadraticCurveTo(10, -17, 3.6, -13.0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Gaunt head
+  const headG = ctx.createRadialGradient(3, -10.5, 0.5, 2, -9.5, 5.2);
+  headG.addColorStop(0, hit ? "#ffffff" : "#e4d3f0");
+  headG.addColorStop(1, SK_SH);
+  ctx.fillStyle = headG;
+  ctx.beginPath();
+  ctx.arc(2, -9.5, 4.8, 0, Math.PI * 2);
+  ctx.fill();
+  // Pointed chin spike
+  ctx.fillStyle = SK_SH;
+  ctx.beginPath();
+  ctx.moveTo(3.2, -5.2);
+  ctx.lineTo(4.6, -2.6);
+  ctx.lineTo(5.6, -5.4);
+  ctx.closePath();
+  ctx.fill();
+  // Hollow cheek
+  ctx.strokeStyle = "rgba(60,20,90,0.4)";
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.arc(3.2, -7.4, 2.6, 0.3, 1.6);
+  ctx.stroke();
+  // Pointed ear
+  ctx.fillStyle = SK;
+  ctx.beginPath();
+  ctx.moveTo(-2.2, -11);
+  ctx.lineTo(-8.4, -13.4);
+  ctx.lineTo(-2.4, -8);
+  ctx.closePath();
+  ctx.fill();
+  // Long hooked nose
+  ctx.fillStyle = SK;
+  ctx.strokeStyle = SK_SH;
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.moveTo(5.0, -11.2);
+  ctx.quadraticCurveTo(11.6, -9.6, 9.8, -6.6);
+  ctx.quadraticCurveTo(8.2, -7.6, 6.0, -7.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Brim shadow across the upper face
+  const shade = ctx.createLinearGradient(0, -14.5, 0, -8.5);
+  shade.addColorStop(0, "rgba(10,2,18,0.6)");
+  shade.addColorStop(1, "rgba(10,2,18,0)");
+  ctx.fillStyle = shade;
+  ctx.beginPath();
+  ctx.arc(2, -9.5, 4.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glowing slit eye + angry brow
+  const eyeCol = cast > 0.3 ? "#fde047" : "#ef4444";
+  const eg = ctx.createRadialGradient(4.2, -10.2, 0, 4.2, -10.2, 4.2);
+  eg.addColorStop(0, cast > 0.3 ? "rgba(253,224,71,0.65)" : "rgba(239,68,68,0.6)");
+  eg.addColorStop(1, "rgba(239,68,68,0)");
+  ctx.fillStyle = eg;
+  ctx.beginPath();
+  ctx.arc(4.2, -10.2, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = eyeCol;
+  ctx.beginPath();
+  ctx.ellipse(4.2, -10.2, 1.8, 1.0, 0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.ellipse(4.3, -10.2, 0.35, 0.95, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(3.7, -10.55, 0.28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(2.0, -12.5);
+  ctx.lineTo(6.0, -11.1);
+  ctx.stroke();
+
+  // Wicked grin with fangs (opens wider while casting)
+  const mOpen = cast > 0.3 ? 1.6 : 0.5;
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.moveTo(1.6, -6.8);
+  ctx.quadraticCurveTo(4.6, -6.4, 7.6, -7.2);
+  ctx.quadraticCurveTo(4.8, -3.6 - mOpen, 1.6, -6.8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(2.8, -6.7); ctx.lineTo(3.6, -6.6); ctx.lineTo(3.1, -5.1);
+  ctx.moveTo(5.2, -6.9); ctx.lineTo(6.1, -6.9); ctx.lineTo(5.7, -5.2);
+  ctx.fill();
+
+  // Crooked, tattered hat with a bent tip
+  const wob = Math.sin(t * 4) * 0.8;
+  ctx.fillStyle = "#12031a";
+  ctx.strokeStyle = "rgba(190,18,60,0.7)";
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.ellipse(1, -13, 10.5, 2.4, -0.06, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  const hatG = ctx.createLinearGradient(0, -29, 0, -13);
+  hatG.addColorStop(0, "#0c0212");
+  hatG.addColorStop(1, "#2a0b3f");
+  ctx.fillStyle = hatG;
+  ctx.beginPath();
+  ctx.moveTo(-6, -13);
+  ctx.quadraticCurveTo(-3.5, -20, -0.5, -25.5);
+  ctx.quadraticCurveTo(-3, -28.5 + wob, -8.5, -28 + wob); // tip curls backward
+  ctx.quadraticCurveTo(4.6, -23, 7.5, -13);
+  ctx.closePath();
+  ctx.fill();
+  // Crimson band
+  ctx.fillStyle = "#9f1239";
+  ctx.fillRect(-5.2, -15.6, 12.2, 2.2);
+  // Inverted pentagram buckle
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI / 2 + (i * 4 * Math.PI) / 5;
+    const px = 2.4 + Math.cos(a) * 1.5;
+    const py = -14.5 + Math.sin(a) * 1.5;
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+  ctx.stroke();
+
+  ctx.restore();
+}
 
 function drawWitchAndGhosts() {
   const wc = state && state.witchCycle;
@@ -2806,7 +3348,6 @@ function drawWitchAndGhosts() {
     });
   }
 
-  // ---- 3-second Sky Strike Channeling Telegraph ----
   // ---- 3-second Sky Strike Channeling Telegraph ----
   if (wc.witch && wc.lockTarget && wc.summonDone) {
     const lt = wc.lockTarget;
@@ -3141,6 +3682,7 @@ function drawWitchAndGhosts() {
     ctx.translate(w.x, w.y);
     ctx.rotate(w.tilt || 0);
 
+    // Aura glow behind the witch
     const auraR = (32 + cast * 16) * pulse;
     const aura = ctx.createRadialGradient(0, -4, 3, 0, -4, auraR);
     aura.addColorStop(
@@ -3157,126 +3699,7 @@ function drawWitchAndGhosts() {
     ctx.fill();
 
     ctx.scale(dir, 1);
-
-    // broom (bristles flutter)
-    ctx.strokeStyle = "#78350f";
-    ctx.lineWidth = 3.4;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(-22, 10);
-    ctx.lineTo(19, 6);
-    ctx.stroke();
-    ctx.fillStyle = "#fbbf24";
-    ctx.fillRect(-19, 8.2, 2.2, 3.4);
-    const flutter = Math.sin(t * 8) * 1.4;
-    ctx.fillStyle = "#d97706";
-    ctx.beginPath();
-    ctx.moveTo(-21, 10);
-    ctx.lineTo(-31, 5.5 + flutter);
-    ctx.lineTo(-28, 10.5);
-    ctx.lineTo(-32, 14.5 - flutter);
-    ctx.lineTo(-21, 11.5);
-    ctx.closePath();
-    ctx.fill();
-
-    // cloak with trailing flap
-    const flap = Math.sin(t * 3.5) * 2.2;
-    const cloakGrad = ctx.createLinearGradient(0, -6, -6, 10);
-    cloakGrad.addColorStop(0, w.hitFlash > 0 ? "#ffffff" : "#6b21a8");
-    cloakGrad.addColorStop(1, "#2e1065");
-    ctx.fillStyle = cloakGrad;
-    ctx.beginPath();
-    ctx.moveTo(-5, -5);
-    ctx.quadraticCurveTo(-11 - flap, 4, -9 - flap * 1.4, 11);
-    ctx.lineTo(6, 9);
-    ctx.quadraticCurveTo(7, 1, 4, -5);
-    ctx.closePath();
-    ctx.fill();
-
-    // arms: relaxed -> both raised while casting
-    const hands = witchHandPositions(w);
-    const hL = { x: (hands[0].x - w.x) * dir, y: hands[0].y - w.y };
-    const hR = { x: (hands[1].x - w.x) * dir, y: hands[1].y - w.y };
-    ctx.strokeStyle = "#4c1d95";
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(-1, -3);
-    ctx.lineTo(hL.x, hL.y);
-    ctx.moveTo(3, -3);
-    ctx.lineTo(hR.x, hR.y);
-    ctx.stroke();
-    ctx.fillStyle = "#f3e8ff";
-    [hL, hR].forEach((h) => {
-      ctx.beginPath();
-      ctx.arc(h.x, h.y, 1.8, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    // wand in right hand
-    ctx.strokeStyle = "#f5d0fe";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(hR.x, hR.y);
-    ctx.lineTo(hR.x + 5, hR.y - 6 - cast * 3);
-    ctx.stroke();
-    // glowing orbs in the hands
-    [hL, hR].forEach((h, i) => {
-      const og =
-        (4 + cast * 9 + (w.castAnim > 0 ? 4 : 0)) *
-        (0.85 + 0.15 * Math.sin(t * 9 + i));
-      const hg = ctx.createRadialGradient(h.x, h.y - 2, 0.5, h.x, h.y - 2, og);
-      hg.addColorStop(0, "rgba(255,255,255,0.95)");
-      hg.addColorStop(0.4, "rgba(103,232,249,0.6)");
-      hg.addColorStop(1, "rgba(168,85,247,0)");
-      ctx.fillStyle = hg;
-      ctx.beginPath();
-      ctx.arc(h.x, h.y - 2, og, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    // swirling energy sparks around raised hands
-    if (cast > 0.1) {
-      for (let k = 0; k < 8; k++) {
-        const a = t * 3 + k * 0.785,
-          rr = 9 + (k % 3) * 3;
-        const h = k % 2 ? hR : hL;
-        ctx.globalAlpha = cast * 0.7 * ap;
-        ctx.fillStyle = k % 2 ? "#fde047" : "#e9d5ff";
-        ctx.beginPath();
-        ctx.arc(
-          h.x + Math.cos(a) * rr,
-          h.y - 2 + Math.sin(a) * rr * 0.6,
-          1.2,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
-      }
-      ctx.globalAlpha = ap;
-    }
-
-    // head, eye (glows cyan while casting), hat
-    ctx.fillStyle = w.hitFlash > 0 ? "#ffffff" : "#f3e8ff";
-    ctx.beginPath();
-    ctx.arc(2, -9.5, 4.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = cast > 0.3 ? "#67e8f9" : "#f43f5e";
-    ctx.beginPath();
-    ctx.arc(4.2, -9.8, 1.35 + cast * 0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#2e1065";
-    ctx.beginPath();
-    ctx.ellipse(1, -13, 10.5, 2.4, -0.06, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-6, -13);
-    ctx.quadraticCurveTo(-2, -23, 1, -29 + Math.sin(t * 4) * 0.8);
-    ctx.quadraticCurveTo(5, -21, 7.5, -13);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#c084fc";
-    ctx.fillRect(-5.2, -15.2, 12.2, 2.2);
-    ctx.strokeStyle = "#fde047";
-    ctx.lineWidth = 1.1;
-    ctx.strokeRect(1.5, -15.5, 3, 2.8);
+    drawWitchBody(w, t, cast, ap);
 
     ctx.scale(dir, 1);
     ctx.rotate(-(w.tilt || 0)); // keep the HP bar level and readable
