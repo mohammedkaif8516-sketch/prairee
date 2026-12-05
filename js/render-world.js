@@ -511,6 +511,7 @@
       if (typeof drawLarders === 'function') drawLarders();
       if (typeof drawListeningMonitor === "function") drawListeningMonitor();
       if (typeof drawPrisms === "function") drawPrisms();
+      if (typeof drawFairyBrotherSky === "function") drawFairyBrotherSky();
 
       // --- 3. REALISTIC VECTOR PRAIRIE DOGS ---
       const hasUnalarmedPredator = state.predators.some(p => !p.scared);

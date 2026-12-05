@@ -424,73 +424,40 @@ function _prismDrawReticle(wx, wy, prog, t, u) {
   ctx.restore();
 }
 
-function _prismDrawPlacementPreview(t, w, h, u) {
-  if (!(state.tool === "prism" || state.mode === "prism")) return;
-  if ((state.prisms || []).length >= MAX_PRISMS) return;
-  const r = ROWS - 1;
-
-  ctx.save();
-  // Highlight every eligible tile on the 3m row
-  for (let c = 0; c < COLS; c++) {
-    if (state.grid?.[r]?.[c] !== 1) continue;
-    if (state.rooms?.[r]?.[c]) continue;
-    if (typeof larderAtCell === "function" && larderAtCell(r, c)) continue;
-    const gx = layout.gridLeft + c * w;
-    const gy = layout.gridTop + r * h;
-    ctx.fillStyle = `rgba(103,232,249,${0.05 + 0.04 * Math.sin(t * 3 + c * 0.7)})`;
-    ctx.beginPath();
-    ctx.roundRect(gx + 3, gy + 3, w - 6, h - 6, 7 * u);
-    ctx.fill();
-  }
-
-  if (state.hoverPos && typeof burrowCellAt === "function") {
-    const cell = burrowCellAt(state.hoverPos.x, state.hoverPos.y);
-    if (cell && !prismAtCell(cell.row, cell.col)) {
-      const valid = prismDropValid(cell.row, cell.col, null);
-      const afford = (state.diamonds || 0) >= PRISM_COST.diamonds && (state.gold || 0) >= PRISM_COST.gold;
-      const gx = layout.gridLeft + cell.col * w;
-      const gy = layout.gridTop + cell.row * h;
-      const good = valid && afford;
-      const warn = valid && !afford;
-
-      ctx.fillStyle = good ? "rgba(103,232,249,0.2)" : warn ? "rgba(251,191,36,0.16)" : "rgba(248,113,113,0.16)";
-      ctx.strokeStyle = good ? "rgba(165,243,252,0.95)" : warn ? "rgba(251,191,36,0.85)" : "rgba(248,113,113,0.8)";
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([4, 3]);
-      ctx.lineDashOffset = -t * 12;
-      ctx.beginPath();
-      ctx.roundRect(gx + 3, gy + 3, w - 6, h - 6, 7 * u);
-      ctx.fill();
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      if (valid) {
-        ctx.globalAlpha = 0.75;
-        _prismDrawGem(gx + w / 2, gy + h * 0.46 + Math.sin(t * 3.4) * 2 * u, 8 * u, 14 * u, t * 1.1, 1);
-        ctx.globalAlpha = 1;
-      }
-      const msg = !valid
-        ? (!isDeep3mRow(cell.row) ? "3m ROW ONLY" : state.grid?.[cell.row]?.[cell.col] !== 1 ? "DIG FIRST" : "OCCUPIED")
-        : !afford ? `NEED ${PRISM_COST.diamonds}💎 ${PRISM_COST.gold}🪙` : "";
-      if (msg) {
-        ctx.font = `800 ${7.5 * u}px Nunito, sans-serif`;
-        ctx.textAlign = "center";
-        const tw = ctx.measureText(msg).width + 8 * u;
-        ctx.fillStyle = "rgba(4,6,16,0.85)";
-        ctx.beginPath();
-        ctx.roundRect(gx + w / 2 - tw / 2, gy + h - 15 * u, tw, 10 * u, 3 * u);
-        ctx.fill();
-        ctx.fillStyle = warn ? "#fde68a" : "#fecaca";
-        ctx.fillText(msg, gx + w / 2, gy + h - 7.4 * u);
-      }
-    }
-  }
-  ctx.restore();
-}
 
 // ----------------------------------------------------------------------------
 // Main draw
 // ----------------------------------------------------------------------------
+function _prismDrawPlacementPreview(t, w, h, u) {
+  if (!(state.tool === "prism" || state.mode === "prism")) return;
+  if ((state.prisms || []).length >= MAX_PRISMS) return;
+  if (!state.hoverPos || typeof burrowCellAt !== "function") return;
+
+  const cell = burrowCellAt(state.hoverPos.x, state.hoverPos.y);
+  if (!cell || prismAtCell(cell.row, cell.col)) return;
+
+  const valid = prismDropValid(cell.row, cell.col, null);
+  const gx = layout.gridLeft + cell.col * w;
+  const gy = layout.gridTop + cell.row * h;
+  const cx = gx + w * 0.5;
+  const cy = gy + h * 0.5;
+  const ringR = 22 * u;
+
+  ctx.save();
+  ctx.strokeStyle = valid ? "rgba(165,243,252,0.8)" : "rgba(248,113,113,0.7)";
+  ctx.lineWidth = 1.6 * u;
+  ctx.setLineDash([4 * u, 4 * u]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (valid) {
+    _prismDrawGem(cx, cy, 8 * u, 14 * u, t * 1.1, 0.75);
+  }
+  ctx.restore();
+}
+
 function drawPrisms() {
   if (!state || state.view !== "burrow") return;
   const t = state.time ?? performance.now() / 1000;
@@ -509,326 +476,34 @@ function drawPrisms() {
     const drag = state.prismDrag && state.prismDrag.room === p;
     const x = drag ? state.prismDrag.px - w / 2 : layout.gridLeft + p.c * w;
     const y = drag ? state.prismDrag.py - h / 2 : layout.gridTop + p.r * h;
-
-    const b = p.buildAnim ?? 1;
-    const sc = b < 1 ? 1 + 2.70158 * Math.pow(b - 1, 3) + 1.70158 * Math.pow(b - 1, 2) : 1; // easeOutBack
-    const recoil = p.recoil || 0;
+    const sc = p.buildAnim ?? 1;
     const prog = Math.min(1, (p.charge || 0) / PRISM_FIRE_INTERVAL);
     const ready = prog >= 1;
-    const hot = witchActive || ready;
-    const pulse = 0.86 + 0.14 * Math.sin(t * (hot ? 8 : 3.5));
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const ringR = 22 * u;
 
     ctx.save();
     if (drag) ctx.globalAlpha = 0.86;
-    ctx.translate(x + w / 2, y + h / 2);
+    ctx.translate(x + cx, y + cy);
     ctx.scale(sc, sc);
-    ctx.translate(-w / 2, -h / 2);
+    ctx.translate(-cx, -cy);
 
-    const pad = 2.5 * u;
-    const rx = pad, ry = pad, rw = w - pad * 2, rh = h - pad * 2;
-    const cx = w * 0.5;
-    const cy = h * 0.4;
-    const floorY = ry + rh - 15 * u;
-    const rad = 8 * u;
-    const chamber = () => {
-      ctx.beginPath();
-      ctx.roundRect(rx, ry, rw, rh, rad);
-    };
-
-    // ---- Chamber interior (clipped) -------------------------------------
-    ctx.save();
-    chamber();
-    ctx.clip();
-
-    // 1. Obsidian-indigo backdrop
-    const bg = ctx.createLinearGradient(0, ry, 0, ry + rh);
-    bg.addColorStop(0, "#060a16");
-    bg.addColorStop(0.45, "#101a38");
-    bg.addColorStop(1, "#04060f");
-    ctx.fillStyle = bg;
-    ctx.fillRect(rx, ry, rw, rh);
-
-    // Violet back-wall glow
-    const wall = ctx.createRadialGradient(cx, cy, 2, cx, cy, rw * 0.85);
-    wall.addColorStop(0, `rgba(99,102,241,${0.14 + prog * 0.09})`);
-    wall.addColorStop(1, "rgba(99,102,241,0)");
-    ctx.fillStyle = wall;
-    ctx.fillRect(rx, ry, rw, rh);
-
-    // Rock strata
-    ctx.strokeStyle = "rgba(148,163,184,0.06)";
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 3; i++) {
-      const yy = ry + rh * (0.25 + i * 0.22);
-      ctx.beginPath();
-      ctx.moveTo(rx, yy);
-      ctx.bezierCurveTo(rx + rw * 0.3, yy - 3 * u, rx + rw * 0.65, yy + 4 * u, rx + rw, yy - 1 * u);
-      ctx.stroke();
-    }
-
-    // Twinkling mineral flecks
-    fx.stars.forEach((s) => {
-      const a = 0.2 + 0.8 * Math.max(0, Math.sin(t * s.sp + s.ph));
-      ctx.fillStyle = `rgba(186,230,253,${a * 0.42})`;
-      ctx.beginPath();
-      ctx.arc(rx + s.x * rw, ry + s.y * rh * 0.8, s.s * u, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    // 2. Floor slab
-    const fl = ctx.createLinearGradient(0, floorY, 0, ry + rh);
-    fl.addColorStop(0, "#0b1226");
-    fl.addColorStop(1, "#03050c");
-    ctx.fillStyle = fl;
-    ctx.fillRect(rx, floorY, rw, ry + rh - floorY);
-    ctx.strokeStyle = `rgba(103,232,249,${0.22 + prog * 0.3})`;
-    ctx.lineWidth = 1 * u;
-    ctx.beginPath();
-    ctx.moveTo(rx, floorY);
-    ctx.lineTo(rx + rw, floorY);
-    ctx.stroke();
-
-    // 3. Geode crystals (ceiling + floor)
-    fx.crystals.forEach((c) => {
-      const baseY = c.dir > 0 ? floorY + 5 * u : ry;
-      _prismCrystal(rx + c.x * rw, baseY, c.dir, c.w * rw, c.h * rh, c.lean * rw, prog * 0.6 + recoil * 0.4, t, c.ph, u);
-    });
-
-    // 4. Dais + rotating rune ring
-    ctx.fillStyle = "#0d1428";
-    ctx.strokeStyle = `rgba(103,232,249,${0.45 + prog * 0.4})`;
-    ctx.lineWidth = 1.1 * u;
-    ctx.beginPath();
-    ctx.ellipse(cx, floorY + 1 * u, 23 * u, 5.2 * u, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(165,243,252,${0.35 + prog * 0.5})`;
-    ctx.lineWidth = 1.2 * u;
-    ctx.setLineDash([3 * u, 4 * u]);
+    // Dotted circle
+    ctx.strokeStyle = ready ? "rgba(255,255,255,0.92)" : "rgba(165,243,252,0.75)";
+    ctx.lineWidth = 1.8 * u;
+    ctx.setLineDash([4 * u, 4 * u]);
     ctx.lineDashOffset = -t * 10;
     ctx.beginPath();
-    ctx.ellipse(cx, floorY + 1 * u, 17 * u, 3.6 * u, 0, 0, Math.PI * 2);
+    ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 5. God rays (additive)
-    const gy = cy + Math.sin(t * 3.4 + p.c) * 2.2 * u + recoil * 3 * u;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const rayA = 0.022 + prog * 0.038 + recoil * 0.09;
-    for (let i = 0; i < 7; i++) {
-      const ang = t * 0.25 + (i * Math.PI * 2) / 7;
-      const L = rw * (0.62 + 0.12 * Math.sin(t * 1.3 + i));
-      ctx.fillStyle = `rgba(186,230,253,${rayA})`;
-      ctx.beginPath();
-      ctx.moveTo(cx, gy);
-      ctx.lineTo(cx + Math.cos(ang - 0.07) * L, gy + Math.sin(ang - 0.07) * L);
-      ctx.lineTo(cx + Math.cos(ang + 0.07) * L, gy + Math.sin(ang + 0.07) * L);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Halo around the gem
-    const haloR = 27 * u * (1 + recoil * 0.3) * pulse;
-    const halo = ctx.createRadialGradient(cx, gy, 1, cx, gy, haloR);
-    halo.addColorStop(0, `rgba(224,242,254,${0.26 + prog * 0.18 + recoil * 0.28})`);
-    halo.addColorStop(0.5, `rgba(56,189,248,${0.1 + prog * 0.08})`);
-    halo.addColorStop(1, "rgba(56,189,248,0)");
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(cx, gy, haloR, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Light pooled on the dais
-    const pool = ctx.createRadialGradient(cx, floorY, 0, cx, floorY, 20 * u);
-    pool.addColorStop(0, `rgba(165,243,252,${0.22 + prog * 0.2})`);
-    pool.addColorStop(1, "rgba(56,189,248,0)");
-    ctx.fillStyle = pool;
-    ctx.beginPath();
-    ctx.ellipse(cx, floorY + 1 * u, (14 + prog * 6) * u, 3.6 * u, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // 6. Orbiting shards (back pass)
-    const orbSp = hot ? 3.4 : 1.7;
-    const orbR = 27 * u;
-    const orbCy = gy + 2 * u;
-    const drawShards = (front) => {
-      for (let i = 0; i < 3; i++) {
-        const a0 = t * orbSp + (i * Math.PI * 2) / 3;
-        for (let j = 5; j >= 0; j--) {
-          const a = a0 - j * 0.14;
-          const sn = Math.sin(a);
-          if ((sn >= 0) !== front) continue;
-          const sx = cx + Math.cos(a) * orbR;
-          const sy = orbCy + sn * orbR * 0.3;
-          const s = (0.75 + 0.25 * sn) * u * (j === 0 ? 1 : 0.55 * (1 - j / 7));
-          const al = j === 0 ? 1 : 0.4 * (1 - j / 6);
-          ctx.fillStyle = i === 0 ? `rgba(255,255,255,${al})` : `rgba(103,232,249,${al})`;
-          ctx.beginPath();
-          ctx.moveTo(sx, sy - 3.4 * s);
-          ctx.lineTo(sx + 1.8 * s, sy);
-          ctx.lineTo(sx, sy + 3.4 * s);
-          ctx.lineTo(sx - 1.8 * s, sy);
-          ctx.closePath();
-          ctx.fill();
-        }
-      }
-    };
-    drawShards(false);
-
-    // 7. Segmented charge ring
-    const ringR = 22 * u;
-    const SEG = 24;
-    const gap = 0.07;
-    const segAng = (Math.PI * 2) / SEG;
-    ctx.lineCap = "butt";
-    ctx.lineWidth = 2.4 * u;
-    for (let i = 0; i < SEG; i++) {
-      const a0 = -Math.PI / 2 + i * segAng + gap / 2;
-      const a1 = a0 + segAng - gap;
-      const fill = Math.max(0, Math.min(1, prog * SEG - i));
-      ctx.strokeStyle = "rgba(103,232,249,0.14)";
-      ctx.beginPath();
-      ctx.arc(cx, gy, ringR, a0, a1);
-      ctx.stroke();
-      if (fill > 0) {
-        const hue = _prismMix([56, 189, 248], [225, 245, 255], prog * prog);
-        ctx.strokeStyle = `rgba(${hue[0] | 0},${hue[1] | 0},${hue[2] | 0},${(0.55 + 0.45 * fill) * (ready ? 0.75 + 0.25 * pulse : 1)})`;
-        ctx.beginPath();
-        ctx.arc(cx, gy, ringR, a0, a0 + (a1 - a0) * fill);
-        ctx.stroke();
-      }
-    }
-    // Ready ripple
-    if (ready) {
-      const ph = (t * 0.9) % 1;
-      ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - ph)})`;
-      ctx.lineWidth = 1.4 * u;
-      ctx.beginPath();
-      ctx.arc(cx, gy, ringR + ph * 12 * u, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    // 8. The gem itself
-    _prismDrawGem(cx, gy, 8 * u, 14 * u, t * 1.1 + p.c, 1);
-    // Moving specular glint
-    const gl = Math.max(0, Math.sin(t * 1.8 + p.c));
-    if (gl > 0.05) {
-      const gxp = cx + Math.cos(t * 1.1) * 3 * u;
-      const gyp = gy - 6 * u;
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.fillStyle = `rgba(255,255,255,${0.5 * gl})`;
-      const gs = 3.2 * u * gl;
-      ctx.beginPath();
-      ctx.moveTo(gxp - gs, gyp);
-      ctx.lineTo(gxp, gyp - gs * 0.25);
-      ctx.lineTo(gxp + gs, gyp);
-      ctx.lineTo(gxp, gyp + gs * 0.25);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(gxp, gyp - gs);
-      ctx.lineTo(gxp + gs * 0.25, gyp);
-      ctx.lineTo(gxp, gyp + gs);
-      ctx.lineTo(gxp - gs * 0.25, gyp);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // 9. Orbiting shards (front pass)
-    drawShards(true);
-
-    // 10. Rising earth-energy motes
-    fx.motes.forEach((m) => {
-      const mx = cx + m.xOff * rw + Math.sin(t * 3.5 + m.u * 6) * 2 * u;
-      const my = floorY - m.u * (floorY - ry - 6 * u);
-      ctx.globalAlpha = Math.sin(m.u * Math.PI) * (0.4 + prog * 0.5);
-      ctx.fillStyle = "#a5f3fc";
-      ctx.beginPath();
-      ctx.arc(mx, my, m.size * u, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.globalAlpha = 1;
-
-    // 11. Firing flash
-    if (recoil > 0) {
-      ctx.fillStyle = `rgba(255,255,255,${recoil * 0.18})`;
-      ctx.fillRect(rx, ry, rw, rh);
-    }
-    // Build-in shimmer sweep
-    if (b < 1) {
-      const sy = ry + rh * (1 - b);
-      const sw = ctx.createLinearGradient(0, sy - 10 * u, 0, sy + 10 * u);
-      sw.addColorStop(0, "rgba(255,255,255,0)");
-      sw.addColorStop(0.5, "rgba(255,255,255,0.35)");
-      sw.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = sw;
-      ctx.fillRect(rx, sy - 10 * u, rw, 20 * u);
-    }
-    ctx.restore(); // end clip
-
-    // ---- Frame ------------------------------------------------------------
-    chamber();
-    ctx.strokeStyle = "rgba(2,4,10,0.9)";
-    ctx.lineWidth = 3.4 * u;
-    ctx.stroke();
-
-    chamber();
-    ctx.strokeStyle = recoil > 0.05
-      ? `rgba(255,255,255,${0.6 + recoil * 0.4})`
-      : hot ? `rgba(103,232,249,${0.7 + 0.3 * pulse})` : "rgba(56,189,248,0.6)";
-    ctx.lineWidth = (1.6 + recoil * 1.6) * u;
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(165,243,252,0.12)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(rx + 2 * u, ry + 2 * u, rw - 4 * u, rh - 4 * u, rad - 2 * u);
-    ctx.stroke();
-
-    // Corner brackets
-    ctx.strokeStyle = `rgba(165,243,252,${hot ? 0.95 : 0.7})`;
-    ctx.lineWidth = 1.4 * u;
-    ctx.lineCap = "round";
-    const bl = 7 * u;
-    [[rx, ry, 1, 1], [rx + rw, ry, -1, 1], [rx, ry + rh, 1, -1], [rx + rw, ry + rh, -1, -1]].forEach(([bx, by, sx, sy]) => {
-      ctx.beginPath();
-      ctx.moveTo(bx + sx * 3 * u, by + sy * (3 * u + bl));
-      ctx.lineTo(bx + sx * 3 * u, by + sy * 3 * u);
-      ctx.lineTo(bx + sx * (3 * u + bl), by + sy * 3 * u);
-      ctx.stroke();
-    });
-
-    // ---- Nameplate with live status --------------------------------------
-    const pct = Math.floor(prog * 100);
-    let status;
-    let scol;
-    if (recoil > 0.45) { status = "FIRING"; scol = "#ffffff"; }
-    else if (witchActive && ready) { status = "LOCKED ON"; scol = "#ffffff"; }
-    else if (ready) { status = "READY"; scol = "#a5f3fc"; }
-    else { status = `${pct}%`; scol = "#7dd3fc"; }
-    const label = `PRISM · ${status}`;
-    ctx.font = `900 ${7.4 * u}px Nunito, sans-serif`;
-    ctx.textAlign = "center";
-    const tagW = Math.min(rw - 8 * u, ctx.measureText(label).width + 12 * u);
-    const tagH = 9.5 * u;
-    const tagY = ry + rh - 11.5 * u;
-    ctx.fillStyle = "rgba(4,6,16,0.9)";
-    ctx.beginPath();
-    ctx.roundRect(cx - tagW / 2, tagY, tagW, tagH, 3.5 * u);
-    ctx.fill();
-    ctx.strokeStyle = hot ? "rgba(103,232,249,0.9)" : "rgba(56,189,248,0.45)";
-    ctx.lineWidth = 0.9 * u;
-    ctx.stroke();
-    ctx.fillStyle = scol;
-    ctx.fillText(label, cx, tagY + tagH - 2.7 * u);
+    // Center rhombus prism
+    _prismDrawGem(cx, cy, 8 * u, 14 * u, t * 1.1 + p.c, 1);
 
     ctx.restore();
 
-    // ---- World-space effects: reticle + lance beams ----------------------
     if (witchActive) _prismDrawReticle(wc.witch.x, wc.witch.y, prog, t, u);
     fx.beams.forEach((bm) => _prismDrawBeam(bm, u));
   });

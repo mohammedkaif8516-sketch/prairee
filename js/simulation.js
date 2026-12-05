@@ -1061,6 +1061,7 @@ function update(dt) {
   if (typeof updatePhoenixAndBoxes === "function") updatePhoenixAndBoxes(dt);
   if (typeof updateFairyAndStatue === "function") updateFairyAndStatue(dt);
   if (typeof updateLarders === "function") updateLarders(dt);
+  if (typeof updateFairyBrotherSky === "function") updateFairyBrotherSky(dt);
   if (typeof updateListeningMonitor === "function") updateListeningMonitor(dt);
   if (typeof updatePrisms === "function") updatePrisms(dt);
   
