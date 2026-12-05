@@ -61,12 +61,21 @@
     }
 
     // Empty dry underground tunnel tiles (rows 1..7, excluding flooded tiles) can each hold up to 10 pups
+    function isTileOccupiedByRoom(r, c) {
+      if (!state) return false;
+      if (state.rooms && state.rooms[r] && state.rooms[r][c]) return true;
+      if (typeof larderAtCell === "function" && larderAtCell(r, c)) return true;
+      if (Array.isArray(state.larders) && state.larders.some((l) => l && l.r === r && l.c === c)) return true;
+      return false;
+    }
+
     function getDryTunnelTiles() {
       const tiles = [];
+      const waterRowStart = ROWS - (state.floodLevel / 100) * ROWS;
       for (let r = 1; r < ROWS; r++) {
-        if (isRowSubmerged(r)) continue;
+        if (state.floodLevel > 4 && r + 0.5 >= waterRowStart) continue;
         for (let c = 0; c < COLS; c++) {
-          if (state.grid[r][c] === 1 && !state.rooms[r][c]) {
+          if (state.grid[r][c] === 1 && !isTileOccupiedByRoom(r, c)) {
             tiles.push({ r, c, x: c + 0.5, y: r + 0.5, load: 0 });
           }
         }

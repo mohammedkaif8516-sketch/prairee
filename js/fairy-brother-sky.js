@@ -7,8 +7,9 @@
 (function installFairyBrotherSky() {
   const BROTHER_INTERVAL = 280;
   const BROTHER_DURATION = 48;
-  const WAND_TRANSFORM_SEC = 2.5;      // wand <-> snake
-  const WAND_THROW_SEC = 0.9;          // arc of the throw (inside the 2.5s)
+  const WAND_THROW_SEC = 2.5;          // 2.5s throw arc in air before landing
+  const WAND_MORPH_SEC = 3.0;          // 3.0s smooth morph into serpent on ground
+  const WAND_TRANSFORM_SEC = WAND_THROW_SEC + WAND_MORPH_SEC;
   const WAND_RETURN_SEC = 1.4;         // wand flying back to his hand
   const MAX_ELIMINATED_BY_SNAKE = 3;
   const GIFT_DROP_INTERVAL = 3.0;
@@ -51,7 +52,7 @@
     return {
       triggered: false, phase: "idle", timer: 0,
       wandX: 0, wandY: 0, wandAng: 0, startX: 0, startY: 0, endX: 0,
-      snakeX: 0, snakeY: 0, ang: 0, entered: false, trail: [],
+      snakeX: 0, snakeY: 0, ang: 0, entered: false, trail: [], cracks: [],
       targetPup: null, eliminated: 0,
     };
   }
@@ -169,14 +170,24 @@
   }
 
   // ---------- game logic helpers (unchanged behaviour) ----------
-  function findEntryHoleCenter() {
+  function findEntryHoleCenter(nearX) {
     const groundY = layout.surfaceHeight - 6;
-    if (Array.isArray(state.holes) && state.holes.length > 0) {
-      const h = state.holes[0];
-      const hx = typeof h.x === "number"
-        ? (h.x > COLS ? h.x : layout.gridLeft + (h.x + 0.5) * layout.tileW)
-        : layout.gridLeft + ((h.c || 2) + 0.5) * layout.tileW;
-      return { x: hx, y: groundY };
+    const list = Array.isArray(state.entrances) && state.entrances.length > 0
+      ? state.entrances
+      : (Array.isArray(state.holes) ? state.holes : []);
+    if (list.length > 0) {
+      let best = list[0];
+      let bestDist = Infinity;
+      list.forEach((h) => {
+        const hx = typeof h.col === "number"
+          ? layout.gridLeft + (h.col + 0.5) * layout.tileW
+          : (typeof h.x === "number"
+            ? (h.x > COLS ? h.x : layout.gridLeft + (h.x + 0.5) * layout.tileW)
+            : layout.gridLeft + ((h.c || 2) + 0.5) * layout.tileW);
+        const d = typeof nearX === "number" ? Math.abs(hx - nearX) : 0;
+        if (d < bestDist) { bestDist = d; best = { x: hx, y: groundY }; }
+      });
+      return best;
     }
     return { x: layout.gridLeft + 2.5 * layout.tileW, y: groundY };
   }
@@ -212,16 +223,42 @@
   }
 
   function eliminatePup(pup) {
-    if (!pup) return;
-    pup.life = 0; pup.dead = true;
+    if (!pup || pup.dead) return;
+    pup.life = 0;
+    pup.dead = true;
     if (typeof pup.onDeath === "function") pup.onDeath("snake");
-    if (state.stats) {
-      state.stats.deaths = (state.stats.deaths || 0) + 1;
-      state.stats.snakeKills = (state.stats.snakeKills || 0) + 1;
-    }
+    if (typeof recordPupDeath === "function") recordPupDeath();
+    else if (state.stats) state.stats.deaths = (state.stats.deaths || 0) + 1;
+    if (state.stats) state.stats.snakeKills = (state.stats.snakeKills || 0) + 1;
+
     const px = layout.gridLeft + pup.x * layout.tileW;
     const py = layout.gridTop + pup.y * layout.tileH;
-    if (typeof spawnParticles === "function") spawnParticles(px, py, ["#dc2626", "#1f2937", "#fca5a5"], 18, 0.85);
+
+    // Remove immediately from active colony dogs and spawn fading ghost-pup + red dust
+    if (Array.isArray(state.dogs)) {
+      state.dogs = state.dogs.filter((d) => d !== pup && d.id !== pup.id);
+    }
+    const bs = ensureCycleState();
+    if (bs) {
+      if (!Array.isArray(bs.fadingPups)) bs.fadingPups = [];
+      bs.fadingPups.push({ x: px, y: py, t: 0, dur: 1.15 });
+      for (let i = 0; i < 20; i++) {
+        pushFx(bs, {
+          type: "ember",
+          x: px + rand(-8, 8),
+          y: py + rand(-6, 6),
+          vx: rand(-22, 22),
+          vy: rand(-28, -6),
+          life: rand(0.9, 1.5),
+          size: rand(1.4, 2.8),
+          col: pick(["#ef4444", "#dc2626", "#fca5a5", "#7f1d1d"]),
+        });
+      }
+      pushFx(bs, { type: "ring", x: px, y: py, vx: 0, vy: 0, life: 0.9, size: 24, col: "#ef4444" });
+    }
+
+    if (typeof sfx !== "undefined" && sfx.playDanger) sfx.playDanger();
+    if (typeof spawnParticles === "function") spawnParticles(px, py, ["#dc2626", "#991b1b", "#fca5a5", "#450a0a"], 24, 0.95);
     if (typeof addPopup === "function") addPopup("🐍 Eliminated by Serpent!", px, py - 12, "#f87171");
   }
 
@@ -315,24 +352,46 @@
     if (sr.phase === "wand_out") {
       sr.timer += dt;
       if (sr.timer < WAND_THROW_SEC) {
-        const t = smooth(sr.timer / WAND_THROW_SEC);
-        sr.wandX = lerp(sr.startX, sr.endX, t);
-        sr.wandY = lerp(sr.startY, groundY, t) - Math.sin(t * Math.PI) * 46;
-        sr.wandAng = t * Math.PI * 2.5;
+        const u = smooth(sr.timer / WAND_THROW_SEC);
+        sr.wandX = lerp(sr.startX, sr.endX, u);
+        // Rises into the air first, then falls smoothly to the ground
+        const arcLift = Math.sin(u * Math.PI) * 44;
+        sr.wandY = lerp(sr.startY, groundY, Math.pow(u, 1.25)) - arcLift;
+        sr.wandAng = lerp(-0.6, 0.35, u);
       } else {
-        sr.wandX = sr.endX; sr.wandY = groundY; sr.wandAng = lerp(sr.wandAng, 0.1, Math.min(1, dt * 3));
-        if (Math.random() < dt * 8) pushFx(bs, { type: "mist", x: sr.wandX + rand(-14, 14), y: groundY - rand(0, 6), vx: rand(-6, 6), vy: rand(-12, -4), life: 2.2, size: rand(14, 26), col: "120,10,25" });
+        sr.wandX = sr.endX;
+        sr.wandY = groundY;
+        sr.wandAng = lerp(sr.wandAng, 0, Math.min(1, dt * 6));
+        if (Math.random() < dt * 9) {
+          pushFx(bs, {
+            type: "mist",
+            x: sr.wandX + rand(-14, 14),
+            y: groundY - rand(0, 5),
+            vx: rand(-5, 5),
+            vy: rand(-10, -3),
+            life: 2.0,
+            size: rand(12, 22),
+            col: "120,10,25",
+          });
+        }
       }
       if (sr.timer >= WAND_TRANSFORM_SEC) {
-        sr.phase = "hunting"; sr.timer = 0;
-        sr.snakeX = sr.wandX; sr.snakeY = groundY; sr.ang = 0; sr.entered = false;
-        sr.trail = []; for (let i = 0; i < 12; i++) sr.trail.push({ x: sr.snakeX - i * 3.2, y: groundY });
-        sr.eliminated = 0; sr.targetPup = null;
-        if (typeof spawnParticles === "function") spawnParticles(sr.snakeX, sr.snakeY, ["#ef4444", "#111827", "#f87171"], 18, 0.85);
-        if (typeof toast === "function") toast("🐍 Wand transformed into a shadow-serpent! It ignores holes & talismans.", 3200);
+        sr.phase = "hunting";
+        sr.timer = 0;
+        sr.snakeX = sr.wandX;
+        sr.snakeY = groundY + 6;
+        sr.ang = Math.PI * 0.45;
+        sr.entered = true;
+        sr.trail = [];
+        sr.cracks = [];
+        for (let i = 0; i < 12; i++) sr.trail.push({ x: sr.snakeX, y: groundY - i * 2 });
+        sr.eliminated = 0;
+        sr.targetPup = null;
+        if (typeof spawnParticles === "function") spawnParticles(sr.snakeX, groundY, ["#ef4444", "#111827", "#f87171"], 18, 0.85);
+        if (typeof toast === "function") toast("🐍 Wand became a shadow-serpent and entered the ground!", 3200);
       }
     } else if (sr.phase === "hunting") {
-      const hole = findEntryHoleCenter();
+      const hole = findEntryHoleCenter(sr.snakeX);
       let goalX, goalY, speed = SNAKE_SPEED, retreat = false;
 
       if (sr.targetPup && (sr.targetPup.dead || (typeof sr.targetPup.life === "number" && sr.targetPup.life <= 0) || sr.targetPup.y <= 1.0)) sr.targetPup = null;
@@ -344,7 +403,7 @@
         retreat = true; goalX = hole.x; goalY = groundY; speed = SNAKE_RETREAT;
       } else if (!sr.entered) {                               // slither along the ground to the hole, then dive
         goalX = hole.x; goalY = groundY;
-        if (Math.abs(sr.snakeX - hole.x) < 8) sr.entered = true;
+        if (Math.abs(sr.snakeX - hole.x) < 10) sr.entered = true;
       } else {
         goalX = layout.gridLeft + sr.targetPup.x * layout.tileW;
         goalY = layout.gridTop + sr.targetPup.y * layout.tileH;
@@ -352,21 +411,47 @@
 
       const dx = goalX - sr.snakeX, dy = goalY - sr.snakeY;
       const dist = Math.hypot(dx, dy);
-      // smooth steering so the body curves instead of snapping
+      // Tighten steering when close so the serpent never orbits its target or hole
       const want = Math.atan2(dy, dx);
       const diff = Math.atan2(Math.sin(want - sr.ang), Math.cos(want - sr.ang));
-      sr.ang += diff * Math.min(1, dt * 3.2);
+      const turnRate = dist < 48 ? 14.0 : 5.2;
+      sr.ang += diff * Math.min(1, dt * turnRate);
       if (dist > 1) {
         const step = Math.min(dist, speed * dt);
-        sr.snakeX += Math.cos(sr.ang) * step * (dist > 30 ? 1 : 0.6 + dist / 75);
-        sr.snakeY += Math.sin(sr.ang) * step * (dist > 30 ? 1 : 0.6 + dist / 75);
-        if (dist < 3) { sr.snakeX = goalX; sr.snakeY = goalY; }
+        sr.snakeX += Math.cos(sr.ang) * step;
+        sr.snakeY += Math.sin(sr.ang) * step;
+        if (dist <= step + 2) { sr.snakeX = goalX; sr.snakeY = goalY; }
       }
       const last = sr.trail[sr.trail.length - 1];
       if (!last || Math.hypot(sr.snakeX - last.x, sr.snakeY - last.y) > 4) {
         sr.trail.push({ x: sr.snakeX, y: sr.snakeY });
         if (sr.trail.length > TRAIL_LEN) sr.trail.shift();
+
+        if (sr.snakeY > layout.surfaceHeight + 4) {
+          const prevC = sr.cracks[sr.cracks.length - 1];
+          if (!prevC || Math.hypot(sr.snakeX - prevC.x, sr.snakeY - prevC.y) > 9) {
+            sr.cracks.push({
+              x: sr.snakeX,
+              y: sr.snakeY,
+              ang: sr.ang,
+              b1: rand(-0.9, -0.35),
+              b2: rand(0.35, 0.9),
+              l1: rand(6, 11),
+              l2: rand(5, 10),
+              age: 0,
+              maxAge: 7.5,
+            });
+            if (sr.cracks.length > 90) sr.cracks.shift();
+          }
+        }
+
         if (Math.random() < 0.3) pushFx(bs, { type: "mist", x: sr.snakeX, y: sr.snakeY, vx: rand(-4, 4), vy: rand(-6, 0), life: 1.8, size: rand(10, 18), col: "110,10,25" });
+      }
+      if (Array.isArray(sr.cracks)) {
+        sr.cracks = sr.cracks.filter((c) => {
+          c.age += dt;
+          return c.age < c.maxAge;
+        });
       }
 
       // eat talismans without slowing
@@ -377,8 +462,8 @@
       }
 
       if (retreat) {
-        if (dist < 12) { sr.phase = "wand_back"; sr.timer = 0; sr.wandX = sr.snakeX; sr.wandY = groundY; sr.wandAng = 0; }
-      } else if (sr.entered && dist < 14) {
+        if (dist < 16) { sr.phase = "wand_back"; sr.timer = 0; sr.wandX = hole.x; sr.wandY = groundY; sr.wandAng = 0; }
+      } else if (sr.entered && dist < 16) {
         eliminatePup(sr.targetPup);
         sr.eliminated++; sr.targetPup = null;
       }
@@ -484,6 +569,14 @@
 
     updateBrotherMotion(dt, bs);
     if (!bs.active && bs.brother && bs.brother.x > layout.width + 55 && bs.brother.departing) bs.brother = null;
+
+    if (Array.isArray(bs.fadingPups) && bs.fadingPups.length > 0) {
+      bs.fadingPups = bs.fadingPups.filter((fp) => {
+        fp.t += dt;
+        fp.y -= dt * 10;
+        return fp.t < fp.dur;
+      });
+    }
 
     emitAmbient(dt, bs);
     updateFx(dt, bs);
@@ -651,15 +744,101 @@
       ctx.restore();
     }
 
+    // Dirt-crack trail left through underground soil
+    if (Array.isArray(sr.cracks) && sr.cracks.length > 0) {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (let i = 0; i < sr.cracks.length; i++) {
+        const c = sr.cracks[i];
+        const fade = Math.max(0, 1 - c.age / c.maxAge);
+        ctx.globalAlpha = fade * 0.85;
+
+        // Dark fracture line
+        ctx.strokeStyle = "#180509";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(c.x, c.y);
+        ctx.lineTo(c.x + Math.cos(c.ang + c.b1) * c.l1, c.y + Math.sin(c.ang + c.b1) * c.l1);
+        ctx.moveTo(c.x, c.y);
+        ctx.lineTo(c.x + Math.cos(c.ang + c.b2) * c.l2, c.y + Math.sin(c.ang + c.b2) * c.l2);
+        if (i > 0) {
+          const prev = sr.cracks[i - 1];
+          if (Math.hypot(c.x - prev.x, c.y - prev.y) < 26) {
+            ctx.moveTo(prev.x, prev.y);
+            ctx.lineTo(c.x, c.y);
+          }
+        }
+        ctx.stroke();
+
+        // Crimson-ember crack highlight
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.65)";
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(c.x, c.y);
+        ctx.lineTo(c.x + Math.cos(c.ang + c.b1) * (c.l1 * 0.75), c.y + Math.sin(c.ang + c.b1) * (c.l1 * 0.75));
+        ctx.moveTo(c.x, c.y);
+        ctx.lineTo(c.x + Math.cos(c.ang + c.b2) * (c.l2 * 0.75), c.y + Math.sin(c.ang + c.b2) * (c.l2 * 0.75));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     if (sr.phase === "wand_out" || sr.phase === "wand_back" || sr.phase === "wand_return") {
-      let curl = 0;
-      if (sr.phase === "wand_out" && sr.timer > WAND_THROW_SEC) curl = clamp((sr.timer - WAND_THROW_SEC) / (WAND_TRANSFORM_SEC - WAND_THROW_SEC), 0, 1);
-      if (sr.phase === "wand_back") curl = 1 - clamp(sr.timer / WAND_TRANSFORM_SEC, 0, 1);
+      const inAirThrow = sr.phase === "wand_out" && sr.timer < WAND_THROW_SEC;
+      const morph = sr.phase === "wand_out"
+        ? smooth(Math.max(0, sr.timer - WAND_THROW_SEC) / Math.max(0.01, WAND_MORPH_SEC))
+        : (sr.phase === "wand_back" ? 1 - smooth(sr.timer / WAND_MORPH_SEC) : 0);
+
       ctx.save();
       ctx.translate(sr.wandX, sr.wandY);
+
+      if (inAirThrow) {
+        const airAura = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+        airAura.addColorStop(0, "rgba(239, 68, 68, 0.75)");
+        airAura.addColorStop(0.55, "rgba(24, 4, 10, 0.85)");
+        airAura.addColorStop(1, "rgba(127, 29, 29, 0)");
+        ctx.fillStyle = airAura;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.rotate(sr.wandAng || 0);
       ctx.translate(-16, 0);
-      drawWandRod(32, curl, t, true);
+      drawWandRod(32, morph, t, true);
+
+      // Steady snake body & head emerging along the wand over the 3s transform
+      if (morph > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = morph;
+        ctx.strokeStyle = "#2a0614";
+        ctx.lineWidth = 2.2 + morph * 3.4;
+        ctx.beginPath();
+        for (let i = 0; i <= 14; i++) {
+          const u = i / 14;
+          const sx = u * 32;
+          const sy = Math.sin(u * Math.PI * 2.5 - t * 2.2) * morph * 5.5;
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+
+        const headY = Math.sin(Math.PI * 2.5 - t * 2.2) * morph * 5.5;
+        ctx.fillStyle = "#1c0508";
+        ctx.strokeStyle = "#f87171";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.ellipse(32, headY, 4 + morph * 3.5, 2.5 + morph * 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(33.5, headY - 1.2 * morph, 0.9 * morph + 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.restore();
     } else if (sr.phase === "hunting" && sr.trail.length > 1) {
       const tr = sr.trail.concat([{ x: sr.snakeX, y: sr.snakeY }]);
@@ -1453,12 +1632,44 @@
     ctx.restore();
   }
 
+  function drawFadingPups(bs) {
+    if (!bs || !Array.isArray(bs.fadingPups) || bs.fadingPups.length === 0) return;
+    bs.fadingPups.forEach((fp) => {
+      const k = clamp(fp.t / fp.dur, 0, 1);
+      const alpha = Math.pow(1 - k, 1.3);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(fp.x, fp.y);
+      ctx.scale(1 - k * 0.25, 1 - k * 0.25);
+
+      // Crimson dust halo
+      const rg = ctx.createRadialGradient(0, 0, 1, 0, 0, 16 + k * 8);
+      rg.addColorStop(0, "rgba(239, 68, 68, 0.75)");
+      rg.addColorStop(1, "rgba(127, 29, 29, 0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(0, 0, 16 + k * 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Fading pup silhouette dissolving into red dust
+      ctx.fillStyle = "#fca5a5";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(5, -3, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
   function drawFairyBrotherSky() {
     if (!state || state.view !== "burrow") return;
     const bs = state.brotherSky;
     if (!bs) return;
     drawSkyOverlay(bs);
     if (bs.fx && bs.fx.length) drawFx(bs);
+    drawFadingPups(bs);
     drawGifts(bs);
     drawScan(bs);
     drawSnakeAndWand(bs);

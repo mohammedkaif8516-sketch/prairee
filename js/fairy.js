@@ -446,20 +446,20 @@ function drawFairyAndStatue() {
         if (f.target && !f.descending && f.entryT >= 1) {
       const tx = layout.gridLeft + f.target.obj.x * layout.tileW;
       const ty = layout.surfaceHeight - f.target.yOff * sf;
-      const prog = Math.min(1, f.channelTimer / FAIRY_UNLOCK_SEC);
-      const raise = 1 - Math.pow(1 - Math.min(1, f.channelTimer / 0.6), 3); // wand lift ease (visual only)
-      const pulse = 0.85 + 0.15 * Math.sin(t * 7);
+      const rawProg = Math.min(1, f.channelTimer / FAIRY_UNLOCK_SEC);
+      const prog = rawProg * rawProg * (3 - 2 * rawProg);
+      const raise = 1 - Math.pow(1 - Math.min(1, f.channelTimer / 0.65), 3);
+      const pulse = 0.86 + 0.14 * Math.sin(t * 5.2);
+      const swayWave = Math.sin(t * 3.4) * 2.5 * sf;
       const d = f.dir;
 
-      // Wand geometry: held out front, then lifted toward the sky
       const handX = f.x + d * 7 * sf;
       const handY = f.y - 9 * sf;
-      const tipX = f.x + d * (12 - 2 * raise) * sf;
-      const tipY = f.y - (16 + 20 * raise) * sf;
+      const tipX = f.x + d * (12.5 - 2.2 * raise) * sf + swayWave * 0.35;
+      const tipY = f.y - (16 + 21 * raise) * sf + Math.cos(t * 3.8) * 1.6 * sf;
 
-      // Sky aperture the starlight is gathered from
-      const apX = tipX + (tx - tipX) * 0.3;
-      const apY = Math.max(4, Math.min(9 * sf, tipY - 24 * sf));
+      const apX = tipX + (tx - tipX) * 0.34;
+      const apY = Math.max(6, Math.min(11 * sf, tipY - 22 * sf));
       const plus = (x, y, s) => {
         ctx.beginPath();
         ctx.moveTo(x - s, y); ctx.lineTo(x + s, y);
@@ -469,89 +469,113 @@ function drawFairyAndStatue() {
 
       ctx.save();
       ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
 
-      // 1. Raised wand
-      ctx.strokeStyle = 'rgba(120, 53, 15, 0.6)';
-      ctx.lineWidth = 3.2 * sf;
+      // 1. Sculpted golden-ivory wand with glowing tip
+      ctx.strokeStyle = 'rgba(120, 53, 15, 0.55)';
+      ctx.lineWidth = 3.4 * sf;
       ctx.beginPath(); ctx.moveTo(handX, handY); ctx.lineTo(tipX, tipY); ctx.stroke();
       ctx.strokeStyle = '#fef3c7';
       ctx.lineWidth = 1.7 * sf;
       ctx.beginPath(); ctx.moveTo(handX, handY); ctx.lineTo(tipX, tipY); ctx.stroke();
 
-      // Wand-tip glow
-      const tipR = (7 + prog * 4) * sf * pulse;
+      const tipR = (9 + prog * 6) * sf * pulse;
       const tg = ctx.createRadialGradient(tipX, tipY, 0, tipX, tipY, tipR);
-      tg.addColorStop(0, `rgba(255, 255, 255, ${0.7 * raise})`);
-      tg.addColorStop(0.5, `rgba(254, 240, 138, ${0.35 * raise})`);
+      tg.addColorStop(0, `rgba(255, 255, 255, ${0.82 * raise})`);
+      tg.addColorStop(0.45, `rgba(254, 240, 138, ${0.42 * raise})`);
+      tg.addColorStop(0.8, `rgba(192, 132, 252, ${0.18 * raise})`);
       tg.addColorStop(1, 'rgba(254, 240, 138, 0)');
       ctx.fillStyle = tg;
       ctx.beginPath(); ctx.arc(tipX, tipY, tipR, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffffff';
-      drawFourPointStar(tipX, tipY, 3.2 * sf * raise, 1.0 * sf * raise, t * 2);
+      drawFourPointStar(tipX, tipY, (3.4 + prog * 1.2) * sf * raise, 1.1 * sf * raise, t * 2.2);
 
-      // 2. Starlight ribbon from the wand tip up to the sky aperture
-      const bCx = tipX + Math.sin(t * 5) * 4 * sf;
-      const bCy = (tipY + apY) * 0.5;
-      ctx.globalAlpha = 0.28 * raise;
-      ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
-      ctx.lineWidth = (4 + prog * 2) * sf;
-      ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.quadraticCurveTo(bCx, bCy, apX, apY); ctx.stroke();
-      ctx.globalAlpha = 0.75 * raise;
+      // 2. Smooth dual-arc starlight conduit from wand to sky aperture
+      const bCx1 = tipX + Math.sin(t * 3.6) * 6 * sf;
+      const bCy1 = (tipY + apY) * 0.5 - 3 * sf;
+      const bCx2 = tipX + Math.cos(t * 3.1) * 9 * sf;
+      const bCy2 = (tipY + apY) * 0.5 + 3 * sf;
+
+      ctx.globalAlpha = 0.22 * raise;
+      ctx.strokeStyle = '#f5d0fe';
+      ctx.lineWidth = (5.5 + prog * 2.5) * sf;
+      ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.quadraticCurveTo(bCx2, bCy2, apX, apY); ctx.stroke();
+
+      ctx.globalAlpha = 0.34 * raise;
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = (3.6 + prog * 2) * sf;
+      ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.quadraticCurveTo(bCx1, bCy1, apX, apY); ctx.stroke();
+
+      ctx.globalAlpha = 0.85 * raise;
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.2 * sf;
-      ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.quadraticCurveTo(bCx, bCy, apX, apY); ctx.stroke();
-      // Orbs rising along the ribbon
-      for (let k = 0; k < 3; k++) {
-        const u = (t * 1.1 + k / 3) % 1, iu = 1 - u;
-        const ox = iu * iu * tipX + 2 * iu * u * bCx + u * u * apX;
-        const oy = iu * iu * tipY + 2 * iu * u * bCy + u * u * apY;
-        ctx.globalAlpha = Math.sin(u * Math.PI) * 0.85 * raise;
-        ctx.fillStyle = k % 2 ? '#fef08a' : '#ffffff';
-        ctx.beginPath(); ctx.arc(ox, oy, 1.7 * sf, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 1.25 * sf;
+      ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.quadraticCurveTo(bCx1, bCy1, apX, apY); ctx.stroke();
+
+      for (let k = 0; k < 5; k++) {
+        const u = (t * 0.85 + k / 5) % 1;
+        const iu = 1 - u;
+        const useAlt = k % 2 === 1;
+        const cxA = useAlt ? bCx2 : bCx1;
+        const cyA = useAlt ? bCy2 : bCy1;
+        const ox = iu * iu * tipX + 2 * iu * u * cxA + u * u * apX;
+        const oy = iu * iu * tipY + 2 * iu * u * cyA + u * u * apY;
+        ctx.globalAlpha = Math.sin(u * Math.PI) * 0.9 * raise;
+        ctx.fillStyle = k % 3 === 0 ? '#ffffff' : k % 3 === 1 ? '#fef08a' : '#e9d5ff';
+        ctx.beginPath(); ctx.arc(ox, oy, (1.4 + prog * 0.6) * sf, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 3. Sky aperture: soft halo, slow rune ring, star
+      // 3. Celestial sky aperture: layered halo, counter-rotating rings, star
       ctx.globalAlpha = raise;
-      const apR = (15 + prog * 10) * sf * pulse;
+      const apR = (18 + prog * 12) * sf * pulse;
       const ag = ctx.createRadialGradient(apX, apY, 1, apX, apY, apR);
-      ag.addColorStop(0, `rgba(255, 255, 255, ${0.5 + prog * 0.2})`);
-      ag.addColorStop(0.5, 'rgba(165, 243, 252, 0.22)');
+      ag.addColorStop(0, `rgba(255, 255, 255, ${0.65 + prog * 0.25})`);
+      ag.addColorStop(0.45, `rgba(187, 247, 208, ${0.28 + prog * 0.14})`);
+      ag.addColorStop(0.78, 'rgba(165, 243, 252, 0.18)');
       ag.addColorStop(1, 'rgba(165, 243, 252, 0)');
       ctx.fillStyle = ag;
       ctx.beginPath(); ctx.arc(apX, apY, apR, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(224, 242, 254, 0.6)';
-      ctx.lineWidth = 1 * sf;
-      ctx.setLineDash([3, 4]);
-      ctx.lineDashOffset = -t * 20;
-      ctx.beginPath(); ctx.arc(apX, apY, 10 * sf, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#ffffff';
-      drawFourPointStar(apX, apY, (4 + prog * 2) * sf, 1.3 * sf, -t * 1.5);
 
-      // 4. Starlight carried from the aperture to the top of the healing column
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
+      ctx.lineWidth = 1.1 * sf;
+      ctx.setLineDash([3.5, 4]);
+      ctx.lineDashOffset = -t * 16;
+      ctx.beginPath(); ctx.arc(apX, apY, (11 + prog * 2) * sf, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.45)';
+      ctx.lineWidth = 0.8 * sf;
+      ctx.beginPath(); ctx.arc(apX, apY, (7 + prog * 1.5) * sf, t * 1.2, t * 1.2 + Math.PI * 1.5); ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      drawFourPointStar(apX, apY, (4.2 + prog * 2.2) * sf, 1.35 * sf, -t * 1.4);
+
+      // 4. Sweeping starlight bridge from aperture to the top of the healing shaft
       const cX = (apX + tx) * 0.5;
-      const cY = apY + 10 * sf;
-      ctx.globalAlpha = 0.22;
-      ctx.strokeStyle = '#e0f2fe';
-      ctx.lineWidth = 1 * sf;
+      const cY = Math.max(3, apY + 8 * sf + Math.sin(t * 2.8) * 3 * sf);
+      ctx.globalAlpha = 0.24 + prog * 0.14;
+      ctx.strokeStyle = '#dcfce7';
+      ctx.lineWidth = 1.2 * sf;
       ctx.beginPath(); ctx.moveTo(apX, apY); ctx.quadraticCurveTo(cX, cY, tx, 2); ctx.stroke();
-      for (let k = 0; k < 4; k++) {
-        const u = (t * 0.8 + k * 0.25) % 1, iu = 1 - u;
+
+      for (let k = 0; k < 5; k++) {
+        const u = (t * 0.72 + k * 0.2) % 1;
+        const iu = 1 - u;
         const px = iu * iu * apX + 2 * iu * u * cX + u * u * tx;
         const py = iu * iu * apY + 2 * iu * u * cY + u * u * 2;
-        ctx.globalAlpha = Math.sin(u * Math.PI) * 0.9;
-        ctx.fillStyle = k % 2 ? '#fef08a' : '#ffffff';
-        drawFourPointStar(px, py, 2.6 * sf, 0.9 * sf, t * 3 + k);
+        ctx.globalAlpha = Math.sin(u * Math.PI) * 0.92;
+        ctx.fillStyle = k % 3 === 0 ? '#ffffff' : k % 3 === 1 ? '#fef08a' : '#bbf7d0';
+        drawFourPointStar(px, py, 2.5 * sf, 0.85 * sf, t * 2.5 + k);
       }
 
-      // 5. Gentle healing-light column falling onto the building
-      const colTop = 6 * sf;
-      const colBot = 9 * sf + prog * 7 * sf;
-      const colBase = ty + 10 * sf;
+      // 5. Soft tapered healing-light column + vertical shimmer rays
+      const colTop = (7 + prog * 2) * sf;
+      const colBot = (12 + prog * 10) * sf;
+      const colBase = ty + 12 * sf;
       const cg = ctx.createLinearGradient(tx, 0, tx, colBase);
       cg.addColorStop(0, 'rgba(224, 242, 254, 0)');
-      cg.addColorStop(0.55, `rgba(224, 242, 254, ${0.08 + prog * 0.1})`);
-      cg.addColorStop(1, `rgba(187, 247, 208, ${0.2 + prog * 0.2})`);
+      cg.addColorStop(0.4, `rgba(224, 242, 254, ${0.10 + prog * 0.12})`);
+      cg.addColorStop(0.8, `rgba(187, 247, 208, ${0.18 + prog * 0.18})`);
+      cg.addColorStop(1, `rgba(254, 249, 195, ${0.24 + prog * 0.22})`);
       ctx.globalAlpha = 1;
       ctx.fillStyle = cg;
       ctx.beginPath();
@@ -559,69 +583,92 @@ function drawFairyAndStatue() {
       ctx.lineTo(tx + colBot, colBase); ctx.lineTo(tx - colBot, colBase);
       ctx.closePath(); ctx.fill();
 
-      // Falling healing sparkles (stars, motes and little + marks)
-      const SP = 16;
+      // Inner shimmering light streaks inside the column
+      for (let r = -1; r <= 1; r++) {
+        const swayR = Math.sin(t * 3.2 + r * 1.7) * 3.5 * sf;
+        const sg = ctx.createLinearGradient(0, 0, 0, colBase);
+        sg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        sg.addColorStop(0.65, `rgba(255, 255, 255, ${(0.08 + prog * 0.12) * pulse})`);
+        sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.strokeStyle = sg;
+        ctx.lineWidth = (1.1 + prog * 0.7) * sf;
+        ctx.beginPath();
+        ctx.moveTo(tx + r * 3.5 * sf, 0);
+        ctx.quadraticCurveTo(tx + r * 5.5 * sf + swayR, colBase * 0.5, tx + r * 7.5 * sf, colBase);
+        ctx.stroke();
+      }
+
+      // Falling healing sparkles (4-point stars, glowing motes, and '+' crosses)
+      const SP = 20;
       for (let i = 0; i < SP; i++) {
-        const u = (t * (0.5 + prog * 0.3) + i / SP + (i * 0.37) % 1) % 1;
-        const spread = (colTop + (colBot - colTop) * u) * 0.85;
-        const sx = tx + Math.sin(t * 2.6 + i * 1.9) * spread;
+        const u = (t * (0.42 + prog * 0.28) + i / SP + ((i * 0.37) % 1)) % 1;
+        const spread = (colTop + (colBot - colTop) * u) * 0.88;
+        const sx = tx + Math.sin(t * 2.2 + i * 1.9) * spread;
         const sy = u * colBase;
-        const a = Math.min(1, u * 5) * (u > 0.93 ? (1 - u) / 0.07 : 1) * 0.9;
+        const edgeFade = Math.min(1, u * 6) * (u > 0.9 ? (1 - u) / 0.1 : 1);
+        const a = edgeFade * (0.65 + 0.3 * prog);
         const col = i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#fef08a' : '#bbf7d0';
         ctx.globalAlpha = a;
         if (i % 4 === 0) {
           ctx.strokeStyle = '#bbf7d0';
-          ctx.lineWidth = 1.2 * sf;
-          plus(sx, sy, 2.4 * sf);
+          ctx.lineWidth = 1.25 * sf;
+          plus(sx, sy, (2.2 + prog * 0.7) * sf);
         } else if (i % 2 === 0) {
           ctx.fillStyle = col;
-          drawFourPointStar(sx, sy, (2.2 + (i % 3) * 0.6) * sf, 0.8 * sf, t * 3 + i);
+          drawFourPointStar(sx, sy, (2.1 + (i % 3) * 0.55) * sf, 0.75 * sf, t * 2.6 + i);
         } else {
           ctx.fillStyle = col;
-          ctx.beginPath(); ctx.arc(sx, sy, 1.3 * sf, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(sx, sy, (1.2 + prog * 0.4) * sf, 0, Math.PI * 2); ctx.fill();
         }
       }
 
-      // 6. Healing bloom on the building + curse fragments breaking off the seal
+      // 6. Warm healing bloom on the building + dissolving violet curse shards
       ctx.globalAlpha = 1;
-      const bloomR = (16 + prog * 18) * sf * pulse;
+      const bloomR = (18 + prog * 22) * sf * pulse;
       const bloom = ctx.createRadialGradient(tx, ty, 2, tx, ty, bloomR);
-      bloom.addColorStop(0, `rgba(255, 255, 255, ${0.25 + prog * 0.4})`);
-      bloom.addColorStop(0.5, `rgba(187, 247, 208, ${0.16 + prog * 0.26})`);
+      bloom.addColorStop(0, `rgba(255, 255, 255, ${0.28 + prog * 0.42})`);
+      bloom.addColorStop(0.45, `rgba(187, 247, 208, ${0.18 + prog * 0.28})`);
+      bloom.addColorStop(0.78, `rgba(165, 243, 252, ${0.10 + prog * 0.14})`);
       bloom.addColorStop(1, 'rgba(103, 232, 249, 0)');
       ctx.fillStyle = bloom;
       ctx.beginPath(); ctx.arc(tx, ty, bloomR, 0, Math.PI * 2); ctx.fill();
 
-      const shardA = Math.sin(prog * Math.PI) * 0.6;
-      for (let i = 0; i < 8; i++) {
-        const ang = (i * Math.PI) / 4 + t * 0.6;
-        const rr = (13 + prog * 26 + (i % 2) * 4) * sf;
+      const shardA = Math.sin(rawProg * Math.PI) * (0.68 - prog * 0.25);
+      for (let i = 0; i < 10; i++) {
+        const ang = (i * Math.PI * 2) / 10 + t * 0.55;
+        const rr = (14 + prog * 30 + (i % 2) * 4) * sf;
         const sx = tx + Math.cos(ang) * rr;
-        const sy = ty + Math.sin(ang) * rr * 0.8 - prog * 8 * sf;
-        ctx.globalAlpha = shardA;
-        ctx.fillStyle = '#a855f7';
+        const sy = ty + Math.sin(ang) * rr * 0.82 - prog * 9 * sf;
+        ctx.globalAlpha = Math.max(0, shardA * (1 - prog * 0.4));
+        ctx.fillStyle = i % 2 === 0 ? '#c084fc' : '#f5d0fe';
         ctx.beginPath();
-        ctx.moveTo(sx, sy - 2.4 * sf); ctx.lineTo(sx + 1.4 * sf, sy);
-        ctx.lineTo(sx, sy + 2.4 * sf); ctx.lineTo(sx - 1.4 * sf, sy);
+        ctx.moveTo(sx, sy - 2.3 * sf); ctx.lineTo(sx + 1.3 * sf, sy);
+        ctx.lineTo(sx, sy + 2.3 * sf); ctx.lineTo(sx - 1.3 * sf, sy);
         ctx.closePath(); ctx.fill();
       }
       ctx.globalAlpha = 1;
 
-      // 7. Rune ring + progress halo (the progress arc is the unlock timer)
-      ctx.strokeStyle = 'rgba(165, 243, 252, 0.6)';
+      // 7. Outer dotted rune ring, inner gold/cyan progress arc, and subtle glow
+      ctx.strokeStyle = `rgba(187, 247, 208, ${0.55 + prog * 0.35})`;
       ctx.lineWidth = 1.2 * sf;
       ctx.setLineDash([4, 4]);
-      ctx.lineDashOffset = -t * 28;
-      ctx.beginPath(); ctx.arc(tx, ty, 25 * sf, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineDashOffset = -t * 22;
+      ctx.beginPath(); ctx.arc(tx, ty, (25 + prog * 3) * sf, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-      ctx.lineWidth = 2.4 * sf;
-      ctx.beginPath(); ctx.arc(tx, ty, 20 * sf, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = prog > 0.75 ? '#fef08a' : '#e0f2fe';
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
       ctx.lineWidth = 2.6 * sf;
+      ctx.beginPath(); ctx.arc(tx, ty, 20 * sf, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.save();
+      ctx.shadowColor = prog > 0.7 ? '#fef08a' : '#67e8f9';
+      ctx.shadowBlur = 6 * sf;
+      ctx.strokeStyle = prog > 0.72 ? '#fef08a' : '#e0f2fe';
+      ctx.lineWidth = 2.8 * sf;
       ctx.beginPath();
       ctx.arc(tx, ty, 20 * sf, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
       ctx.stroke();
+      ctx.restore();
 
       ctx.restore();
     }

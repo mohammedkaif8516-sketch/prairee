@@ -506,6 +506,9 @@ function update(dt) {
       return;
     }
     let chosen = null;
+    if (dog.assignedTile && isTileOccupiedByRoom(dog.assignedTile.r, dog.assignedTile.c)) {
+      dog.assignedTile = null;
+    }
     if (dog.assignedTile) {
       const match = dryTiles.find(
         (t) =>
