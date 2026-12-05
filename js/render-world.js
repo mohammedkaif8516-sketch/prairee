@@ -509,6 +509,7 @@
       if (typeof drawPhoenixAndBoxes === 'function') drawPhoenixAndBoxes();
       if (typeof drawFairyAndStatue === 'function') drawFairyAndStatue();
       if (typeof drawLarders === 'function') drawLarders();
+      if (typeof drawListeningMonitor === "function") drawListeningMonitor();
       if (typeof drawPrisms === "function") drawPrisms();
 
       // --- 3. REALISTIC VECTOR PRAIRIE DOGS ---

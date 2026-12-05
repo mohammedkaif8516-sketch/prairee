@@ -281,5 +281,11 @@
       tone(ac, { type: "sine", f0: 1568, f1: 3136, start: 0, dur: 0.16, gain: 0.065 });
       tone(ac, { type: "triangle", f0: 987.7, f1: 220, start: 0.02, dur: 0.24, gain: 0.06 });
     },
+    playListenPing() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sine", f0: 784, f1: 1046.5, start: 0, dur: 0.14, gain: 0.04 });
+      tone(ac, { type: "sine", f0: 1046.5, start: 0.09, dur: 0.18, gain: 0.03 });
+    },
   });
 })();

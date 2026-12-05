@@ -1061,6 +1061,7 @@ function update(dt) {
   if (typeof updatePhoenixAndBoxes === "function") updatePhoenixAndBoxes(dt);
   if (typeof updateFairyAndStatue === "function") updateFairyAndStatue(dt);
   if (typeof updateLarders === "function") updateLarders(dt);
+  if (typeof updateListeningMonitor === "function") updateListeningMonitor(dt);
   if (typeof updatePrisms === "function") updatePrisms(dt);
   
   updateWitchCycle(dt);
@@ -1514,6 +1515,12 @@ const CODEX = [
     `<p>The O₂ bar drains without airflow; at <b>0%</b> the colony ends.</p>
         <ul><li>Keep two <b>open</b> exits differing by 2+ mound levels (for example Lv.1 + Lv.3) for Bernoulli airflow.</li>
         <li>Mud-plugged vents pause airflow until reopened.</li></ul>`,
+  ],
+    [
+    "👂 Listening Room (Distress Monitor)",
+    `<p>Underground acoustic hub (key <b>H</b>) that monitors pups in tunnels and sealed chambers.</p>
+        <ul><li>Continuously tracks underground <b>O₂ levels</b>, <b>sealed Lv.3 crater hunger</b>, <b>low pup life</b>, and <b>untreated sickness</b>.</li>
+        <li>Emits sonar ripples and draws a directional acoustic tether to the most distressed underground pup so you can top up the <b>🍯 Gilded Larder</b>, check your <b>🌿 Moss Chamber</b>, or treat sick pups at the <b>🏥 Hospital</b> in time.</li></ul>`,
   ],
   [
     "🌳 Magical Trees & 🔮 Purple Dome",
