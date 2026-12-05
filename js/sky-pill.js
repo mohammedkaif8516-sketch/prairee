@@ -32,7 +32,24 @@
 
     const cycle = getCycleInfo(state.time);
     const wc = state.witchCycle;
+    const bs = state.brotherSky;
 
+    // 1. Fairy Brother Sky (Wrath Sky vs. Grace Sky)
+    if (bs && bs.active) {
+      const rem = Math.max(0, Math.ceil(bs.timeLeft || 0));
+      const deadly = bs.mode === "deadly";
+      const skyName = deadly ? "Wrath Sky" : "Grace Sky";
+      const icon = deadly ? "🐍" : "✨";
+      const accent = deadly ? "#f87171" : "#fde047";
+      return {
+        icon,
+        text: `${skyName} · ${rem}s → ${cycle.phase.label}`,
+        title: `${skyName} active for ${rem}s; returns to ${cycle.phase.label} (${cycle.remSec}s left in phase)`,
+        accent,
+      };
+    }
+
+    // 2. Dark Witch Sky override
     if (wc && wc.active) {
       const rem = Math.max(0, Math.ceil(wc.timeLeft || 0));
       return {
@@ -43,6 +60,7 @@
       };
     }
 
+    // 3. Purple Sanctuary Dome override
     if (state.sanctuary && state.sanctuary.left > 0) {
       const rem = Math.max(0, Math.ceil(state.sanctuary.left));
       return {
@@ -53,6 +71,7 @@
       };
     }
 
+    // 4. Rainstorm override
     if (state.isStorm) {
       const stormRem = Math.max(0, Math.ceil(state.weatherTimer || 0));
       return {
@@ -63,15 +82,29 @@
       };
     }
 
+    // 5. Normal sky cycle (with upcoming Brother Sky or Storm hint if <= 15s away)
+    const now = state.time || 0;
+    const brotherSoon = bs && typeof bs.nextTriggerAt === "number" && bs.nextTriggerAt > now && (bs.nextTriggerAt - now) <= 15;
     const stormSoon = typeof state.weatherTimer === "number" && state.weatherTimer > 0 && state.weatherTimer <= 12;
-    const upcoming = stormSoon ? `Storm (${Math.ceil(state.weatherTimer)}s)` : cycle.nextLabel;
+
+    let upcoming = cycle.nextLabel;
+    if (brotherSoon) {
+      const bSec = Math.ceil(bs.nextTriggerAt - now);
+      upcoming = hasStatuedSisterView() ? `Wrath Sky (${bSec}s)` : `Grace Sky (${bSec}s)`;
+    } else if (stormSoon) {
+      upcoming = `Storm (${Math.ceil(state.weatherTimer)}s)`;
+    }
 
     return {
       icon: cycle.phase.icon,
       text: `${cycle.phase.label} · ${cycle.remSec}s → ${upcoming}`,
-      title: `Current sky: ${cycle.phase.label} (${cycle.remSec}s remaining) · Next: ${cycle.nextLabel}${stormSoon ? ` · Storm in ${Math.ceil(state.weatherTimer)}s` : ""}`,
+      title: `Current sky: ${cycle.phase.label} (${cycle.remSec}s remaining) · Next: ${upcoming}`,
       accent: cycle.phase.accent,
     };
+  }
+
+  function hasStatuedSisterView() {
+    return !!(typeof state !== "undefined" && state && state.fairyStatue && !state.fairyStatue.ascending);
   }
 
   function findTopBar() {
@@ -130,7 +163,6 @@
       ].join(";");
     }
 
-    // Place right before Ledger (immediately after the aura % and weather pill)
     if (ledgerBtn && ledgerBtn.parentElement === bar && pill.nextSibling !== ledgerBtn) {
       bar.insertBefore(pill, ledgerBtn);
     } else if (pill.parentElement !== bar) {
