@@ -1,6 +1,92 @@
 // ============================================================================
 // 5. INPUT HANDLING (Canvas Clicks, Tools, Roles, Town Diplomacy, Pause)
 // ============================================================================
+// ============================================================================
+// SURFACE PICKUP & GRASS-CUT PRIORITY OVER BUILDINGS
+// ============================================================================
+(function installSurfacePickupPriority() {
+  function tryCollectDropsAt(mx, my) {
+    // 1. Fairy Brother gift boxes (💎, 🪙, 🧱, 🌾)
+    const bs = state && state.brotherSky;
+    if (bs && Array.isArray(bs.gifts)) {
+      for (const g of bs.gifts) {
+        if (g.collected) continue;
+        if (Math.abs(mx - g.x) <= 22 && Math.abs(my - g.y) <= 24) {
+          g.collected = true;
+          if (g.kind === "diamonds") state.diamonds = (state.diamonds || 0) + g.amount;
+          else if (g.kind === "gold") state.gold = (state.gold || 0) + g.amount;
+          else if (g.kind === "dirt") state.dirt = (state.dirt || 0) + g.amount;
+          else if (g.kind === "food") state.food = (state.food || 0) + g.amount;
+
+          if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
+          if (typeof spawnParticles === "function") spawnParticles(g.x, g.y, [g.fill, g.glow, "#ffffff"], 16, 0.8);
+          if (typeof addPopup === "function") addPopup(`Collected ${g.label}!`, g.x, g.y - 14, g.glow);
+          if (typeof updateHUD === "function") updateHUD();
+          return true;
+        }
+      }
+    }
+
+    // 2. Phoenix Gold Boxes (+12🪙)
+    const phxBoxes = state && (state.goldBoxes || state.phoenixBoxes);
+    if (Array.isArray(phxBoxes)) {
+      for (let i = phxBoxes.length - 1; i >= 0; i--) {
+        const b = phxBoxes[i];
+        if (!b || b.collected) continue;
+        if (Math.abs(mx - b.x) <= 22 && Math.abs(my - b.y) <= 24) {
+          b.collected = true;
+          phxBoxes.splice(i, 1);
+          const amt = b.amount || 12;
+          state.gold = (state.gold || 0) + amt;
+          if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
+          if (typeof spawnParticles === "function") spawnParticles(b.x, b.y, ["#fde047", "#f59e0b", "#ffffff"], 16, 0.85);
+          if (typeof addPopup === "function") addPopup(`+${amt}🪙 Gold Box!`, b.x, b.y - 14, "#fde047");
+          if (typeof updateHUD === "function") updateHUD();
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  window.addEventListener("pointerdown", (e) => {
+    if (!state || !state.running || state.paused || state.view !== "burrow") return;
+    if (typeof canvas === "undefined" || e.target !== canvas || e.button > 0) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    // Priority 1: Always collect Fairy Brother or Phoenix drops even if overlapping a building
+    if (tryCollectDropsAt(mx, my)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+
+    // Priority 2: With Dig tool active, tapping surface grass cuts tall grass instead of grabbing a building
+    const isSurfaceBand = my >= layout.surfaceHeight - 28 && my <= layout.surfaceHeight + 10;
+    if (isSurfaceBand && (state.tool === "dig" || state.mode === "dig")) {
+      const col = Math.floor((mx - layout.gridLeft) / layout.tileW);
+      if (col >= 0 && col < COLS && state.grass && state.grass[col] && state.grass[col].height > 0.25) {
+        state.grass[col].height = 0.12;
+        const foodGain = typeof scaledFood === "function" ? scaledFood(2) : 2;
+        state.food = (state.food || 0) + foodGain;
+        if (typeof sfx !== "undefined" && sfx.playDig) sfx.playDig();
+        if (typeof spawnParticles === "function") {
+          spawnParticles(layout.gridLeft + (col + 0.5) * layout.tileW, layout.surfaceHeight - 4, ["#4ade80", "#86efac", "#fef08a"], 10, 0.7);
+        }
+        if (typeof addPopup === "function") {
+          addPopup(`🌿 +${foodGain}🌾`, layout.gridLeft + (col + 0.5) * layout.tileW, layout.surfaceHeight - 16, "#86efac");
+        }
+        if (typeof updateHUD === "function") updateHUD();
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }
+  }, true);
+})();
 function selectTool(toolName) {
   if (!state) return;
   state.tool = toolName;
