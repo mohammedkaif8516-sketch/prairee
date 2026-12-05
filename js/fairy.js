@@ -863,13 +863,17 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
   const d = dir || 1;
   const ph = phase || 0;
   const cast = !!casting;
-  const flap = Math.sin(ph * 2.4);
-  const sway = Math.sin(ph * 1.1);
-  const bob = Math.sin(ph * 0.7) * 1.1;
-  const sw = sway * 1.6;
 
-  const SKIN = "#ffe8dc";
-  const SKIN_SHADE = "#f2c6b3";
+  // Horizontal wing beat: sweeps/foreshortens horizontally while keeping natural vertical span
+  const flap = Math.sin(ph * 3.1);
+  const flapAbs = Math.abs(flap);
+  const sway = Math.sin(ph * 1.15);
+  const bob = Math.sin(ph * 0.75) * 1.25;
+  const sw = sway * 1.7;
+  const pulse = 0.85 + 0.15 * Math.sin(t * 4.4);
+
+  const SKIN = "#ffece2";
+  const SKIN_SHADE = "#f1c3b0";
   const star = (px, py, o, i, rot) => {
     if (typeof drawFourPointStar === "function") drawFourPointStar(px, py, o, i, rot);
   };
@@ -878,77 +882,122 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
   ctx.globalAlpha = A;
   ctx.translate(x, y + bob * sf);
   ctx.rotate(tilt || 0);
-  ctx.scale(d * sf, sf); // everything below is in raw units, facing +x
+  ctx.scale(d * sf, sf); // raw units, facing +x
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
-  // ---- Soft aura -----------------------------------------------------------
-  const auR = cast ? 30 : 24;
+  // ---- Soft violet-cyan fairy aura ---------------------------------------
+  const auR = (cast ? 34 : 27) * (0.94 + 0.06 * pulse);
   const au = ctx.createRadialGradient(0, -6, 2, 0, -6, auR);
-  au.addColorStop(0, `rgba(224,242,254,${cast ? 0.3 : 0.2})`);
-  au.addColorStop(1, "rgba(186,230,253,0)");
+  au.addColorStop(0, `rgba(233,213,255,${cast ? 0.34 : 0.24})`);
+  au.addColorStop(0.55, `rgba(192,132,252,${cast ? 0.2 : 0.13})`);
+  au.addColorStop(1, "rgba(168,85,247,0)");
   ctx.fillStyle = au;
   ctx.beginPath();
   ctx.arc(0, -6, auR, 0, Math.PI * 2);
   ctx.fill();
 
-  // ---- Wings: far pair then near pair --------------------------------------
-  const drawWing = (upper, aMul, rot) => {
+  // ---- Horizontal-flapping wings with purple-glowing feathers ------------
+  // horizSweep > 0 extends wings further out horizontally; < 0 folds inward horizontally
+  const drawWing = (upper, aMul, horizSweep, yOffset, featherShift) => {
+    const hScale = Math.max(0.28, 0.72 + horizSweep * 0.34);
+    const xShift = horizSweep * (upper ? -4.2 : -2.8) + featherShift;
+
     ctx.save();
-    ctx.translate(-1.4, upper ? -6.4 : -4.6);
-    ctx.rotate(rot);
-    ctx.scale(1 - 0.1 * Math.abs(flap), 1);
+    ctx.translate(-1.4 + xShift * 0.35, (upper ? -6.4 : -4.6) + yOffset);
+    ctx.scale(hScale, 1);
+
+    // Purple aura halo around the wing & feather tips
+    const tx = upper ? -17.5 : -13.5;
+    const ty = upper ? -27.5 : 17.5;
+    const wingGlow = ctx.createRadialGradient(tx * 0.65, ty * 0.65, 1, tx * 0.65, ty * 0.65, 16);
+    wingGlow.addColorStop(0, `rgba(216,180,254,${0.55 * aMul * pulse})`);
+    wingGlow.addColorStop(0.6, `rgba(168,85,247,${0.26 * aMul * pulse})`);
+    wingGlow.addColorStop(1, "rgba(147,51,234,0)");
+    ctx.fillStyle = wingGlow;
+    ctx.beginPath();
+    ctx.arc(tx * 0.65, ty * 0.65, 16, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wing membrane
     ctx.beginPath();
     if (upper) {
       ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(-9, -4, -21, -14, -17, -27);
-      ctx.bezierCurveTo(-8, -26, 0, -14, 0, 0);
+      ctx.bezierCurveTo(-9, -4.5, -21.5, -14.5, -17.5, -27.5);
+      ctx.bezierCurveTo(-8.5, -26.5, -0.5, -14.5, 0, 0);
     } else {
       ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(-8, 3, -18, 9, -13, 17);
-      ctx.bezierCurveTo(-6, 14, -1, 6, 0, 0);
+      ctx.bezierCurveTo(-8, 3.5, -18.5, 9.5, -13.5, 17.5);
+      ctx.bezierCurveTo(-6.5, 14.5, -1, 6.5, 0, 0);
     }
     ctx.closePath();
-    const tx = upper ? -17 : -13;
-    const ty = upper ? -27 : 17;
+
     const g = ctx.createLinearGradient(0, 0, tx, ty);
-    g.addColorStop(0, `rgba(255,255,255,${0.78 * aMul})`);
-    g.addColorStop(0.55, `rgba(186,230,253,${0.5 * aMul})`);
-    g.addColorStop(1, `rgba(221,214,254,${0.34 * aMul})`);
+    g.addColorStop(0, `rgba(255,255,255,${0.86 * aMul})`);
+    g.addColorStop(0.5, `rgba(216,180,254,${0.56 * aMul})`);
+    g.addColorStop(1, `rgba(192,132,252,${0.44 * aMul})`);
     ctx.fillStyle = g;
     ctx.fill();
-    ctx.strokeStyle = `rgba(255,255,255,${0.85 * aMul})`;
-    ctx.lineWidth = 0.8;
+
+    ctx.strokeStyle = `rgba(243,232,255,${0.92 * aMul})`;
+    ctx.lineWidth = 0.85;
     ctx.stroke();
-    // Veins
-    ctx.strokeStyle = `rgba(165,243,252,${0.55 * aMul})`;
-    ctx.lineWidth = 0.55;
-    ctx.beginPath();
-    ctx.moveTo(0, 0); ctx.lineTo(tx, ty);
-    ctx.moveTo(0, 0); ctx.lineTo(tx * 0.55, ty * 0.9);
-    ctx.moveTo(0, 0); ctx.lineTo(tx * 1.0, ty * 0.45);
-    ctx.stroke();
-    // Wing-tip glitter
-    const tw = 0.5 + 0.5 * Math.sin(t * 5 + (upper ? 0 : 2));
-    ctx.fillStyle = `rgba(255,255,255,${(0.35 + 0.5 * tw) * aMul})`;
-    ctx.beginPath();
-    ctx.arc(tx * 0.9, ty * 0.9, 0.9, 0, Math.PI * 2);
-    ctx.fill();
+
+    // Glowing purple feather barbs / veins fanning along the wing
+    const barbs = upper
+      ? [
+          [tx * 0.98, ty * 0.96, 1.05],
+          [tx * 1.02, ty * 0.68, 0.95],
+          [tx * 0.88, ty * 0.42, 0.85],
+          [tx * 0.62, ty * 0.86, 0.8],
+        ]
+      : [
+          [tx * 0.96, ty * 0.95, 1.0],
+          [tx * 1.0, ty * 0.58, 0.9],
+          [tx * 0.65, ty * 0.85, 0.8],
+        ];
+
+    barbs.forEach(([bx, by, bStrength], idx) => {
+      const barbGrad = ctx.createLinearGradient(0, 0, bx, by);
+      barbGrad.addColorStop(0, `rgba(255,255,255,${0.55 * aMul})`);
+      barbGrad.addColorStop(0.55, `rgba(192,132,252,${0.78 * aMul * bStrength})`);
+      barbGrad.addColorStop(1, `rgba(232,121,249,${0.95 * aMul * bStrength})`);
+      ctx.strokeStyle = barbGrad;
+      ctx.lineWidth = idx === 0 ? 0.95 : 0.7;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(bx * 0.55, by * 0.52 - 1.2, bx, by);
+      ctx.stroke();
+
+      // Feather-tip purple glow bead
+      const fg = ctx.createRadialGradient(bx, by, 0.2, bx, by, 3.4);
+      fg.addColorStop(0, `rgba(255,255,255,${0.95 * aMul})`);
+      fg.addColorStop(0.45, `rgba(192,132,252,${0.75 * aMul * pulse})`);
+      fg.addColorStop(1, "rgba(168,85,247,0)");
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(bx, by, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
     ctx.restore();
   };
-  const fr = flap * 0.3 - 0.05;
-  drawWing(true, 0.5, fr + 0.2);
-  drawWing(false, 0.5, fr * 0.8 + 0.12);
-  drawWing(true, 0.95, fr);
-  drawWing(false, 0.95, fr * 0.8);
+
+  // Back & front wings sweep horizontally in opposite/layered phase
+  const backSweep = -flap * 0.85 - 0.15;
+  const frontSweep = flap * 0.95 + 0.15;
+  drawWing(true, 0.56, backSweep, -0.7, -1.2);
+  drawWing(false, 0.56, backSweep * 0.85, 0.6, -0.8);
+  drawWing(true, 0.98, frontSweep, 0, 0.6);
+  drawWing(false, 0.98, frontSweep * 0.85, 0, 0.4);
 
   // ---- Flowing hair behind the body ----------------------------------------
   const hairBack = ctx.createLinearGradient(2, -18, -11, 2);
-  hairBack.addColorStop(0, "#f8fafc");
-  hairBack.addColorStop(0.55, "#dbeafe");
+  hairBack.addColorStop(0, "#ffffff");
+  hairBack.addColorStop(0.55, "#e0e7ff");
   hairBack.addColorStop(1, "#c4b5fd");
   ctx.fillStyle = hairBack;
-  ctx.strokeStyle = "rgba(167,139,250,0.55)";
+  ctx.strokeStyle = "rgba(167,139,250,0.6)";
   ctx.lineWidth = 0.6;
   ctx.beginPath();
   ctx.moveTo(3, -17);
@@ -959,8 +1008,8 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  // Strand highlights
-  ctx.strokeStyle = "rgba(255,255,255,0.7)";
+
+  ctx.strokeStyle = "rgba(255,255,255,0.78)";
   ctx.lineWidth = 0.5;
   ctx.beginPath();
   ctx.moveTo(-1, -16);
@@ -1004,7 +1053,7 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
   });
 
   // ---- Skirt: lilac under-layer + white petal layer ------------------------
-  ctx.fillStyle = "rgba(196,181,253,0.8)";
+  ctx.fillStyle = "rgba(196,181,253,0.85)";
   ctx.beginPath();
   ctx.moveTo(-2.5, 0);
   ctx.quadraticCurveTo(-10.5 - sw * 1.2, 3, -11.2 - sw * 1.5, 10.6);
@@ -1016,10 +1065,10 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
 
   const skirtG = ctx.createLinearGradient(0, 0, -2, 12);
   skirtG.addColorStop(0, "#ffffff");
-  skirtG.addColorStop(0.6, "#e0f2fe");
+  skirtG.addColorStop(0.6, "#f3e8ff");
   skirtG.addColorStop(1, "#ddd6fe");
   ctx.fillStyle = skirtG;
-  ctx.strokeStyle = "rgba(148,163,184,0.5)";
+  ctx.strokeStyle = "rgba(148,163,184,0.55)";
   ctx.lineWidth = 0.6;
   ctx.beginPath();
   ctx.moveTo(-2.5, 0);
@@ -1031,8 +1080,8 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  // Petal fold lines
-  ctx.strokeStyle = "rgba(148,163,184,0.35)";
+
+  ctx.strokeStyle = "rgba(167,139,250,0.35)";
   ctx.lineWidth = 0.5;
   ctx.beginPath();
   ctx.moveTo(-0.5, 1); ctx.lineTo(-2.4, 10);
@@ -1043,7 +1092,7 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
   // ---- Bodice, gold trim, sash ---------------------------------------------
   const bodG = ctx.createLinearGradient(-2.6, -7, 2.6, 0);
   bodG.addColorStop(0, "#ffffff");
-  bodG.addColorStop(1, "#bae6fd");
+  bodG.addColorStop(1, "#e9d5ff");
   ctx.fillStyle = bodG;
   ctx.strokeStyle = "rgba(148,163,184,0.55)";
   ctx.lineWidth = 0.6;
@@ -1065,15 +1114,15 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
 
   ctx.fillStyle = "#fbbf24";
   ctx.fillRect(-2.5, -0.8, 5.1, 1.5);
-  ctx.beginPath(); // sash bow trailing back
+  ctx.beginPath();
   ctx.ellipse(-3.6, -0.2, 1.7, 1.0, -0.4, 0, Math.PI * 2);
   ctx.ellipse(-3.9, 1.6, 1.5, 0.8, 0.5, 0, Math.PI * 2);
   ctx.fill();
-  // Bodice star gem
-  ctx.fillStyle = "#a5f3fc";
-  star(0.1, -3.4, 1.7, 0.6, t * 1.2);
 
-  // ---- Front arm (raised when casting) + sleeve ----------------------------
+  ctx.fillStyle = "#d8b4fe";
+  star(0.1, -3.4, 1.8, 0.65, t * 1.3);
+
+  // ---- Front arm + sleeve + wand ------------------------------------------
   const faX = cast ? 7 : 5.6;
   const faY = cast ? -9 : -2.6;
   ctx.strokeStyle = SKIN;
@@ -1082,6 +1131,7 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
   ctx.moveTo(0.8, -6.3);
   ctx.quadraticCurveTo(cast ? 4.2 : 4.0, cast ? -6.0 : -4.2, faX, faY);
   ctx.stroke();
+
   ctx.fillStyle = "#ffffff";
   ctx.strokeStyle = "rgba(148,163,184,0.5)";
   ctx.lineWidth = 0.5;
@@ -1089,14 +1139,14 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
   ctx.arc(0.9, -6.4, 1.9, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+
   ctx.fillStyle = SKIN;
   ctx.beginPath();
   ctx.arc(faX, faY, 1.35, 0, Math.PI * 2);
   ctx.fill();
 
-  // Resting wand (the channel code draws the raised wand while casting)
   if (!cast) {
-    ctx.strokeStyle = "rgba(120,53,15,0.65)";
+    ctx.strokeStyle = "rgba(120,53,15,0.7)";
     ctx.lineWidth = 1.9;
     ctx.beginPath();
     ctx.moveTo(faX, faY);
@@ -1109,68 +1159,71 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
     ctx.lineTo(faX + 4, faY - 7.6);
     ctx.stroke();
     ctx.fillStyle = "#fef08a";
-    star(faX + 4, faY - 7.6, 2.8, 0.9, t * 2);
+    star(faX + 4, faY - 7.6, 2.9, 0.95, t * 2);
   }
 
   // ---- Head ----------------------------------------------------------------
   const HX = 1.6;
   const HY = -12.5;
-  ctx.fillStyle = SKIN_SHADE; // neck
+  ctx.fillStyle = SKIN_SHADE;
   ctx.fillRect(-0.4, -9, 1.8, 2.4);
 
   const headG = ctx.createRadialGradient(HX + 1, HY - 1, 0.5, HX, HY, 5);
-  headG.addColorStop(0, "#fff3ea");
+  headG.addColorStop(0, "#fff5ee");
   headG.addColorStop(1, SKIN);
   ctx.fillStyle = headG;
   ctx.beginPath();
   ctx.arc(HX, HY, 4.7, 0, Math.PI * 2);
   ctx.fill();
-  // Nose
+
   ctx.fillStyle = SKIN;
   ctx.beginPath();
   ctx.arc(6.4, -11.3, 0.55, 0, Math.PI * 2);
   ctx.fill();
-  // Blush
+
   const bl = ctx.createRadialGradient(3.6, -10.5, 0, 3.6, -10.5, 1.9);
-  bl.addColorStop(0, "rgba(251,146,160,0.4)");
+  bl.addColorStop(0, "rgba(251,146,160,0.42)");
   bl.addColorStop(1, "rgba(251,146,160,0)");
   ctx.fillStyle = bl;
   ctx.beginPath();
   ctx.arc(3.6, -10.5, 1.9, 0, Math.PI * 2);
   ctx.fill();
-  // Eye
+
   ctx.fillStyle = "#312e81";
   ctx.beginPath();
   ctx.ellipse(3.9, -12.3, 1.15, 1.55, 0.05, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = cast ? "#67e8f9" : "#818cf8";
+
+  ctx.fillStyle = cast ? "#d8b4fe" : "#818cf8";
   ctx.beginPath();
   ctx.ellipse(4.0, -12.0, 0.8, 1.05, 0, 0, Math.PI * 2);
   ctx.fill();
+
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
   ctx.arc(4.35, -12.7, 0.42, 0, Math.PI * 2);
   ctx.arc(3.7, -11.5, 0.22, 0, Math.PI * 2);
   ctx.fill();
+
   ctx.strokeStyle = "#4c1d95";
   ctx.lineWidth = 0.7;
   ctx.beginPath();
   ctx.arc(3.95, -12.5, 1.35, Math.PI * 1.05, Math.PI * 1.95);
   ctx.stroke();
-  // Smile
+
   ctx.strokeStyle = "#e07a8c";
   ctx.lineWidth = 0.6;
   ctx.beginPath();
   ctx.arc(5.0, -10.4, 1.0, Math.PI * 0.15, Math.PI * 0.85);
   ctx.stroke();
 
-  // ---- Hair cap + fringe ---------------------------------------------------
+  // ---- Hair cap + fringe + ear ---------------------------------------------
   const capG = ctx.createLinearGradient(-3, -18, 6, -9);
   capG.addColorStop(0, "#e9d5ff");
-  capG.addColorStop(0.5, "#f8fafc");
-  capG.addColorStop(1, "#dbeafe");
+  capG.addColorStop(0.5, "#ffffff");
+  capG.addColorStop(1, "#ddd6fe");
   ctx.fillStyle = capG;
-  ctx.strokeStyle = "rgba(167,139,250,0.5)";
+  ctx.strokeStyle = "rgba(167,139,250,0.55)";
   ctx.lineWidth = 0.5;
   const sx0 = HX + 5 * Math.cos(-0.7);
   const sy0 = HY + 5 * Math.sin(-0.7);
@@ -1183,7 +1236,6 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
   ctx.fill();
   ctx.stroke();
 
-  // Pointed ear peeking through the hair
   ctx.fillStyle = SKIN;
   ctx.beginPath();
   ctx.moveTo(-0.3, -13.2);
@@ -1192,7 +1244,7 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
   ctx.closePath();
   ctx.fill();
 
-  // ---- Circlet with star gem + little blossom ------------------------------
+  // ---- Circlet + star gem + blossom ----------------------------------------
   ctx.strokeStyle = "#fbbf24";
   ctx.lineWidth = 0.9;
   ctx.beginPath();
@@ -1200,9 +1252,9 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
   ctx.quadraticCurveTo(2.2, -18.6, 5.3, -15.2);
   ctx.stroke();
   ctx.fillStyle = "#fef08a";
-  star(5.0, -16.0, 2.1, 0.75, t * 1.5);
+  star(5.0, -16.0, 2.2, 0.78, t * 1.5);
 
-  ctx.fillStyle = "#fbcfe8";
+  ctx.fillStyle = "#f5d0fe";
   for (let i = 0; i < 5; i++) {
     const a = (i * Math.PI * 2) / 5 + 0.3;
     ctx.beginPath();
@@ -1214,14 +1266,14 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
   ctx.arc(-2.2, -16.2, 0.55, 0, Math.PI * 2);
   ctx.fill();
 
-  // ---- Orbiting sparkles ---------------------------------------------------
-  for (let k = 0; k < 3; k++) {
-    const a = t * 2 + k * 2.1;
-    const ox = Math.cos(a) * 17;
-    const oy = -4 + Math.sin(a) * 9;
+  // ---- Orbiting violet & gold sparkles -----------------------------------
+  for (let k = 0; k < 4; k++) {
+    const a = t * 2.1 + k * (Math.PI / 2);
+    const ox = Math.cos(a) * 17.5;
+    const oy = -5 + Math.sin(a) * 9.5;
     ctx.globalAlpha = A * (0.45 + 0.45 * Math.sin(t * 6 + k));
-    ctx.fillStyle = k % 2 ? "#fef08a" : "#ffffff";
-    star(ox, oy, 2.2, 0.7, t * 3 + k);
+    ctx.fillStyle = k % 2 ? "#e9d5ff" : "#fef08a";
+    star(ox, oy, 2.2, 0.72, t * 3 + k);
   }
 
   ctx.restore();
