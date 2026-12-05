@@ -3,6 +3,7 @@
 // ============================================================================
 const LARDER_BASE_COST = { gold: 28, dirt: 14 };
 const LARDER_FEED_INTERVAL = 4.0;
+const MAX_LARDERS = 1;
 
 function getLarderCost(count = (state?.larders?.length || 0)) {
   const mult = 1 + count * 0.35;
@@ -31,6 +32,10 @@ function placeLarderAt(r, c) {
     return false;
   }
   state.larders = state.larders || [];
+  if (state.larders.length >= MAX_LARDERS) {
+    toast(`You can only build ${MAX_LARDERS} Gilded Larder! Right-click it to move or remove it.`, 2500);
+    return false;
+  }
   if (state.larders.some(x => x.r === r && x.c === c)) {
     toast("A Gilded Larder is already built here.", 2000);
     return false;
@@ -350,10 +355,19 @@ function openLarderMenu(clientX, clientY, room) {
     btn.classList.toggle("selected", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
 
+    const count = (state?.larders || []).length;
+    if (btn) {
+      btn.disabled = count >= MAX_LARDERS;
+      btn.style.opacity = count >= MAX_LARDERS ? "0.6" : "";
+    }
     const costEl = document.getElementById("cost-larder");
     if (costEl && typeof getLarderCost === "function") {
-      const c = getLarderCost((state?.larders || []).length);
-      costEl.textContent = `${c.gold}🪙·${c.dirt}🧱`;
+      if (count >= MAX_LARDERS) {
+        costEl.textContent = `${count}/${MAX_LARDERS}`;
+      } else {
+        const c = getLarderCost(count);
+        costEl.textContent = `${c.gold}🪙·${c.dirt}🧱`;
+      }
     }
   }
 
