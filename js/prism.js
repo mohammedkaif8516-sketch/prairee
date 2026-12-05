@@ -428,6 +428,174 @@ function _prismDrawReticle(wx, wy, prog, t, u) {
 // ----------------------------------------------------------------------------
 // Main draw
 // ----------------------------------------------------------------------------
+
+function _prismDrawShiningCrossbow(cx, cy, u, prog, recoil, t, alpha = 1, hot = false) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(cx, cy);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  const pulse = 0.85 + 0.15 * Math.sin(t * (hot ? 8 : 3.5));
+  const drawPull = prog * 7.5 * u - recoil * 9.5 * u;
+  const snapForward = recoil * 5.5 * u;
+  const prodY = -3.5 * u - snapForward;
+
+  // Radiant cyan-white aura behind the shining X-bow
+  const glowR = (26 + prog * 8 + recoil * 10) * u * pulse;
+  const glow = ctx.createRadialGradient(0, -2 * u, 1.5 * u, 0, -2 * u, glowR);
+  glow.addColorStop(0, `rgba(255, 255, 255, ${0.42 + prog * 0.25 + recoil * 0.28})`);
+  glow.addColorStop(0.5, `rgba(103, 232, 249, ${0.24 + prog * 0.16})`);
+  glow.addColorStop(1, "rgba(56, 189, 248, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, -2 * u, glowR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crossbow limbs (swept upward/outward in an X-bow arc)
+  const limbSpanX = (18.5 + prog * 2.2) * u;
+  const limbY = -10.5 * u + drawPull * 0.35;
+  const tipY = -4.0 * u + drawPull * 0.55;
+
+  const drawLimb = (side) => {
+    const lx = side * limbSpanX;
+    const midX = side * limbSpanX * 0.58;
+    const midY = limbY - 4.5 * u;
+
+    const limbGrad = ctx.createLinearGradient(0, -6 * u, lx, tipY);
+    limbGrad.addColorStop(0, "#e0f2fe");
+    limbGrad.addColorStop(0.55, "#38bdf8");
+    limbGrad.addColorStop(1, "#ffffff");
+
+    ctx.save();
+    ctx.shadowColor = "#67e8f9";
+    ctx.shadowBlur = (7 + prog * 6) * u * pulse;
+
+    ctx.strokeStyle = "#082f49";
+    ctx.lineWidth = 4.2 * u;
+    ctx.beginPath();
+    ctx.moveTo(0, -6.5 * u);
+    ctx.quadraticCurveTo(midX, midY, lx, tipY);
+    ctx.stroke();
+
+    ctx.strokeStyle = limbGrad;
+    ctx.lineWidth = 2.4 * u;
+    ctx.beginPath();
+    ctx.moveTo(0, -6.5 * u);
+    ctx.quadraticCurveTo(midX, midY, lx, tipY);
+    ctx.stroke();
+
+    // Shining crystal tip at each bow limb
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(lx, tipY - 3.6 * u);
+    ctx.lineTo(lx + side * 2.4 * u, tipY);
+    ctx.lineTo(lx, tipY + 3.6 * u);
+    ctx.lineTo(lx - side * 2.4 * u, tipY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    return { x: lx, y: tipY };
+  };
+
+  const leftTip = drawLimb(-1);
+  const rightTip = drawLimb(1);
+
+  // Bowstring pulled back toward the nock as charge builds
+  const nockX = 0;
+  const nockY = 12.5 * u + drawPull * 0.65;
+  const strGrad = ctx.createLinearGradient(leftTip.x, leftTip.y, rightTip.x, rightTip.y);
+  strGrad.addColorStop(0, "#ffffff");
+  strGrad.addColorStop(0.5, prog >= 1 ? "#fef08a" : "#a5f3fc");
+  strGrad.addColorStop(1, "#ffffff");
+
+  ctx.save();
+  ctx.shadowColor = "#a5f3fc";
+  ctx.shadowBlur = 5 * u;
+  ctx.strokeStyle = strGrad;
+  ctx.lineWidth = 1.5 * u;
+  ctx.beginPath();
+  ctx.moveTo(leftTip.x, leftTip.y);
+  ctx.lineTo(nockX, nockY);
+  ctx.lineTo(rightTip.x, rightTip.y);
+  ctx.stroke();
+  ctx.restore();
+
+  // Central X-bow stock / rail pointing straight upward toward the Witch
+  const stockGrad = ctx.createLinearGradient(0, 15 * u, 0, -16 * u);
+  stockGrad.addColorStop(0, "#0f172a");
+  stockGrad.addColorStop(0.5, "#1e3a8a");
+  stockGrad.addColorStop(1, "#67e8f9");
+  ctx.strokeStyle = "#a5f3fc";
+  ctx.lineWidth = 4.2 * u;
+  ctx.beginPath();
+  ctx.moveTo(0, 14.5 * u);
+  ctx.lineTo(0, -14.5 * u);
+  ctx.stroke();
+
+  ctx.strokeStyle = stockGrad;
+  ctx.lineWidth = 2.2 * u;
+  ctx.beginPath();
+  ctx.moveTo(0, 14.0 * u);
+  ctx.lineTo(0, -14.0 * u);
+  ctx.stroke();
+
+  // Nocked Shining Crystal Arrow (aimed upward; hides briefly on recoil)
+  if (recoil < 0.65) {
+    const tipY = -23.5 * u + prodY * 0.45;
+    const tailY = nockY;
+
+    ctx.save();
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = (8 + prog * 8) * u * pulse;
+
+    // Arrow shaft
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.2 * u;
+    ctx.beginPath();
+    ctx.moveTo(0, tailY);
+    ctx.lineTo(0, tipY + 6 * u);
+    ctx.stroke();
+
+    // Glowing cyan-white crystal arrowhead
+    const headGrad = ctx.createLinearGradient(0, tipY, 0, tipY + 9 * u);
+    headGrad.addColorStop(0, "#ffffff");
+    headGrad.addColorStop(0.55, "#67e8f9");
+    headGrad.addColorStop(1, "#0284c7");
+    ctx.fillStyle = headGrad;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 0.9 * u;
+    ctx.beginPath();
+    ctx.moveTo(0, tipY);
+    ctx.lineTo(5.2 * u, tipY + 7.5 * u);
+    ctx.lineTo(0, tipY + 5.2 * u);
+    ctx.lineTo(-5.2 * u, tipY + 7.5 * u);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Tail fletching vanes
+    ctx.fillStyle = prog >= 1 ? "#fef08a" : "#a5f3fc";
+    ctx.beginPath();
+    ctx.moveTo(0, tailY - 1 * u);
+    ctx.lineTo(-4.2 * u, tailY + 2.5 * u);
+    ctx.lineTo(0, tailY + 1.5 * u);
+    ctx.lineTo(4.2 * u, tailY + 2.5 * u);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sparkling tip star when charged
+    if (prog >= 0.95 && typeof drawFourPointStar === "function") {
+      ctx.fillStyle = "#ffffff";
+      drawFourPointStar(0, tipY - 1.5 * u, (3.2 + Math.sin(t * 9) * 0.8) * u, 1.1 * u, t * 3);
+    }
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
 function _prismDrawPlacementPreview(t, w, h, u) {
   if (!(state.tool === "prism" || state.mode === "prism")) return;
   if ((state.prisms || []).length >= MAX_PRISMS) return;
@@ -441,19 +609,18 @@ function _prismDrawPlacementPreview(t, w, h, u) {
   const gy = layout.gridTop + cell.row * h;
   const cx = gx + w * 0.5;
   const cy = gy + h * 0.5;
-  const ringR = 22 * u;
 
   ctx.save();
   ctx.strokeStyle = valid ? "rgba(165,243,252,0.8)" : "rgba(248,113,113,0.7)";
   ctx.lineWidth = 1.6 * u;
   ctx.setLineDash([4 * u, 4 * u]);
   ctx.beginPath();
-  ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+  ctx.roundRect(gx + 4 * u, gy + 4 * u, w - 8 * u, h - 8 * u, 7 * u);
   ctx.stroke();
   ctx.setLineDash([]);
 
   if (valid) {
-    _prismDrawGem(cx, cy, 8 * u, 14 * u, t * 1.1, 0.75);
+    _prismDrawShiningCrossbow(cx, cy, u, 1, 0, t, 0.72, false);
   }
   ctx.restore();
 }
@@ -477,11 +644,12 @@ function drawPrisms() {
     const x = drag ? state.prismDrag.px - w / 2 : layout.gridLeft + p.c * w;
     const y = drag ? state.prismDrag.py - h / 2 : layout.gridTop + p.r * h;
     const sc = p.buildAnim ?? 1;
+    const recoil = p.recoil || 0;
     const prog = Math.min(1, (p.charge || 0) / PRISM_FIRE_INTERVAL);
     const ready = prog >= 1;
+    const hot = witchActive || ready;
     const cx = w * 0.5;
-    const cy = h * 0.5;
-    const ringR = 22 * u;
+    const cy = h * 0.52;
 
     ctx.save();
     if (drag) ctx.globalAlpha = 0.86;
@@ -489,26 +657,14 @@ function drawPrisms() {
     ctx.scale(sc, sc);
     ctx.translate(-cx, -cy);
 
-    // Dotted circle
-    ctx.strokeStyle = ready ? "rgba(255,255,255,0.92)" : "rgba(165,243,252,0.75)";
-    ctx.lineWidth = 1.8 * u;
-    ctx.setLineDash([4 * u, 4 * u]);
-    ctx.lineDashOffset = -t * 10;
-    ctx.beginPath();
-    ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Center rhombus prism
-    _prismDrawGem(cx, cy, 8 * u, 14 * u, t * 1.1 + p.c, 1);
+    _prismDrawShiningCrossbow(cx, cy, u, prog, recoil, t, 1, hot);
 
     ctx.restore();
 
     if (witchActive) _prismDrawReticle(wc.witch.x, wc.witch.y, prog, t, u);
     fx.beams.forEach((bm) => _prismDrawBeam(bm, u));
   });
-}
-
+  }
 // ----------------------------------------------------------------------------
 // Removal + info menu
 // ----------------------------------------------------------------------------
