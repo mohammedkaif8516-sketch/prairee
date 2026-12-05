@@ -33,7 +33,6 @@
     const cycle = getCycleInfo(state.time);
     const wc = state.witchCycle;
 
-    // 1. Dark Witch Sky override
     if (wc && wc.active) {
       const rem = Math.max(0, Math.ceil(wc.timeLeft || 0));
       return {
@@ -44,7 +43,6 @@
       };
     }
 
-    // 2. Purple Sanctuary Dome override
     if (state.sanctuary && state.sanctuary.left > 0) {
       const rem = Math.max(0, Math.ceil(state.sanctuary.left));
       return {
@@ -55,7 +53,6 @@
       };
     }
 
-    // 3. Rainstorm override (shows both storm time left and underlying sky phase)
     if (state.isStorm) {
       const stormRem = Math.max(0, Math.ceil(state.weatherTimer || 0));
       return {
@@ -66,7 +63,6 @@
       };
     }
 
-    // 4. Normal sky cycle (with upcoming storm hint if < 12s away)
     const stormSoon = typeof state.weatherTimer === "number" && state.weatherTimer > 0 && state.weatherTimer <= 12;
     const upcoming = stormSoon ? `Storm (${Math.ceil(state.weatherTimer)}s)` : cycle.nextLabel;
 
@@ -78,39 +74,69 @@
     };
   }
 
+  function findTopBar() {
+    const ledgerBtn = document.getElementById("btn-ledger") || Array.from(document.querySelectorAll("button, a, span, div")).find(
+      (el) => el.children.length <= 2 && /\bLedger\b/i.test((el.textContent || "").trim())
+    );
+    if (ledgerBtn && ledgerBtn.parentElement) return { bar: ledgerBtn.parentElement, ledgerBtn };
+
+    const fallback = document.querySelector("header, .top-bar, .hud");
+    return fallback ? { bar: fallback, ledgerBtn: null } : null;
+  }
+
+  function makeBarScrollable(bar) {
+    if (!bar || bar.dataset.skyScrollReady === "1") return;
+    bar.dataset.skyScrollReady = "1";
+    bar.style.overflowX = "auto";
+    bar.style.overflowY = "hidden";
+    bar.style.flexWrap = "nowrap";
+    bar.style.scrollbarWidth = "thin";
+    bar.style.maxWidth = "100%";
+    bar.style.webkitOverflowScrolling = "touch";
+
+    Array.from(bar.children).forEach((child) => {
+      if (child instanceof HTMLElement) {
+        child.style.flexShrink = "0";
+      }
+    });
+  }
+
   function ensurePill() {
+    const found = findTopBar();
+    if (!found) return null;
+    const { bar, ledgerBtn } = found;
+    makeBarScrollable(bar);
+
     let pill = document.getElementById("sky-cycle-pill");
-    if (pill) return pill;
-
-    const candidates = Array.from(document.querySelectorAll("header button, header span, header div, .top-bar button, .top-bar span, .top-bar div, .hud button, .hud span, .hud div"));
-    const weatherEl = candidates.find((el) => el.children.length === 0 && /storm|sunny|clear|night|day/i.test((el.textContent || "").trim()) && /\d+s/.test(el.textContent || ""));
-    const parent = (weatherEl && weatherEl.parentElement) || document.querySelector("header, .top-bar, .hud");
-    if (!parent) return null;
-
-    pill = document.createElement("span");
-    pill.id = "sky-cycle-pill";
-    pill.style.cssText = [
-      "display:inline-flex",
-      "align-items:center",
-      "gap:5px",
-      "padding:3px 9px",
-      "border-radius:999px",
-      "font-size:11.5px",
-      "font-weight:800",
-      "line-height:1.2",
-      "white-space:nowrap",
-      "background:rgba(15,23,42,0.72)",
-      "border:1px solid rgba(148,163,184,0.28)",
-      "color:#f8fafc",
-      "margin:0 4px",
-      "cursor:help",
-    ].join(";");
-
-    if (weatherEl && weatherEl.parentElement === parent) {
-      parent.insertBefore(pill, weatherEl);
-    } else {
-      parent.appendChild(pill);
+    if (!pill) {
+      pill = document.createElement("span");
+      pill.id = "sky-cycle-pill";
+      pill.style.cssText = [
+        "display:inline-flex",
+        "align-items:center",
+        "gap:5px",
+        "flex-shrink:0",
+        "padding:3px 9px",
+        "border-radius:999px",
+        "font-size:11.5px",
+        "font-weight:800",
+        "line-height:1.2",
+        "white-space:nowrap",
+        "background:rgba(15,23,42,0.78)",
+        "border:1px solid rgba(148,163,184,0.28)",
+        "color:#f8fafc",
+        "margin:0 4px",
+        "cursor:help",
+      ].join(";");
     }
+
+    // Place right before Ledger (immediately after the aura % and weather pill)
+    if (ledgerBtn && ledgerBtn.parentElement === bar && pill.nextSibling !== ledgerBtn) {
+      bar.insertBefore(pill, ledgerBtn);
+    } else if (pill.parentElement !== bar) {
+      bar.appendChild(pill);
+    }
+
     return pill;
   }
 
@@ -120,7 +146,7 @@
     const info = getSkyDisplay();
     pill.textContent = `${info.icon} ${info.text}`;
     pill.title = info.title;
-    pill.style.borderColor = `${info.accent}55`;
+    pill.style.borderColor = `${info.accent}66`;
     pill.style.color = info.accent;
   }
 
