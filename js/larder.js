@@ -656,7 +656,7 @@ function openLarderMenu(clientX, clientY, room) {
       state.tool = "larder";
       state.mode = "larder";
     }
-    document.querySelectorAll(".tool[data-tool]").forEach(el => {
+    document.querySelectorAll(".tool-btn[data-tool]").forEach(el => {
       const isThis = el.dataset.tool === state.tool;
       el.classList.toggle("active", isThis);
       el.classList.toggle("selected", isThis);

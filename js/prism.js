@@ -546,7 +546,7 @@ function openPrismMenu(clientX, clientY, room) {
 
 (function installPrismToolbarAndHotkey() {
   function syncPrismButton() {
-    const btn = document.getElementById("tool-prism");
+    const btn = document.getElementById("btn-prism");
     if (!btn) return;
     const active = !!(state && (state.tool === "prism" || state.mode === "prism"));
     btn.classList.toggle("active", active);
@@ -572,7 +572,7 @@ function openPrismMenu(clientX, clientY, room) {
       state.tool = "prism";
       state.mode = "prism";
     }
-    document.querySelectorAll(".tool[data-tool]").forEach((el) => {
+    document.querySelectorAll(".tool-btn[data-tool]").forEach((el) => {
       const isThis = el.dataset.tool === state.tool;
       el.classList.toggle("active", isThis);
       el.classList.toggle("selected", isThis);
@@ -583,7 +583,7 @@ function openPrismMenu(clientX, clientY, room) {
   }
 
   window.addEventListener("DOMContentLoaded", () => {
-    const btn = document.getElementById("tool-prism");
+    const btn = document.getElementById("btn-prism");
     if (btn) {
       btn.addEventListener("click", (e) => {
         e.preventDefault();

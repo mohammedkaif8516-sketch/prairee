@@ -274,7 +274,7 @@
       if (!ac) return;
       tone(ac, { type: "triangle", f0: 880, f1: 1480, start: 0, dur: 0.22, gain: 0.06 });
       tone(ac, { type: "sine", f0: 1320, f1: 1760, start: 0.14, dur: 0.26, gain: 0.05 });
-    },
+     },
     playPrismFire() {
       const ac = getAudioCtx();
       if (!ac) return;

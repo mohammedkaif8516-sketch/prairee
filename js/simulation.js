@@ -1062,6 +1062,7 @@ function update(dt) {
   if (typeof updateFairyAndStatue === "function") updateFairyAndStatue(dt);
   if (typeof updateLarders === "function") updateLarders(dt);
   if (typeof updatePrisms === "function") updatePrisms(dt);
+  
   updateWitchCycle(dt);
 
   // 9. Game Over Checks
