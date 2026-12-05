@@ -182,7 +182,7 @@ function _prismMix(a, b, t) {
 function _prismDrawGem(cx, cy, cw, ch, rot, alpha) {
   const tilt = ch * 0.22;
   const DARK = [3, 76, 128];
-  const LIGHT = [244, 253, 255];
+  const LIGHT = [214, 240, 252];
   const E = [];
   for (let k = 0; k < 4; k++) {
     const a = rot + (k * Math.PI) / 2;
@@ -205,7 +205,7 @@ function _prismDrawGem(cx, cy, cw, ch, rot, alpha) {
   ctx.lineJoin = "round";
   faces.forEach((f) => {
     const col = _prismMix(DARK, LIGHT, f.lit);
-    const a = (f.z > 0 ? 0.92 : 0.5) * alpha;
+    const a = (f.z > 0 ? 0.86 : 0.45) * alpha;
     ctx.fillStyle = `rgba(${col[0] | 0},${col[1] | 0},${col[2] | 0},${a})`;
     ctx.beginPath();
     ctx.moveTo(f.pts[0][0], f.pts[0][1]);
@@ -213,13 +213,13 @@ function _prismDrawGem(cx, cy, cw, ch, rot, alpha) {
     ctx.lineTo(f.pts[2][0], f.pts[2][1]);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = `rgba(224,242,254,${(f.z > 0 ? 0.65 : 0.28) * alpha})`;
+    ctx.strokeStyle = `rgba(224,242,254,${(f.z > 0 ? 0.42 : 0.2) * alpha})`;
     ctx.lineWidth = 0.8;
     ctx.stroke();
   });
   // Bright inner core
   const core = ctx.createRadialGradient(0, 0, 0, 0, 0, ch * 0.55);
-  core.addColorStop(0, `rgba(255,255,255,${0.9 * alpha})`);
+  core.addColorStop(0, `rgba(255,255,255,${0.55 * alpha})`);
   core.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = core;
   ctx.beginPath();
@@ -238,7 +238,7 @@ function _prismCrystal(x, baseY, dir, bw, bh, lean, glow, t, ph, u) {
   const g = ctx.createLinearGradient(x, baseY, tipX, tipY);
   g.addColorStop(0, "rgba(30,41,110,0.95)");
   g.addColorStop(0.55, `rgba(14,165,233,${0.5 + glow * 0.3})`);
-  g.addColorStop(1, `rgba(224,242,254,${0.8 + glow * 0.2})`);
+  g.addColorStop(1, `rgba(190,228,250,${0.62 + glow * 0.15})`);
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.moveTo(x - bw / 2, baseY);
@@ -274,7 +274,7 @@ function _prismCrystal(x, baseY, dir, bw, bh, lean, glow, t, ph, u) {
 
   // Tip twinkle
   const tw = 0.5 + 0.5 * Math.sin(t * 2.2 + ph);
-  ctx.fillStyle = `rgba(255,255,255,${0.2 + 0.7 * tw * (0.35 + glow)})`;
+  ctx.fillStyle = `rgba(255,255,255,${0.14 + 0.42 * tw * (0.35 + glow)})`;
   ctx.beginPath();
   ctx.arc(tipX, tipY, 1.2 * u, 0, Math.PI * 2);
   ctx.fill();
@@ -317,9 +317,9 @@ function _prismDrawBeam(b, u) {
 
   // Layered lance: wide glow, cyan body, white core
   const layers = [
-    ["rgba(56,189,248,0.22)", 17 * u],
-    ["rgba(103,232,249,0.6)", 7 * u],
-    ["rgba(255,255,255,0.95)", 2.4 * u],
+    ["rgba(56,189,248,0.14)", 13 * u],
+    ["rgba(103,232,249,0.42)", 6 * u],
+    ["rgba(235,250,255,0.8)", 2.2 * u],
   ];
   layers.forEach(([col, wd]) => {
     ctx.strokeStyle = col;
@@ -337,7 +337,7 @@ function _prismDrawBeam(b, u) {
     const nx = -dy / len;
     const ny = dx / len;
     const spread = 11 * u * fade;
-    [["rgba(240,171,252,0.55)", -1], ["rgba(253,230,138,0.5)", 1], ["rgba(125,211,252,0.45)", 0.45]].forEach(([col, s]) => {
+    [["rgba(240,171,252,0.32)", -1], ["rgba(253,230,138,0.3)", 1], ["rgba(125,211,252,0.28)", 0.45]].forEach(([col, s]) => {
       ctx.strokeStyle = col;
       ctx.lineWidth = 1.5 * u * fade;
       ctx.beginPath();
@@ -348,19 +348,19 @@ function _prismDrawBeam(b, u) {
   }
 
   // Refraction flare at the surface
-  const fr = (16 + 14 * (1 - k)) * u * fade;
+  const fr = (12 + 9 * (1 - k)) * u * fade;
   if (fr > 0.5) {
     const fg = ctx.createRadialGradient(b.rx, b.ry, 0, b.rx, b.ry, fr);
-    fg.addColorStop(0, `rgba(255,255,255,${0.95 * fade})`);
-    fg.addColorStop(0.4, `rgba(103,232,249,${0.5 * fade})`);
+    fg.addColorStop(0, `rgba(255,255,255,${0.65 * fade})`);
+    fg.addColorStop(0.4, `rgba(103,232,249,${0.32 * fade})`);
     fg.addColorStop(1, "rgba(56,189,248,0)");
     ctx.fillStyle = fg;
     ctx.beginPath();
     ctx.arc(b.rx, b.ry, fr, 0, Math.PI * 2);
     ctx.fill();
     // Four-point star
-    ctx.fillStyle = `rgba(255,255,255,${0.85 * fade})`;
-    const sl = fr * 1.5;
+    ctx.fillStyle = `rgba(255,255,255,${0.5 * fade})`;
+    const sl = fr * 1.3;
     const sw = 1.4 * u;
     ctx.beginPath();
     ctx.moveTo(b.rx - sl, b.ry);
@@ -382,13 +382,13 @@ function _prismDrawBeam(b, u) {
   if (k > 0.1) {
     const ik = Math.min(1, (k - 0.1) / 0.9);
     const ir = (6 + ik * 34) * u;
-    ctx.strokeStyle = `rgba(165,243,252,${0.8 * (1 - ik)})`;
+    ctx.strokeStyle = `rgba(165,243,252,${0.55 * (1 - ik)})`;
     ctx.lineWidth = 2.4 * u * (1 - ik) + 0.5;
     ctx.beginPath();
     ctx.arc(b.ex, b.ey, ir, 0, Math.PI * 2);
     ctx.stroke();
     const ig = ctx.createRadialGradient(b.ex, b.ey, 0, b.ex, b.ey, 16 * u);
-    ig.addColorStop(0, `rgba(255,255,255,${0.8 * (1 - ik)})`);
+    ig.addColorStop(0, `rgba(255,255,255,${0.5 * (1 - ik)})`);
     ig.addColorStop(1, "rgba(103,232,249,0)");
     ctx.fillStyle = ig;
     ctx.beginPath();
@@ -550,7 +550,7 @@ function drawPrisms() {
 
     // Violet back-wall glow
     const wall = ctx.createRadialGradient(cx, cy, 2, cx, cy, rw * 0.85);
-    wall.addColorStop(0, `rgba(99,102,241,${0.2 + prog * 0.14})`);
+    wall.addColorStop(0, `rgba(99,102,241,${0.14 + prog * 0.09})`);
     wall.addColorStop(1, "rgba(99,102,241,0)");
     ctx.fillStyle = wall;
     ctx.fillRect(rx, ry, rw, rh);
@@ -569,7 +569,7 @@ function drawPrisms() {
     // Twinkling mineral flecks
     fx.stars.forEach((s) => {
       const a = 0.2 + 0.8 * Math.max(0, Math.sin(t * s.sp + s.ph));
-      ctx.fillStyle = `rgba(186,230,253,${a * 0.65})`;
+      ctx.fillStyle = `rgba(186,230,253,${a * 0.42})`;
       ctx.beginPath();
       ctx.arc(rx + s.x * rw, ry + s.y * rh * 0.8, s.s * u, 0, Math.PI * 2);
       ctx.fill();
@@ -615,7 +615,7 @@ function drawPrisms() {
     const gy = cy + Math.sin(t * 3.4 + p.c) * 2.2 * u + recoil * 3 * u;
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    const rayA = 0.04 + prog * 0.07 + recoil * 0.16;
+    const rayA = 0.022 + prog * 0.038 + recoil * 0.09;
     for (let i = 0; i < 7; i++) {
       const ang = t * 0.25 + (i * Math.PI * 2) / 7;
       const L = rw * (0.62 + 0.12 * Math.sin(t * 1.3 + i));
@@ -629,10 +629,10 @@ function drawPrisms() {
     }
 
     // Halo around the gem
-    const haloR = 32 * u * (1 + recoil * 0.4) * pulse;
+    const haloR = 27 * u * (1 + recoil * 0.3) * pulse;
     const halo = ctx.createRadialGradient(cx, gy, 1, cx, gy, haloR);
-    halo.addColorStop(0, `rgba(224,242,254,${0.42 + prog * 0.3 + recoil * 0.4})`);
-    halo.addColorStop(0.5, `rgba(56,189,248,${0.16 + prog * 0.14})`);
+    halo.addColorStop(0, `rgba(224,242,254,${0.26 + prog * 0.18 + recoil * 0.28})`);
+    halo.addColorStop(0.5, `rgba(56,189,248,${0.1 + prog * 0.08})`);
     halo.addColorStop(1, "rgba(56,189,248,0)");
     ctx.fillStyle = halo;
     ctx.beginPath();
@@ -641,7 +641,7 @@ function drawPrisms() {
 
     // Light pooled on the dais
     const pool = ctx.createRadialGradient(cx, floorY, 0, cx, floorY, 20 * u);
-    pool.addColorStop(0, `rgba(165,243,252,${0.35 + prog * 0.35})`);
+    pool.addColorStop(0, `rgba(165,243,252,${0.22 + prog * 0.2})`);
     pool.addColorStop(1, "rgba(56,189,248,0)");
     ctx.fillStyle = pool;
     ctx.beginPath();
@@ -693,7 +693,7 @@ function drawPrisms() {
       ctx.arc(cx, gy, ringR, a0, a1);
       ctx.stroke();
       if (fill > 0) {
-        const hue = _prismMix([56, 189, 248], [255, 255, 255], prog * prog);
+        const hue = _prismMix([56, 189, 248], [225, 245, 255], prog * prog);
         ctx.strokeStyle = `rgba(${hue[0] | 0},${hue[1] | 0},${hue[2] | 0},${(0.55 + 0.45 * fill) * (ready ? 0.75 + 0.25 * pulse : 1)})`;
         ctx.beginPath();
         ctx.arc(cx, gy, ringR, a0, a0 + (a1 - a0) * fill);
@@ -719,8 +719,8 @@ function drawPrisms() {
       const gyp = gy - 6 * u;
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      ctx.fillStyle = `rgba(255,255,255,${0.9 * gl})`;
-      const gs = 4.5 * u * gl;
+      ctx.fillStyle = `rgba(255,255,255,${0.5 * gl})`;
+      const gs = 3.2 * u * gl;
       ctx.beginPath();
       ctx.moveTo(gxp - gs, gyp);
       ctx.lineTo(gxp, gyp - gs * 0.25);
@@ -755,7 +755,7 @@ function drawPrisms() {
 
     // 11. Firing flash
     if (recoil > 0) {
-      ctx.fillStyle = `rgba(255,255,255,${recoil * 0.32})`;
+      ctx.fillStyle = `rgba(255,255,255,${recoil * 0.18})`;
       ctx.fillRect(rx, ry, rw, rh);
     }
     // Build-in shimmer sweep
@@ -763,7 +763,7 @@ function drawPrisms() {
       const sy = ry + rh * (1 - b);
       const sw = ctx.createLinearGradient(0, sy - 10 * u, 0, sy + 10 * u);
       sw.addColorStop(0, "rgba(255,255,255,0)");
-      sw.addColorStop(0.5, "rgba(255,255,255,0.6)");
+      sw.addColorStop(0.5, "rgba(255,255,255,0.35)");
       sw.addColorStop(1, "rgba(255,255,255,0)");
       ctx.fillStyle = sw;
       ctx.fillRect(rx, sy - 10 * u, rw, 20 * u);
