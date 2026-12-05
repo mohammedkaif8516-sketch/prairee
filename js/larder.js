@@ -3,6 +3,9 @@
 // ============================================================================
 const LARDER_BASE_COST = { gold: 28, dirt: 14 };
 const LARDER_FEED_INTERVAL = 4.0;
+const LARDER_RAPID_AFTER_SEC = 75;
+const LARDER_RAPID_INTERVAL = 2.0; // feeds every 2s instead of 4s
+const LARDER_RAPID_FOOD_MULT = 3;  // drains 3x food per feed
 const MAX_LARDERS = 1;
 
 function getLarderCost(count = (state?.larders?.length || 0)) {
@@ -109,11 +112,26 @@ function updateLarders(dt) {
       }
     });
 
-    if (room.feedTimer >= LARDER_FEED_INTERVAL) {
+    const undergroundPups = (state.dogs || []).filter(d => d.role !== "sentinel" && d.y > 1.0);
+    if (undergroundPups.length > 0) {
+      room.activeSec = (room.activeSec || 0) + dt;
+      if (room.activeSec >= LARDER_RAPID_AFTER_SEC && !room.rapidWarned) {
+        room.rapidWarned = true;
+        toast("🍯 75s underground crossed! Now Larder will drain more food rapidly.", 3500);
+      }
+    } else {
+      room.activeSec = 0;
+      room.rapidWarned = false;
+    }
+
+    const rapid = (room.activeSec || 0) >= LARDER_RAPID_AFTER_SEC;
+    const feedInterval = rapid ? LARDER_RAPID_INTERVAL : LARDER_FEED_INTERVAL;
+
+    if (room.feedTimer >= feedInterval) {
       room.feedTimer = 0;
-      const undergroundPups = (state.dogs || []).filter(d => d.role !== "sentinel" && d.y > 1.0);
       if (undergroundPups.length > 0) {
-        const snackCost = typeof scaledFood === "function" ? scaledFood(1) : 1;
+        const baseSnack = typeof scaledFood === "function" ? scaledFood(1) : 1;
+        const snackCost = rapid ? baseSnack * LARDER_RAPID_FOOD_MULT : baseSnack;
         if (state.food >= snackCost) {
           state.food -= snackCost;
           room.pulse = 1;
@@ -126,8 +144,8 @@ function updateLarders(dt) {
           const py = layout.gridTop + (room.r + 0.5) * layout.tileH;
           if (state.view === "burrow") {
             if (typeof sfx !== "undefined" && sfx.playLarderFeed) sfx.playLarderFeed();
-            spawnParticles(px, py, ["#fde047", "#fef9c3", "#f59e0b"], 10, 0.65);
-            addPopup(`🍯 Fed ${fedPups.length} pup${fedPups.length > 1 ? "s" : ""} (-${snackCost}🌾)`, px, py - 12, "#fde047");
+            spawnParticles(px, py, rapid ? ["#f87171", "#fde047", "#f59e0b"] : ["#fde047", "#fef9c3", "#f59e0b"], 10, 0.65);
+            addPopup(`🍯 Fed ${fedPups.length} pup${fedPups.length > 1 ? "s" : ""} (-${snackCost}🌾${rapid ? " ⚡" : ""})`, px, py - 12, rapid ? "#fca5a5" : "#fde047");
           }
         }
       }

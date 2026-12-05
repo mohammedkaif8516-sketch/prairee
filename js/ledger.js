@@ -10,7 +10,7 @@
   const TOOL_LABEL = {
     nursery: "🪺 Nursery built", toilet: "🚽 Toilet built", listen: "👂 Listening Room built",
     hospital: "🏥 Hospital built", talisman: "📕 Talisman Book", tree: "🌳 Magical Tree",
-    spire: "🗼 Stone Lookout Spire", condenser: "🔭 Starlight Condenser", sundial: "☀️ Sun-Dial Beacon", moss: "🌿 Moss Chamber built", pack: "⛰️ Packing mounds", flatten: "🧹 Flattening mounds",
+    spire: "🗼 Stone Lookout Spire", condenser: "🔭 Starlight Condenser", sundial: "☀️ Sun-Dial Beacon", moss: "🌿 Moss Chamber built", larder: "🍯 Gilded Larder built", pack: "⛰️ Packing mounds", flatten: "🧹 Flattening mounds",
     dig: "⛏️ Dig tool",
   };
   const fresh = () => ({ totals: { food: {}, dirt: {}, gold: {}, diamonds: {} }, log: [] });
@@ -60,6 +60,11 @@
     else if (/placeSpireAt/i.test(name)) reason = TOOL_LABEL.spire;
     else if (/placeCondenserAt/i.test(name)) reason = TOOL_LABEL.condenser;
     else if (/placeSundialAt/i.test(name)) reason = TOOL_LABEL.sundial;
+    else if (/placeLarderAt/i.test(name)) reason = TOOL_LABEL.larder;
+    else if (/updateLarders/i.test(name)) {
+      const rapid = (state.larders || []).some((l) => (l.activeSec || 0) >= 75);
+      reason = rapid ? "🍯 Gilded Larder (rapid drain ⚡)" : "🍯 Gilded Larder feeding";
+    }
     else if (/installFairyInput/i.test(name)) reason = "🌙 Charged Moon for Fairy Statue";
     else if (/tradeGold/i.test(name)) reason = "🪙 Gold trade-in (+20🌾 +10🧱, heal all)";
     else if (/digger/i.test(name)) reason = "👷 Auto-Digger assignment";
