@@ -843,15 +843,17 @@ function update(dt) {
   state.dogs.forEach((d) => {
     if (d.role !== "forager") return;
     if (d.life === undefined) d.life = 100;
+    const prevLife = d.life;
     if (state.sealed && d.lock === "in") {
       const larderSave = typeof getLarderEnduranceBonus === "function" ? getLarderEnduranceBonus() : 0;
       const graceSec = 15 + larderSave * 24;
       d.lockedFor = (d.lockedFor || 0) + dt;
       if (d.lockedFor > graceSec) {
-        d.life -= dt * 2.5 * Math.max(0.2, 1 - larderSave);
-        hungryCount++;
+        d.life = Math.max(0, d.life - dt * 2.5 * Math.max(0.2, 1 - larderSave));
+        if (d.life < prevLife && d.life < 99.5) hungryCount++;
       }
     } else {
+      d.lockedFor = 0;
       d.life = Math.min(100, d.life + dt * 6);
     }
   });
