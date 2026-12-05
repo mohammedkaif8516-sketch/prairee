@@ -937,7 +937,7 @@ function openFairyInfoMenu(clientX, clientY, isStatue) {
         state.moonChargedNight = nightIdx;
         state.moonFx = state.moonFx || [];
         state.moonFx.push({ t: 0, dur: 1.35 });
-        if (typeof sfx !== 'undefined' && sfx.playSanctuaryStart) sfx.playSanctuaryStart();
+        if (typeof sfx !== 'undefined' && (sfx.playMoonCharge || sfx.playSanctuaryStart)) (sfx.playMoonCharge || sfx.playSanctuaryStart)();
         if (typeof sfx !== 'undefined' && sfx.playMilestone) sfx.playMilestone();
         spawnParticles(moon.x, moon.y, ['#ffffff', '#67e8f9', '#fef08a', '#e0f2fe'], 30, 1.15);
         addPopup('🌙 Moon filled with magic power!', moon.x, moon.y + 24, '#67e8f9');
