@@ -69,7 +69,7 @@ function spawnWhiteFairy() {
     fx: [],
     stardust: []
   };
-  if (typeof sfx !== 'undefined' && sfx.playSanctuaryStart) sfx.playSanctuaryStart();
+  if (typeof sfx !== 'undefined' && sfx.playSanctuaryStart) if (typeof sfx !== 'undefined' && (sfx.playFairyArrive || sfx.playSanctuaryStart)) (sfx.playFairyArrive || sfx.playSanctuaryStart)();
   addPopup('🧚‍♀️ White Fairy glides in from the East!', layout.width - 130, 48, '#f8fafc');
   toast('🧚‍♀️ A White Fairy arrived from the right! She unlocks Witch-locked buildings (6s each). Right-click her for details.', 2500);
 }
@@ -276,6 +276,7 @@ function updateFairyAndStatue(dt) {
         st.ascending = true;
         st.ascendY = layout.surfaceHeight - 16;
         if (typeof sfx !== 'undefined' && sfx.playMilestone) sfx.playMilestone();
+        if (typeof sfx !== 'undefined' && sfx.playFairyAscend) sfx.playFairyAscend();
         spawnParticles(sx, layout.surfaceHeight - 22, ['#ffffff', '#fef08a', '#67e8f9', '#e0f2fe'], 36, 1.3);
         addPopup('🧚‍♀️ Fairy 100% Healed! Rising to the sky!', sx, layout.surfaceHeight - 54, '#ffffff');
       }

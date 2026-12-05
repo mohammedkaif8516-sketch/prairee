@@ -1333,6 +1333,71 @@ const COLONY_LEVELS = [
       },
     ],
   },
+  {
+    title: "Gilded Provisions",
+    diamonds: 12,
+    goals: [
+      {
+        label: "Build the Gilded Larder (28🪙, 14🧱, key L)",
+        test: (s) => (s.larders || []).length >= 1,
+      },
+      {
+        label: "Pack 2 floodproof Lv.3 Crater Mounds",
+        test: (s) => s.entrances.filter((e) => e.level >= 3).length >= 2,
+        prog: (s) =>
+          `${Math.min(2, s.entrances.filter((e) => e.level >= 3).length)}/2`,
+      },
+      {
+        label: "Hold 60 Gold coins in your treasury",
+        test: (s) => (s.gold || 0) >= 60,
+        prog: (s) => `${Math.min(60, Math.floor(s.gold || 0))}/60`,
+      },
+    ],
+  },
+  {
+    title: "Shadow & Starlight",
+    diamonds: 15,
+    goals: [
+      {
+        label: "Place 2 Talisman Books in tunnels (key U)",
+        test: (s) =>
+          (s.talismans ? s.talismans.flat().filter(Boolean).length : 0) >= 2,
+        prog: (s) =>
+          `${Math.min(2, s.talismans ? s.talismans.flat().filter(Boolean).length : 0)}/2`,
+      },
+      {
+        label: "Defeat the Dark Witch during a Witch Sky",
+        test: (s) => (s.stats.witchKills || 0) >= 1,
+      },
+      {
+        label: "Grow the coterie to 45 pups",
+        test: (s) => s.dogs.length >= 45,
+        prog: (s) => `${Math.min(45, s.dogs.length)}/45`,
+      },
+    ],
+  },
+  {
+    title: "Celestial Prairie",
+    diamonds: 20,
+    goals: [
+      {
+        label: "Survive 8 total prairie rainstorms",
+        test: (s) => s.stats.storms >= 8,
+        prog: (s) => `${Math.min(8, s.stats.storms)}/8`,
+      },
+      {
+        label: "Link 14 neighbor clans on the Town Map",
+        test: (s) => s.teethChecksDone >= 14,
+        prog: (s) => `${Math.min(14, s.teethChecksDone)}/14`,
+      },
+      {
+        label: "Reach 8,000 town population",
+        test: (s) => s.townPopulation >= 8000,
+        prog: (s) =>
+          `${Math.min(8000, s.townPopulation).toLocaleString()}/8,000`,
+      },
+    ],
+  },
 ];
 function goalsForLevel(n) {
   if (n <= COLONY_LEVELS.length) return COLONY_LEVELS[n - 1];
@@ -1437,10 +1502,10 @@ const CODEX = [
   ],
   [
     "🤢 Rain sickness & shelter seal",
-    `<p>Pups outside in a storm for ~3s get <b>sick</b> (slower speed, hygiene drain) and never recover alone.</p>
+    `<p>Pups outside in a storm for ~3s get <b>sick</b> (slower speed, hygiene drain) and die after <b>13 seconds</b> if left untreated.</p>
         <ul><li>Press <b>B</b> or tap <b>🏠 Shelter</b> to send pups into dry tunnel tiles.</li>
         <li>With <b>Auto-heal</b> ON (or via <b>V</b> / right-click / long-press on 🏥), sheltered sick pups are treated for 4🌾 each.</li>
-        <li><b>Sealed burrow rule:</b> when <b>every hole is Lv.3</b>, nobody can enter or leave; sealed pups get hungry after 15s and lose life until a hole is flattened to Lv.2 or lower.</li></ul>`,
+        <li><b>Sealed burrow rule:</b> when <b>every hole is Lv.3</b>, nobody can enter or leave; sealed pups get hungry after 15s and lose life unless fed by a <b>🍯 Gilded Larder</b> or until a hole is flattened to Lv.2 or lower.</li></ul>`,
   ],
   [
     "💨 Oxygen (O₂)",
@@ -1466,6 +1531,7 @@ const CODEX = [
     "🧙‍♀️ Dark Witch Sky &amp; 📕 Talismans",
     `<p>Losing <b>10 pups</b> in a cycle queues a <b>25s</b> countdown (with a 10s warning) before the <b>30s Dark Witch Sky</b> begins. The death count is saved, so refreshing the page won't reset it.</p>
         <ul><li>A broom-riding Witch (<b>8 HP</b>) glides in slowly, pauses, then hexes exposed pups within <b>3 columns</b> left or right and summons <b>1 Ghost Pup per 2 Nurseries</b> (up to <b>4</b>; you need 2+ Nurseries reachable from an open hole). Ghosts move through dug tunnels toward Nurseries.</li>
+        <li>After summoning ghosts, she channels a <b>3s Dark Sky-Strike</b> onto nearby surface buildings, sealing them with thorny <b>W-runes</b> that disable their powers until unlocked by the <b>White Fairy</b>.</li>
         <li>Magical Trees and Stone Lookout Spires outside her 3-column range shoot at her; defeating her awards <b>+25 💎 Diamonds</b> and resets the death count to 0.</li>
         <li>An active Witch fight is not saved: refreshing mid-fight ends it and resets the death count.</li>
         <li>Place a <b>📕 Talisman Book</b> (<b>20🌾, 6🧱</b>, key <b>U</b>) in an empty tunnel tile—when a Ghost Pup enters it, both the Ghost Pup and the Talisman are banished.</li>
@@ -1479,10 +1545,17 @@ const CODEX = [
         <li>Pauses during daytime and rainstorms without losing progress. Drag to move; right-click to dismantle.</li></ul>`,
   ],
   [
-    "� Bioluminescent Moss Chamber",
+    "🌿 Bioluminescent Moss Chamber",
     `<p>Underground Air Lung (<b>16🌾, 6🧱, 4💎</b>, key <b>Z</b>) built in shallow <b>rows 1–3</b> (cannot be placed next to a Toilet).</p>
         <ul><li>When Bernoulli airflow is off—even if vents are mud-plugged or every hole is a Lv.3 crater—it slows O₂ drain by <b>35%</b> and trickles <b>+1.5 O₂/s</b>.</li>
         <li>Glows brighter cyan whenever it is actively keeping the colony breathing.</li></ul>`,
+  ],
+  [
+    "🍯 Gilded Larder",
+    `<p>Underground golden pantry (<b>28🪙, 14🧱</b>, key <b>L</b>, max <b>1</b>) built in any dug tunnel tile below the surface.</p>
+        <ul><li>Periodically snacks from your food supply every 4s to feed up to 3 underground pups and steadily restore their life.</li>
+        <li>Extends how long pups survive when all holes are sealed at <b>Lv.3 Craters</b> (longer grace window + slower hunger drain).</li>
+        <li><b>Drag &amp; drop</b> to move to another empty dug tile; <b>right-click</b> (or long-press) for stats &amp; half-refund removal.</li></ul>`,
   ],
   [
     "☀️ Sun-Dial Beacon",
@@ -1491,7 +1564,20 @@ const CODEX = [
         <li><b>Rainstorms:</b> cuts burrow flood rise by <b>15%</b> and acts as a <b>1.5-column umbrella</b> shielding outside pups from rain sickness.</li></ul>`,
   ],
   [
-    "�🌅 Sky cycle, pace & eras",
+    "🧚‍♀️ White Fairy & 🌙 Moon Healing",
+    `<p>During a <b>Purple Dome</b>, if any surface building is Witch-locked, a <b>White Fairy</b> glides in from the right (<b>28s</b>) to unlock buildings one by one (<b>6s</b> each).</p>
+        <ul><li>If she unlocks <b>more than 3 buildings</b>, she exhausts her magic and turns into a <b>🗿 Petrified Stone Statue</b> on the ground.</li>
+        <li><b>How to heal her (2 nights):</b> drag the statue directly under the <b>Moon</b>, then at <b>Night</b> tap the Moon (<b>4💎, 20🪙, 300🌾</b>) to charge it. Each charged night heals <b>50%</b>; at 100% she ascends back to the sky.</li>
+        <li><b>Right-click</b> (or long-press) the Fairy or Statue anytime to check her live healing checklist.</li></ul>`,
+  ],
+  [
+    "🔥 Golden Phoenix & 🪙 Gold",
+    `<p>Every ~50s, a radiant <b>Golden Phoenix (3 HP)</b> soars across the sky.</p>
+        <ul><li><b>Magical Trees</b> and the <b>Stone Lookout Spire</b> automatically fire arrows at it.</li>
+        <li>Defeating it drops a glowing <b>Gold Box (+12🪙)</b> on the prairie that fades after 18s—tap it quickly to collect.</li></ul>`,
+  ],
+  [
+    "🌅 Sky cycle, pace & eras",
     `<p>The sky loops every <b>283 seconds</b> through <b>dawn (60s), day (80s), sunset (65s), and night (78s)</b>, overridden during the 50s purple sky, the Witch sky, or storms.</p>
         <ul><li>Hazard pace starts gentle (0.35×) and scales gradually.</li>
         <li>Predators arrive sooner and more often as your coterie and the days grow.</li>
@@ -1505,7 +1591,7 @@ const CODEX = [
   [
     "⌨️ Keyboard shortcuts",
     `<ul><li><b>A</b> Dig · <b>S</b> Flat · <b>D</b> Pack</li>
-        <li><b>F</b> Nursery · <b>G</b> Toilet · <b>H</b> Listen · <b>K</b> Hospital · <b>Z</b> Moss · <b>J</b> Diggers</li>
+        <li><b>F</b> Nursery · <b>G</b> Toilet · <b>H</b> Listen · <b>K</b> Hospital · <b>Z</b> Moss · <b>L</b> Larder · <b>J</b> Diggers</li>
         <li><b>T</b> Tree · <b>R</b> Spire · <b>Y</b> Condenser · <b>X</b> Sun-Dial · <b>U</b> Talisman</li>
         <li><b>1 / 2 / 3</b> Hawk, Coyote, Human alarms · <b>V</b> Heal sick pups</li>
         <li><b>Drag &amp; drop</b> any room or surface structure to move it; <b>right-click</b> (or <b>long-press</b> on mobile) for info &amp; removal.</li>
@@ -2413,7 +2499,8 @@ w.phase += wdt * 2.6;
           wc.fx.push({ type: "darkStrike", x: tx, y: ty, t: 0, dur: 0.95, seed: Math.random() * 100 });
           wc.fx.push({ type: "ring", x: tx, y: ty, t: 0, dur: 1.1, maxR: 62, color: "#f43f5e" });
           wc.flashT = 0.45;
-          if (typeof sfx !== "undefined" && sfx.playWitchHex) sfx.playWitchHex();
+          if (typeof sfx !== "undefined" && sfx.playDarkStrike) sfx.playDarkStrike();
+          else if (typeof sfx !== "undefined" && sfx.playWitchHex) sfx.playWitchHex();
           spawnParticles(tx, ty, ["#09070c", "#a855f7", "#f43f5e", "#f5d0fe"], 24, 1.05);
           addPopup(`🔒 ${lt.label} LOCKED by Witch!`, tx, ty - 26, "#f43f5e");
           toast(`🔒 The Witch locked your ${lt.label}! Its abilities are disabled.`, 2500);
@@ -2452,7 +2539,8 @@ w.phase += wdt * 2.6;
         dur: 0.45,
         seed: Math.random() * 100,
       });
-      if (typeof sfx !== "undefined" && sfx.playWitchHex) sfx.playWitchHex();
+      if (typeof sfx !== "undefined" && sfx.playDarkStrike) sfx.playDarkStrike();
+          else if (typeof sfx !== "undefined" && sfx.playWitchHex) sfx.playWitchHex();
       spawnParticles(vx, vy, ["#c084fc", "#ef4444", "#ffffff"], 14, 0.9);
       addPopup("⚡ Witch hexed an exposed pup!", vx, vy - 18, "#f87171");
       state.dogs = state.dogs.filter((d) => d.id !== victim.id);

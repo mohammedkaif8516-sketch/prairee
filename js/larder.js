@@ -125,6 +125,7 @@ function updateLarders(dt) {
           const px = layout.gridLeft + (room.c + 0.5) * layout.tileW;
           const py = layout.gridTop + (room.r + 0.5) * layout.tileH;
           if (state.view === "burrow") {
+            if (typeof sfx !== "undefined" && sfx.playLarderFeed) sfx.playLarderFeed();
             spawnParticles(px, py, ["#fde047", "#fef9c3", "#f59e0b"], 10, 0.65);
             addPopup(`🍯 Fed ${fedPups.length} pup${fedPups.length > 1 ? "s" : ""} (-${snackCost}🌾)`, px, py - 12, "#fde047");
           }

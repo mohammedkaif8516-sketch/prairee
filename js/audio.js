@@ -190,3 +190,90 @@
 
     const sfx = new SoundEngine();
 
+  // ============================================================================
+// EXTENDED SFX: White Fairy, Moon Charge, Dark Strike, Gilded Larder & Phoenix
+// ============================================================================
+(function extendSfx() {
+  if (typeof sfx === "undefined") return;
+
+  function getAudioCtx() {
+    if (sfx.muted || (typeof state !== "undefined" && state && state.muted)) return null;
+    const ac =
+      sfx.ctx ||
+      (typeof audioCtx !== "undefined" ? audioCtx : null) ||
+      (sfx._extCtx = sfx._extCtx || new (window.AudioContext || window.webkitAudioContext)());
+    if (ac && ac.state === "suspended") ac.resume().catch(() => {});
+    return ac;
+  }
+
+  function tone(ac, { type = "sine", f0 = 440, f1 = null, start = 0, dur = 0.2, gain = 0.08 }) {
+    const now = ac.currentTime + start;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f0, now);
+    if (f1 !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), now + dur);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(gain, now + Math.min(0.02, dur * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(g);
+    g.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+
+  Object.assign(sfx, {
+    // Shimmering ascending celesta arpeggio when the White Fairy arrives
+    playFairyArrive() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      [1046.5, 1318.5, 1568.0, 1975.5, 2349.3].forEach((freq, i) => {
+        tone(ac, { type: "sine", f0: freq, start: i * 0.065, dur: 0.32, gain: 0.055 });
+        tone(ac, { type: "triangle", f0: freq * 2, start: i * 0.065, dur: 0.18, gain: 0.018 });
+      });
+    },
+
+    // Glassy lunar bell + harmonic shimmer when charging the Moon
+    playMoonCharge() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sine", f0: 587.3, f1: 880, start: 0, dur: 0.55, gain: 0.08 });
+      tone(ac, { type: "triangle", f0: 1174.6, start: 0.05, dur: 0.65, gain: 0.045 });
+      tone(ac, { type: "sine", f0: 1760.0, start: 0.12, dur: 0.7, gain: 0.03 });
+    },
+
+    // Radiant upward chord when the healed Fairy ascends back to the sky
+    playFairyAscend() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => {
+        tone(ac, { type: "sine", f0: freq, f1: freq * 1.015, start: i * 0.08, dur: 0.55, gain: 0.06 });
+      });
+    },
+
+    // Heavy obsidian-crimson sky-strike impact when the Witch locks a building
+    playDarkStrike() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sawtooth", f0: 190, f1: 38, start: 0, dur: 0.42, gain: 0.1 });
+      tone(ac, { type: "square", f0: 520, f1: 95, start: 0.02, dur: 0.22, gain: 0.055 });
+      tone(ac, { type: "triangle", f0: 95, f1: 32, start: 0.08, dur: 0.48, gain: 0.09 });
+    },
+
+    // Soft warm honey-pot double chime when the Gilded Larder feeds underground pups
+    playLarderFeed() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "triangle", f0: 523.25, start: 0, dur: 0.14, gain: 0.045 });
+      tone(ac, { type: "sine", f0: 659.25, start: 0.075, dur: 0.18, gain: 0.045 });
+    },
+
+    // Bright soaring golden trill for Golden Phoenix appearance / gold drop
+    playPhoenixCry() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "triangle", f0: 880, f1: 1480, start: 0, dur: 0.22, gain: 0.06 });
+      tone(ac, { type: "sine", f0: 1320, f1: 1760, start: 0.14, dur: 0.26, gain: 0.05 });
+    }
+  });
+})();
