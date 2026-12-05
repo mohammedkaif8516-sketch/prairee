@@ -193,12 +193,24 @@ function updateFairyAndStatue(dt) {
 
     if (f.target) {
       const tx = layout.gridLeft + f.target.obj.x * layout.tileW;
-      const goalX = tx + (f.x >= tx ? 26 : -26);
-      const goalY = Math.max(30, layout.surfaceHeight - 68 + Math.sin(f.phase * 0.7) * 5);
+      const standOff = layout.tileW * 1.5;
+      const preferRight = f.x >= tx;
+      let goalX = tx + (preferRight ? standOff : -standOff);
+      // Flip side if 1.5 tiles would push her off the canvas edge
+      if (goalX > layout.width - 28) goalX = tx - standOff;
+      if (goalX < 28) goalX = tx + standOff;
+      const goalY = Math.max(30, layout.surfaceHeight - 70 + Math.sin(f.phase * 0.7) * 5);
       f.x += (goalX - f.x) * Math.min(1, dt * 3.0);
       f.y += (goalY - f.y) * Math.min(1, dt * 3.0);
 
+      // Face the building once near standoff range so her wand aims at the seal
+      if (Math.abs(goalX - f.x) < 18) f.dir = tx >= f.x ? 1 : -1;
+
       f.channelTimer += dt;
+      if (!state.paused && Math.random() < dt * (8 + (f.channelTimer / FAIRY_UNLOCK_SEC) * 14)) {
+        const ty = layout.surfaceHeight - f.target.yOff * treeScale();
+        spawnParticles(tx + (Math.random() - 0.5) * 18, ty + (Math.random() - 0.5) * 14, ['#ffffff', '#fef08a', '#67e8f9', '#e0f2fe'], 1, 0.5);
+      }
       if (f.channelTimer >= FAIRY_UNLOCK_SEC) {
         f.target.obj.witchLocked = false;
         f.heals += 1;
@@ -596,34 +608,72 @@ function drawFairyAndStatue() {
       const prog = Math.min(1, f.channelTimer / FAIRY_UNLOCK_SEC);
       const wandTipX = f.x + f.dir * 12 * sf;
       const wandTipY = f.y - 16 * sf;
+      const pulse = 0.85 + 0.15 * Math.sin(t * 7);
 
       ctx.save();
-      const wBeam = ctx.createLinearGradient(wandTipX, wandTipY, wandTipX, 0);
-      wBeam.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-      wBeam.addColorStop(0.5, 'rgba(224, 242, 254, 0.5)');
-      wBeam.addColorStop(1, 'rgba(224, 242, 254, 0)');
-      ctx.strokeStyle = wBeam;
-      ctx.lineWidth = (2.2 + prog * 1.4) * sf;
+
+      // 1. Arcing Starlight Conduit directly from Fairy's wand to the locked building
+      const midX = (wandTipX + tx) * 0.5;
+      const midY = Math.min(wandTipY, ty) - (22 + Math.sin(t * 4) * 5) * sf;
+
+      // Outer luminous cyan-gold ribbon
+      const arcG = ctx.createLinearGradient(wandTipX, wandTipY, tx, ty);
+      arcG.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
+      arcG.addColorStop(0.5, `rgba(165, 243, 252, ${0.55 + prog * 0.35})`);
+      arcG.addColorStop(1, 'rgba(255, 255, 255, 0.95)');
+      ctx.strokeStyle = arcG;
+      ctx.lineWidth = (5.2 + prog * 3.0) * sf;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.42;
       ctx.beginPath();
       ctx.moveTo(wandTipX, wandTipY);
-      ctx.quadraticCurveTo(wandTipX + Math.sin(t * 7) * 8, wandTipY * 0.5, wandTipX, 0);
+      ctx.quadraticCurveTo(midX, midY, tx, ty);
       ctx.stroke();
 
-      const pillar = ctx.createLinearGradient(tx, 0, tx, ty + 16 * sf);
-      pillar.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-      pillar.addColorStop(0.45, `rgba(224, 242, 254, ${0.30 + prog * 0.32})`);
-      pillar.addColorStop(1, `rgba(255, 255, 255, ${0.70 + prog * 0.28})`);
+      // Bright white inner core thread
+      ctx.globalAlpha = 0.95;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = (1.6 + prog * 1.2) * sf;
+      ctx.beginPath();
+      ctx.moveTo(wandTipX, wandTipY);
+      ctx.quadraticCurveTo(midX, midY, tx, ty);
+      ctx.stroke();
+
+      // Traveling starlight orbs racing along the arc into the seal
+      for (let k = 0; k < 4; k++) {
+        const u = (t * (0.95 + prog * 0.5) + k * 0.25) % 1;
+        const iu = 1 - u;
+        const bx = iu * iu * wandTipX + 2 * iu * u * midX + u * u * tx;
+        const by = iu * iu * wandTipY + 2 * iu * u * midY + u * u * ty;
+        ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#fef08a';
+        drawFourPointStar(bx, by, (3.0 + prog * 1.4) * sf, (1.0 + prog * 0.4) * sf, t * 4 + k);
+      }
+
+      // 2. Celestial Purification Pillar descending onto the building
+      const pillar = ctx.createLinearGradient(tx, 0, tx, ty + 18 * sf);
+      pillar.addColorStop(0, 'rgba(255, 255, 255, 0.04)');
+      pillar.addColorStop(0.5, `rgba(224, 242, 254, ${0.22 + prog * 0.28})`);
+      pillar.addColorStop(1, `rgba(255, 255, 255, ${0.55 + prog * 0.35})`);
       ctx.fillStyle = pillar;
-      const pw = (11 + prog * 9) * sf;
-      ctx.fillRect(tx - pw, 0, pw * 2, ty + 16 * sf);
+      const pw = (10 + prog * 11) * sf;
+      ctx.fillRect(tx - pw, 0, pw * 2, ty + 18 * sf);
 
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.35 + prog * 0.35})`;
-      ctx.fillRect(tx - 2.5 * sf, 0, 5 * sf, ty + 12 * sf);
+      // 3. Expanding Purification Bloom overpowering the Witch Seal
+      const bloomR = (16 + prog * 18) * sf * pulse;
+      const bloom = ctx.createRadialGradient(tx, ty, 2, tx, ty, bloomR);
+      bloom.addColorStop(0, `rgba(255, 255, 255, ${0.35 + prog * 0.6})`);
+      bloom.addColorStop(0.5, `rgba(254, 240, 138, ${0.2 + prog * 0.38})`);
+      bloom.addColorStop(1, 'rgba(103, 232, 249, 0)');
+      ctx.fillStyle = bloom;
+      ctx.beginPath();
+      ctx.arc(tx, ty, bloomR, 0, Math.PI * 2);
+      ctx.fill();
 
+      // Rising cleansing motes inside the pillar
       for (let i = 0; i < 6; i++) {
-        const u = (t * 0.8 + i * 0.17) % 1;
-        const mx = tx + Math.sin(t * 4 + i * 2) * (pw * 0.65);
-        const my = ty + 10 * sf - u * (ty + 10 * sf);
+        const u = (t * 0.85 + i * 0.17) % 1;
+        const mx = tx + Math.sin(t * 4.2 + i * 2) * (pw * 0.72);
+        const my = ty + 12 * sf - u * (ty + 12 * sf);
         ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#fef08a';
         ctx.globalAlpha = Math.sin(u * Math.PI) * 0.9;
         ctx.beginPath();
@@ -632,30 +682,57 @@ function drawFairyAndStatue() {
       }
       ctx.globalAlpha = 1;
 
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
-      ctx.lineWidth = 2.6;
+      // 4. Rotating Outer Rune Ring + Solid Gold-White Progress Halo
+      ctx.strokeStyle = 'rgba(165, 243, 252, 0.72)';
+      ctx.lineWidth = 1.3 * sf;
+      ctx.setLineDash([4, 4]);
+      ctx.lineDashOffset = -t * 28;
+      ctx.beginPath();
+      ctx.arc(tx, ty, 25 * sf, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 2.6 * sf;
       ctx.beginPath();
       ctx.arc(tx, ty, 20 * sf, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = prog > 0.75 ? '#fef08a' : '#ffffff';
+      ctx.lineWidth = 2.8 * sf;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(tx, ty, 20 * sf, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
       ctx.stroke();
+
       ctx.restore();
     }
 
     (f.fx || []).forEach(fx => {
       const p = fx.t / fx.dur;
+      const fade = 1 - p;
       ctx.save();
-      ctx.globalAlpha = 1 - p;
+      ctx.globalAlpha = fade;
+      // Double expanding celestial shatter rings
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3 * (1 - p);
+      ctx.lineWidth = 3.2 * fade;
       ctx.beginPath();
-      ctx.arc(fx.x, fx.y, 12 + p * 48, 0, Math.PI * 2);
+      ctx.arc(fx.x, fx.y, 12 + p * 54, 0, Math.PI * 2);
       ctx.stroke();
+
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.0 * fade;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, 6 + p * 36, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Radiating 4-point star sparkles
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + p * 1.2;
+        const dist = 10 + p * 42;
+        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#fef08a';
+        drawFourPointStar(fx.x + Math.cos(a) * dist, fx.y + Math.sin(a) * dist, 4.2 * fade, 1.4 * fade, p * 4);
+      }
       ctx.restore();
     });
 
@@ -696,7 +773,7 @@ function drawFairyAndStatue() {
 
     const p = Math.max(0, Math.min(1, (st.healProgress || 0) / 100));
     const underMoon = isStatueUnderMoon(sx);
-    const activelyHealing = isNight && moonCharged && underMoon;
+    const activelyHealing = isNight && moonCharged && underMoon && (st.lastNightIdx !== nightIdx || (st.nightGain || 0) < 50);
 
     ctx.save();
     ctx.globalAlpha = dragging ? 0.82 : 1;

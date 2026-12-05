@@ -17,7 +17,37 @@
   let L = fresh(), tracked = null, pending = [], lastBirths = 0, dirty = false, tab = "food", smallBuf = {};
 
   function load() {
-    try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && r.totals && r.log) L = r; } catch (e) {}
+    try {
+      const r = JSON.parse(localStorage.getItem(KEY));
+      if (r && r.totals && r.log) {
+        L = r;
+        const remap = {
+          "Other (placeLarderAt)": TOOL_LABEL.larder,
+          "Other (updateLarders)": "🍯 Gilded Larder feeding",
+        };
+        let changed = false;
+        L.log.forEach((e) => {
+          if (remap[e.reason]) { e.reason = remap[e.reason]; changed = true; }
+          else if (e.reason === "Other (unknown)" && ((e.res === "gold" && e.amt === 20) || (e.res === "diamonds" && e.amt === 4) || (e.res === "food" && e.amt === 300))) {
+            e.reason = "🌙 Charged Moon for Fairy Statue";
+            changed = true;
+          }
+        });
+        Object.keys(L.totals).forEach((res) => {
+          const t = L.totals[res];
+          Object.keys(remap).forEach((oldK) => {
+            if (t[oldK]) { t[remap[oldK]] = (t[remap[oldK]] || 0) + t[oldK]; delete t[oldK]; changed = true; }
+          });
+          if (t["Other (unknown)"] && (res === "gold" || res === "diamonds")) {
+            const moonK = "🌙 Charged Moon for Fairy Statue";
+            t[moonK] = (t[moonK] || 0) + t["Other (unknown)"];
+            delete t["Other (unknown)"];
+            changed = true;
+          }
+        });
+        if (changed) { dirty = true; save(); }
+      }
+    } catch (e) {}
   }
   function save() {
     if (!dirty) return;
@@ -48,6 +78,8 @@
       if (/ledger|^Error|\bset\b|Object\.set|defineProperty|Array\.|forEach/i.test(ln)) continue;
       const m = ln.match(/at\s+(?:async\s+)?([\w$.<>]+)\s*\(/) || ln.match(/^\s*([\w$.<>]+)@/);
       if (m) return m[1].replace(/^Object\./, "");
+      if (/fairy\.js/i.test(ln)) return "installFairyInput";
+      if (/larder\.js/i.test(ln)) return "placeLarderAt";
     }
     return "";
   }
