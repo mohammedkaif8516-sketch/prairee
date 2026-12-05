@@ -55,13 +55,20 @@ function placeLarderAt(r, c) {
     c,
     feedTimer: 0,
     pulse: 0,
-    buildAnim: 0
+    buildAnim: 0,
+    feedFx: [],
+    motes: Array.from({ length: 6 }, (_, i) => ({
+      u: i / 6,
+      xOff: (Math.random() - 0.5) * 0.68,
+      speed: 0.22 + Math.random() * 0.18,
+      size: 1.1 + Math.random() * 1.1
+    }))
   });
 
   const px = layout.gridLeft + (c + 0.5) * layout.tileW;
   const py = layout.gridTop + (r + 0.5) * layout.tileH;
   if (typeof sfx !== "undefined" && sfx.playBuild) sfx.playBuild();
-  spawnParticles(px, py, ["#fbbf24", "#fde68a", "#86efac", "#fef08a"], 20, 0.9);
+  spawnParticles(px, py, ["#fbbf24", "#fde68a", "#86efac", "#fef08a"], 22, 0.95);
   addPopup(`🍯 Gilded Larder Built (-${cost.gold}🪙 -${cost.dirt}🧱)`, px, py - 14, "#fde047");
   updateHUD();
   return true;
@@ -75,8 +82,23 @@ function updateLarders(dt) {
 
   state.larders.forEach(room => {
     room.buildAnim = Math.min(1, (room.buildAnim ?? 1) + dt * 3.5);
-    room.pulse = Math.max(0, (room.pulse || 0) - dt * 1.8);
+    room.pulse = Math.max(0, (room.pulse || 0) - dt * 1.6);
     room.feedTimer = (room.feedTimer || 0) + dt;
+    room.feedFx = (room.feedFx || []).filter(fx => {
+      fx.t += dt;
+      return fx.t < fx.dur;
+    });
+    if (!room.motes) {
+      room.motes = Array.from({ length: 6 }, (_, i) => ({
+        u: i / 6,
+        xOff: (Math.random() - 0.5) * 0.68,
+        speed: 0.22 + Math.random() * 0.18,
+        size: 1.1 + Math.random() * 1.1
+      }));
+    }
+    room.motes.forEach(m => {
+      m.u = (m.u + dt * m.speed) % 1;
+    });
 
     // Gentle life restoration for pups currently underground so they stay alive longer
     (state.dogs || []).forEach(dog => {
@@ -95,13 +117,16 @@ function updateLarders(dt) {
         if (state.food >= snackCost) {
           state.food -= snackCost;
           room.pulse = 1;
-          undergroundPups.slice(0, 3).forEach(d => {
+          room.feedFx.push({ t: 0, dur: 0.85 });
+          const fedPups = undergroundPups.slice(0, 3);
+          fedPups.forEach(d => {
             if (typeof d.life === "number") d.life = Math.min(100, d.life + (craterActive ? 14 : 9));
           });
           const px = layout.gridLeft + (room.c + 0.5) * layout.tileW;
           const py = layout.gridTop + (room.r + 0.5) * layout.tileH;
           if (state.view === "burrow") {
-            addPopup(`🍯 Fed ${Math.min(3, undergroundPups.length)} pup${undergroundPups.length > 1 ? "s" : ""} (-${snackCost}🌾)`, px, py - 12, "#fde047");
+            spawnParticles(px, py, ["#fde047", "#fef9c3", "#f59e0b"], 10, 0.65);
+            addPopup(`🍯 Fed ${fedPups.length} pup${fedPups.length > 1 ? "s" : ""} (-${snackCost}🌾)`, px, py - 12, "#fde047");
           }
         }
       }
@@ -110,53 +135,285 @@ function updateLarders(dt) {
 }
 
 function drawLarders() {
-  if (!state || state.view !== "burrow" || !Array.isArray(state.larders) || state.larders.length === 0) return;
+  if (!state || state.view !== "burrow") return;
+  const t = state.time || 0;
+  const w = layout.tileW;
+  const h = layout.tileH;
+
+  // Hover placement ghost when Larder tool is active
+  if ((state.tool === "larder" || state.mode === "larder") && (state.larders || []).length < MAX_LARDERS && state.hoverPos && typeof burrowCellAt === "function") {
+    const cell = burrowCellAt(state.hoverPos.x, state.hoverPos.y);
+    if (cell && !larderAtCell(cell.row, cell.col)) {
+      const valid = larderDropValid(cell.row, cell.col, null);
+      const gx = layout.gridLeft + cell.col * w;
+      const gy = layout.gridTop + cell.row * h;
+      ctx.save();
+      ctx.fillStyle = valid ? "rgba(251, 191, 36, 0.18)" : "rgba(248, 113, 113, 0.16)";
+      ctx.strokeStyle = valid ? "rgba(253, 224, 71, 0.85)" : "rgba(248, 113, 113, 0.75)";
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.roundRect(gx + 3, gy + 3, w - 6, h - 6, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  if (!Array.isArray(state.larders) || state.larders.length === 0) return;
   const craterActive = allHolesLv3Craters();
 
   state.larders.forEach(room => {
     const drag = state.larderDrag && state.larderDrag.room === room;
-    const x = drag ? state.larderDrag.px - layout.tileW / 2 : layout.gridLeft + room.c * layout.tileW;
-    const y = drag ? state.larderDrag.py - layout.tileH / 2 : layout.gridTop + room.r * layout.tileH;
-    const w = layout.tileW;
-    const h = layout.tileH;
+    const x = drag ? state.larderDrag.px - w / 2 : layout.gridLeft + room.c * w;
+    const y = drag ? state.larderDrag.py - h / 2 : layout.gridTop + room.r * h;
     const sc = room.buildAnim ?? 1;
     const pulse = room.pulse || 0;
+    const feedProg = Math.min(1, (room.feedTimer || 0) / LARDER_FEED_INTERVAL);
+    const lanternSway = Math.sin(t * 2.8 + room.r) * 0.12;
+    const warmFlicker = 0.88 + 0.12 * Math.sin(t * 9 + room.c * 2);
 
     ctx.save();
+    if (drag) ctx.globalAlpha = 0.86;
     ctx.translate(x + w / 2, y + h / 2);
     ctx.scale(sc, sc);
     ctx.translate(-w / 2, -h / 2);
 
-    // Warm golden-amber pantry chamber
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, "rgba(120, 53, 15, 0.78)");
-    bg.addColorStop(1, "rgba(69, 26, 3, 0.92)");
+    // 1. Recessed Timber-and-Stone Pantry Chamber
+    const pad = 2.5;
+    const rx = pad, ry = pad, rw = w - pad * 2, rh = h - pad * 2;
+    const bg = ctx.createLinearGradient(0, ry, 0, ry + rh);
+    bg.addColorStop(0, "#451a03");
+    bg.addColorStop(0.45, "#78350f");
+    bg.addColorStop(1, "#291003");
     ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.roundRect(3, 3, w - 6, h - 6, 7);
+    ctx.roundRect(rx, ry, rw, rh, 7);
     ctx.fill();
 
-    ctx.strokeStyle = pulse > 0 ? "#fef08a" : (craterActive ? "#fbbf24" : "rgba(251, 191, 36, 0.55)");
-    ctx.lineWidth = 1.6 + pulse * 1.4;
+    // Warm lantern radial glow inside chamber
+    const glowR = Math.max(rw, rh) * (0.62 + pulse * 0.18) * warmFlicker;
+    const lanternGlow = ctx.createRadialGradient(w * 0.5, h * 0.34, 2, w * 0.5, h * 0.48, glowR);
+    lanternGlow.addColorStop(0, `rgba(254, 240, 138, ${0.42 + pulse * 0.28})`);
+    lanternGlow.addColorStop(0.55, `rgba(245, 158, 11, ${0.20 + pulse * 0.15})`);
+    lanternGlow.addColorStop(1, "rgba(120, 53, 15, 0)");
+    ctx.fillStyle = lanternGlow;
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, rw, rh, 7);
+    ctx.fill();
+
+    // Vertical timber plank seams
+    ctx.strokeStyle = "rgba(28, 10, 2, 0.42)";
+    ctx.lineWidth = 1;
+    for (let i = 1; i <= 3; i++) {
+      const px = rx + (rw * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(px, ry + 3);
+      ctx.lineTo(px, ry + rh - 3);
+      ctx.stroke();
+    }
+
+    // Gilded outer frame & corner rivets
+    ctx.strokeStyle = pulse > 0 ? "#fef9c3" : (craterActive ? "#fbbf24" : "#d97706");
+    ctx.lineWidth = (craterActive ? 2.1 : 1.7) + pulse * 1.4;
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, rw, rh, 7);
     ctx.stroke();
 
-    // Golden honey/grain jar icon in center
-    const cx = w / 2;
-    const cy = h / 2 + 2;
-    ctx.fillStyle = "#f59e0b";
+    // Inner beveled gold trim
+    ctx.strokeStyle = craterActive ? "rgba(254, 240, 138, 0.55)" : "rgba(251, 191, 36, 0.25)";
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
-    ctx.roundRect(cx - 10, cy - 8, 20, 17, 4);
-    ctx.fill();
+    ctx.roundRect(rx + 2.4, ry + 2.4, rw - 4.8, rh - 4.8, 5);
+    ctx.stroke();
 
+    // Corner brass rivets
     ctx.fillStyle = "#fde047";
+    [
+      [rx + 4.5, ry + 4.5],
+      [rx + rw - 4.5, ry + 4.5],
+      [rx + 4.5, ry + rh - 4.5],
+      [rx + rw - 4.5, ry + rh - 4.5]
+    ].forEach(([bx, by]) => {
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 2. Wooden Pantry Shelves & Stocked Provisions
+    const shelfY1 = ry + rh * 0.44;
+    const shelfY2 = ry + rh * 0.76;
+    ctx.fillStyle = "#451a03";
+    ctx.fillRect(rx + 4, shelfY1, rw - 8, 2.4);
+    ctx.fillRect(rx + 4, shelfY2, rw - 8, 2.8);
+    ctx.fillStyle = "#b45309";
+    ctx.fillRect(rx + 4, shelfY1, rw - 8, 1);
+    ctx.fillRect(rx + 4, shelfY2, rw - 8, 1);
+
+    // Top-left & top-right mini spice/jam jars on upper shelf
+    const drawMiniJar = (jx, jy, bodyCol, capCol) => {
+      ctx.fillStyle = bodyCol;
+      ctx.beginPath();
+      ctx.roundRect(jx - 3.2, jy - 7, 6.4, 7, 1.8);
+      ctx.fill();
+      ctx.fillStyle = capCol;
+      ctx.fillRect(jx - 2.6, jy - 8.5, 5.2, 1.8);
+    };
+    drawMiniJar(rx + 10, shelfY1, "#f59e0b", "#fef3c7");
+    drawMiniJar(rx + 18, shelfY1, "#ef4444", "#fde68a");
+    drawMiniJar(rx + rw - 10, shelfY1, "#eab308", "#fef3c7");
+
+    // Hanging golden wheat / herb bundle on upper right
+    ctx.save();
+    ctx.translate(rx + rw - 18, ry + 4);
+    ctx.rotate(Math.sin(t * 2.1 + room.c) * 0.08);
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.roundRect(cx - 8, cy - 12, 16, 5, 2);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-2.5, 9);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 10);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(2.5, 9);
+    ctx.stroke();
+    ctx.fillStyle = "#86efac";
+    ctx.beginPath();
+    ctx.arc(0, 2, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 3. Swaying Overhead Brass Lantern
+    ctx.save();
+    ctx.translate(w * 0.5, ry + 2);
+    ctx.rotate(lanternSway);
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 4.5);
+    ctx.stroke();
+
+    ctx.fillStyle = "#fef08a";
+    ctx.shadowColor = "#fde047";
+    ctx.shadowBlur = 6 * warmFlicker;
+    ctx.beginPath();
+    ctx.roundRect(-2.6, 4.5, 5.2, 5.5, 1.5);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = "#b45309";
+    ctx.beginPath();
+    ctx.moveTo(-3.6, 4.8);
+    ctx.lineTo(3.6, 4.8);
+    ctx.lineTo(0, 2.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 4. Lower Shelf: Plump Grain Sacks & Centerpiece Golden Honey Amphora
+    // Left grain sack
+    ctx.fillStyle = "#d97706";
+    ctx.beginPath();
+    ctx.ellipse(rx + 12, shelfY2 - 5.5, 5.5, 6.2, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#fef3c7";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(rx + 9.5, shelfY2 - 10);
+    ctx.lineTo(rx + 14.5, shelfY2 - 10);
+    ctx.stroke();
+
+    // Right grain sack
+    ctx.fillStyle = "#b45309";
+    ctx.beginPath();
+    ctx.ellipse(rx + rw - 12, shelfY2 - 5.2, 5.2, 5.8, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#fde68a";
+    ctx.beginPath();
+    ctx.moveTo(rx + rw - 14.2, shelfY2 - 9.5);
+    ctx.lineTo(rx + rw - 9.8, shelfY2 - 9.5);
+    ctx.stroke();
+
+    // Centerpiece Gilded Honey Pot
+    const cx = w * 0.5;
+    const potBaseY = shelfY2;
+    const potGrad = ctx.createLinearGradient(cx - 8, potBaseY - 15, cx + 8, potBaseY);
+    potGrad.addColorStop(0, "#fde047");
+    potGrad.addColorStop(0.5, "#f59e0b");
+    potGrad.addColorStop(1, "#b45309");
+    ctx.fillStyle = potGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, potBaseY - 6.8, 7.8, 7.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#fef9c3";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Honey drip & tied cloth lid
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.roundRect(cx - 6.5, potBaseY - 15.2, 13, 3.6, 1.8);
+    ctx.fill();
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(cx + 3.5, potBaseY - 10.5, 1.5, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#fef9c3";
-    ctx.font = "800 8px Nunito, sans-serif";
+    // Feed timer progress arc around centerpiece pot
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.22)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(cx, potBaseY - 7.5, 11.2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = pulse > 0 ? "#ffffff" : "#fde047";
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(cx, potBaseY - 7.5, 11.2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * feedProg);
+    ctx.stroke();
+
+    // 5. Floating Warm Aroma / Gold Motes
+    (room.motes || []).forEach(m => {
+      const mx = w * 0.5 + m.xOff * rw + Math.sin(t * 3 + m.u * 6) * 2.2;
+      const my = shelfY2 - 4 - m.u * (rh * 0.58);
+      ctx.save();
+      ctx.globalAlpha = Math.sin(m.u * Math.PI) * (0.45 + pulse * 0.45);
+      ctx.fillStyle = craterActive ? "#fef9c3" : "#fde047";
+      ctx.beginPath();
+      ctx.arc(mx, my, m.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // 6. Feed Pulse Ripple Ring
+    (room.feedFx || []).forEach(fx => {
+      const p = fx.t / fx.dur;
+      ctx.save();
+      ctx.globalAlpha = (1 - p) * 0.85;
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2.4 * (1 - p);
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.5, 8 + p * (Math.max(w, h) * 0.55), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // 7. Engraved Nameplate Banner at Bottom
+    const tagW = Math.min(rw - 8, craterActive ? 54 : 42);
+    ctx.fillStyle = "rgba(28, 10, 2, 0.86)";
+    ctx.beginPath();
+    ctx.roundRect(cx - tagW / 2, ry + rh - 10.5, tagW, 8.5, 3);
+    ctx.fill();
+    ctx.strokeStyle = craterActive ? "#fbbf24" : "rgba(251, 191, 36, 0.45)";
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+
+    ctx.fillStyle = craterActive ? "#fef08a" : "#fde68a";
+    ctx.font = "900 7.2px Nunito, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(craterActive ? "LARDER · LV3+" : "LARDER", cx, h - 6);
+    ctx.fillText(craterActive ? "👑 LARDER+" : "🍯 LARDER", cx, ry + rh - 3.8);
 
     ctx.restore();
   });
