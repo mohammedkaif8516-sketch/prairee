@@ -602,105 +602,182 @@ function drawFairyAndStatue() {
       ctx.restore();
     });
 
-    if (f.target && !f.descending && f.entryT >= 1) {
+        if (f.target && !f.descending && f.entryT >= 1) {
       const tx = layout.gridLeft + f.target.obj.x * layout.tileW;
       const ty = layout.surfaceHeight - f.target.yOff * sf;
       const prog = Math.min(1, f.channelTimer / FAIRY_UNLOCK_SEC);
-      const wandTipX = f.x + f.dir * 12 * sf;
-      const wandTipY = f.y - 16 * sf;
+      const raise = 1 - Math.pow(1 - Math.min(1, f.channelTimer / 0.6), 3); // wand lift ease (visual only)
       const pulse = 0.85 + 0.15 * Math.sin(t * 7);
+      const d = f.dir;
+
+      // Wand geometry: held out front, then lifted toward the sky
+      const handX = f.x + d * 7 * sf;
+      const handY = f.y - 9 * sf;
+      const tipX = f.x + d * (12 - 2 * raise) * sf;
+      const tipY = f.y - (16 + 20 * raise) * sf;
+
+      // Sky aperture the starlight is gathered from
+      const apX = tipX + (tx - tipX) * 0.3;
+      const apY = Math.max(4, Math.min(9 * sf, tipY - 24 * sf));
+      const plus = (x, y, s) => {
+        ctx.beginPath();
+        ctx.moveTo(x - s, y); ctx.lineTo(x + s, y);
+        ctx.moveTo(x, y - s); ctx.lineTo(x, y + s);
+        ctx.stroke();
+      };
 
       ctx.save();
-
-      // 1. Arcing Starlight Conduit directly from Fairy's wand to the locked building
-      const midX = (wandTipX + tx) * 0.5;
-      const midY = Math.min(wandTipY, ty) - (22 + Math.sin(t * 4) * 5) * sf;
-
-      // Outer luminous cyan-gold ribbon
-      const arcG = ctx.createLinearGradient(wandTipX, wandTipY, tx, ty);
-      arcG.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
-      arcG.addColorStop(0.5, `rgba(165, 243, 252, ${0.55 + prog * 0.35})`);
-      arcG.addColorStop(1, 'rgba(255, 255, 255, 0.95)');
-      ctx.strokeStyle = arcG;
-      ctx.lineWidth = (5.2 + prog * 3.0) * sf;
       ctx.lineCap = 'round';
-      ctx.globalAlpha = 0.42;
-      ctx.beginPath();
-      ctx.moveTo(wandTipX, wandTipY);
-      ctx.quadraticCurveTo(midX, midY, tx, ty);
-      ctx.stroke();
 
-      // Bright white inner core thread
-      ctx.globalAlpha = 0.95;
+      // 1. Raised wand
+      ctx.strokeStyle = 'rgba(120, 53, 15, 0.6)';
+      ctx.lineWidth = 3.2 * sf;
+      ctx.beginPath(); ctx.moveTo(handX, handY); ctx.lineTo(tipX, tipY); ctx.stroke();
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 1.7 * sf;
+      ctx.beginPath(); ctx.moveTo(handX, handY); ctx.lineTo(tipX, tipY); ctx.stroke();
+
+      // Wand-tip glow
+      const tipR = (7 + prog * 4) * sf * pulse;
+      const tg = ctx.createRadialGradient(tipX, tipY, 0, tipX, tipY, tipR);
+      tg.addColorStop(0, `rgba(255, 255, 255, ${0.7 * raise})`);
+      tg.addColorStop(0.5, `rgba(254, 240, 138, ${0.35 * raise})`);
+      tg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = tg;
+      ctx.beginPath(); ctx.arc(tipX, tipY, tipR, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      drawFourPointStar(tipX, tipY, 3.2 * sf * raise, 1.0 * sf * raise, t * 2);
+
+      // 2. Starlight ribbon from the wand tip up to the sky aperture
+      const bCx = tipX + Math.sin(t * 5) * 4 * sf;
+      const bCy = (tipY + apY) * 0.5;
+      ctx.globalAlpha = 0.28 * raise;
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
+      ctx.lineWidth = (4 + prog * 2) * sf;
+      ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.quadraticCurveTo(bCx, bCy, apX, apY); ctx.stroke();
+      ctx.globalAlpha = 0.75 * raise;
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = (1.6 + prog * 1.2) * sf;
-      ctx.beginPath();
-      ctx.moveTo(wandTipX, wandTipY);
-      ctx.quadraticCurveTo(midX, midY, tx, ty);
-      ctx.stroke();
-
-      // Traveling starlight orbs racing along the arc into the seal
-      for (let k = 0; k < 4; k++) {
-        const u = (t * (0.95 + prog * 0.5) + k * 0.25) % 1;
-        const iu = 1 - u;
-        const bx = iu * iu * wandTipX + 2 * iu * u * midX + u * u * tx;
-        const by = iu * iu * wandTipY + 2 * iu * u * midY + u * u * ty;
-        ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#fef08a';
-        drawFourPointStar(bx, by, (3.0 + prog * 1.4) * sf, (1.0 + prog * 0.4) * sf, t * 4 + k);
+      ctx.lineWidth = 1.2 * sf;
+      ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.quadraticCurveTo(bCx, bCy, apX, apY); ctx.stroke();
+      // Orbs rising along the ribbon
+      for (let k = 0; k < 3; k++) {
+        const u = (t * 1.1 + k / 3) % 1, iu = 1 - u;
+        const ox = iu * iu * tipX + 2 * iu * u * bCx + u * u * apX;
+        const oy = iu * iu * tipY + 2 * iu * u * bCy + u * u * apY;
+        ctx.globalAlpha = Math.sin(u * Math.PI) * 0.85 * raise;
+        ctx.fillStyle = k % 2 ? '#fef08a' : '#ffffff';
+        ctx.beginPath(); ctx.arc(ox, oy, 1.7 * sf, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 2. Celestial Purification Pillar descending onto the building
-      const pillar = ctx.createLinearGradient(tx, 0, tx, ty + 18 * sf);
-      pillar.addColorStop(0, 'rgba(255, 255, 255, 0.04)');
-      pillar.addColorStop(0.5, `rgba(224, 242, 254, ${0.22 + prog * 0.28})`);
-      pillar.addColorStop(1, `rgba(255, 255, 255, ${0.55 + prog * 0.35})`);
-      ctx.fillStyle = pillar;
-      const pw = (10 + prog * 11) * sf;
-      ctx.fillRect(tx - pw, 0, pw * 2, ty + 18 * sf);
+      // 3. Sky aperture: soft halo, slow rune ring, star
+      ctx.globalAlpha = raise;
+      const apR = (15 + prog * 10) * sf * pulse;
+      const ag = ctx.createRadialGradient(apX, apY, 1, apX, apY, apR);
+      ag.addColorStop(0, `rgba(255, 255, 255, ${0.5 + prog * 0.2})`);
+      ag.addColorStop(0.5, 'rgba(165, 243, 252, 0.22)');
+      ag.addColorStop(1, 'rgba(165, 243, 252, 0)');
+      ctx.fillStyle = ag;
+      ctx.beginPath(); ctx.arc(apX, apY, apR, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.6)';
+      ctx.lineWidth = 1 * sf;
+      ctx.setLineDash([3, 4]);
+      ctx.lineDashOffset = -t * 20;
+      ctx.beginPath(); ctx.arc(apX, apY, 10 * sf, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#ffffff';
+      drawFourPointStar(apX, apY, (4 + prog * 2) * sf, 1.3 * sf, -t * 1.5);
 
-      // 3. Expanding Purification Bloom overpowering the Witch Seal
+      // 4. Starlight carried from the aperture to the top of the healing column
+      const cX = (apX + tx) * 0.5;
+      const cY = apY + 10 * sf;
+      ctx.globalAlpha = 0.22;
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 1 * sf;
+      ctx.beginPath(); ctx.moveTo(apX, apY); ctx.quadraticCurveTo(cX, cY, tx, 2); ctx.stroke();
+      for (let k = 0; k < 4; k++) {
+        const u = (t * 0.8 + k * 0.25) % 1, iu = 1 - u;
+        const px = iu * iu * apX + 2 * iu * u * cX + u * u * tx;
+        const py = iu * iu * apY + 2 * iu * u * cY + u * u * 2;
+        ctx.globalAlpha = Math.sin(u * Math.PI) * 0.9;
+        ctx.fillStyle = k % 2 ? '#fef08a' : '#ffffff';
+        drawFourPointStar(px, py, 2.6 * sf, 0.9 * sf, t * 3 + k);
+      }
+
+      // 5. Gentle healing-light column falling onto the building
+      const colTop = 6 * sf;
+      const colBot = 9 * sf + prog * 7 * sf;
+      const colBase = ty + 10 * sf;
+      const cg = ctx.createLinearGradient(tx, 0, tx, colBase);
+      cg.addColorStop(0, 'rgba(224, 242, 254, 0)');
+      cg.addColorStop(0.55, `rgba(224, 242, 254, ${0.08 + prog * 0.1})`);
+      cg.addColorStop(1, `rgba(187, 247, 208, ${0.2 + prog * 0.2})`);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.moveTo(tx - colTop, 0); ctx.lineTo(tx + colTop, 0);
+      ctx.lineTo(tx + colBot, colBase); ctx.lineTo(tx - colBot, colBase);
+      ctx.closePath(); ctx.fill();
+
+      // Falling healing sparkles (stars, motes and little + marks)
+      const SP = 16;
+      for (let i = 0; i < SP; i++) {
+        const u = (t * (0.5 + prog * 0.3) + i / SP + (i * 0.37) % 1) % 1;
+        const spread = (colTop + (colBot - colTop) * u) * 0.85;
+        const sx = tx + Math.sin(t * 2.6 + i * 1.9) * spread;
+        const sy = u * colBase;
+        const a = Math.min(1, u * 5) * (u > 0.93 ? (1 - u) / 0.07 : 1) * 0.9;
+        const col = i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#fef08a' : '#bbf7d0';
+        ctx.globalAlpha = a;
+        if (i % 4 === 0) {
+          ctx.strokeStyle = '#bbf7d0';
+          ctx.lineWidth = 1.2 * sf;
+          plus(sx, sy, 2.4 * sf);
+        } else if (i % 2 === 0) {
+          ctx.fillStyle = col;
+          drawFourPointStar(sx, sy, (2.2 + (i % 3) * 0.6) * sf, 0.8 * sf, t * 3 + i);
+        } else {
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(sx, sy, 1.3 * sf, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // 6. Healing bloom on the building + curse fragments breaking off the seal
+      ctx.globalAlpha = 1;
       const bloomR = (16 + prog * 18) * sf * pulse;
       const bloom = ctx.createRadialGradient(tx, ty, 2, tx, ty, bloomR);
-      bloom.addColorStop(0, `rgba(255, 255, 255, ${0.35 + prog * 0.6})`);
-      bloom.addColorStop(0.5, `rgba(254, 240, 138, ${0.2 + prog * 0.38})`);
+      bloom.addColorStop(0, `rgba(255, 255, 255, ${0.25 + prog * 0.4})`);
+      bloom.addColorStop(0.5, `rgba(187, 247, 208, ${0.16 + prog * 0.26})`);
       bloom.addColorStop(1, 'rgba(103, 232, 249, 0)');
       ctx.fillStyle = bloom;
-      ctx.beginPath();
-      ctx.arc(tx, ty, bloomR, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(tx, ty, bloomR, 0, Math.PI * 2); ctx.fill();
 
-      // Rising cleansing motes inside the pillar
-      for (let i = 0; i < 6; i++) {
-        const u = (t * 0.85 + i * 0.17) % 1;
-        const mx = tx + Math.sin(t * 4.2 + i * 2) * (pw * 0.72);
-        const my = ty + 12 * sf - u * (ty + 12 * sf);
-        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#fef08a';
-        ctx.globalAlpha = Math.sin(u * Math.PI) * 0.9;
+      const shardA = Math.sin(prog * Math.PI) * 0.6;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * Math.PI) / 4 + t * 0.6;
+        const rr = (13 + prog * 26 + (i % 2) * 4) * sf;
+        const sx = tx + Math.cos(ang) * rr;
+        const sy = ty + Math.sin(ang) * rr * 0.8 - prog * 8 * sf;
+        ctx.globalAlpha = shardA;
+        ctx.fillStyle = '#a855f7';
         ctx.beginPath();
-        ctx.arc(mx, my, 1.8 * sf, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(sx, sy - 2.4 * sf); ctx.lineTo(sx + 1.4 * sf, sy);
+        ctx.lineTo(sx, sy + 2.4 * sf); ctx.lineTo(sx - 1.4 * sf, sy);
+        ctx.closePath(); ctx.fill();
       }
       ctx.globalAlpha = 1;
 
-      // 4. Rotating Outer Rune Ring + Solid Gold-White Progress Halo
-      ctx.strokeStyle = 'rgba(165, 243, 252, 0.72)';
-      ctx.lineWidth = 1.3 * sf;
+      // 7. Rune ring + progress halo (the progress arc is the unlock timer)
+      ctx.strokeStyle = 'rgba(165, 243, 252, 0.6)';
+      ctx.lineWidth = 1.2 * sf;
       ctx.setLineDash([4, 4]);
       ctx.lineDashOffset = -t * 28;
-      ctx.beginPath();
-      ctx.arc(tx, ty, 25 * sf, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(tx, ty, 25 * sf, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
-
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.lineWidth = 2.4 * sf;
+      ctx.beginPath(); ctx.arc(tx, ty, 20 * sf, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = prog > 0.75 ? '#fef08a' : '#e0f2fe';
       ctx.lineWidth = 2.6 * sf;
-      ctx.beginPath();
-      ctx.arc(tx, ty, 20 * sf, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = prog > 0.75 ? '#fef08a' : '#ffffff';
-      ctx.lineWidth = 2.8 * sf;
-      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(tx, ty, 20 * sf, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
       ctx.stroke();
@@ -708,30 +785,45 @@ function drawFairyAndStatue() {
       ctx.restore();
     }
 
+    // Unlock burst: soft rings, sparkle spray, rising + marks, fading light column
     (f.fx || []).forEach(fx => {
       const p = fx.t / fx.dur;
       const fade = 1 - p;
       ctx.save();
-      ctx.globalAlpha = fade;
-      // Double expanding celestial shatter rings
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3.2 * fade;
-      ctx.beginPath();
-      ctx.arc(fx.x, fx.y, 12 + p * 54, 0, Math.PI * 2);
-      ctx.stroke();
 
+      const beamW = (8 + (1 - p) * 8) * sf;
+      const bg = ctx.createLinearGradient(fx.x, 0, fx.x, fx.y);
+      bg.addColorStop(0, 'rgba(224, 242, 254, 0)');
+      bg.addColorStop(1, `rgba(187, 247, 208, ${0.4 * fade})`);
+      ctx.fillStyle = bg;
+      ctx.fillRect(fx.x - beamW, 0, beamW * 2, fx.y);
+
+      ctx.globalAlpha = fade * 0.85;
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2.6 * fade;
+      ctx.beginPath(); ctx.arc(fx.x, fx.y, 12 + p * 54, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 2.0 * fade;
-      ctx.beginPath();
-      ctx.arc(fx.x, fx.y, 6 + p * 36, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.lineWidth = 1.8 * fade;
+      ctx.beginPath(); ctx.arc(fx.x, fx.y, 6 + p * 36, 0, Math.PI * 2); ctx.stroke();
 
-      // Radiating 4-point star sparkles
-      for (let i = 0; i < 6; i++) {
-        const a = (i * Math.PI) / 3 + p * 1.2;
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4 + p * 1.2;
         const dist = 10 + p * 42;
-        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#fef08a';
-        drawFourPointStar(fx.x + Math.cos(a) * dist, fx.y + Math.sin(a) * dist, 4.2 * fade, 1.4 * fade, p * 4);
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#fef08a' : '#bbf7d0';
+        drawFourPointStar(fx.x + Math.cos(a) * dist, fx.y + Math.sin(a) * dist, 3.8 * fade, 1.3 * fade, p * 4);
+      }
+
+      ctx.strokeStyle = '#bbf7d0';
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 5; i++) {
+        const px = fx.x + (i - 2) * 9 * sf + Math.sin(p * 6 + i) * 3;
+        const py = fx.y - 4 - p * (30 + i * 5) * sf;
+        ctx.globalAlpha = fade * 0.9;
+        ctx.beginPath();
+        ctx.moveTo(px - 3, py); ctx.lineTo(px + 3, py);
+        ctx.moveTo(px, py - 3); ctx.lineTo(px, py + 3);
+        ctx.stroke();
       }
       ctx.restore();
     });

@@ -2004,6 +2004,9 @@ function damageWitch(amount = 1) {
     wc.pendingTimer = 0;
     wc.warned10s = false;
     state.diamonds = (state.diamonds || 0) + 25;
+    wc.lockTarget = null;
+    wc.summon = null;
+    wc.summonDone = false;
 wc.witchEndAt = state.time;
     state.stats.witchKills = (state.stats.witchKills || 0) + 1;
     if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
@@ -2204,6 +2207,8 @@ function updateWitchCycle(dt) {
     if (wc.pendingTimer <= 0) {
       wc.active = true;
       wc.timeLeft = WITCH_SKY_DURATION;
+      wc.lockTarget = null;
+      wc.summonDone = false;
       wc.ghostSummoned = false;
       wc.ghosts = [];
       wc.summon = null;
@@ -2267,6 +2272,8 @@ function updateWitchCycle(dt) {
     wc.active = false;
     wc.witchEndAt = state.time;          
     wc.witch = null;
+    wc.lockTarget = null;
+    wc.summonDone = false;
     wc.ghosts = [];
     wc.summon = null;
     wc.fx = [];
@@ -2350,16 +2357,20 @@ w.phase += wdt * 2.6;
     if (nurseries.length >= 2 && openEntrances.length > 0) {
       const count = Math.min(MAX_GHOST_PUPS, Math.floor(nurseries.length / 2));
       for (let i = 0; i < count; i++) {
-        const target = nurseries[i % nurseries.length];
-        const sortedEnts = [...openEntrances].sort(
-          (a, b) => Math.abs(a.col - target.c) - Math.abs(b.col - target.c),
-        );
         let path = null;
-        for (const ent of sortedEnts) {
-          const p = findTunnelPathToNursery(ent.col, target.r, target.c);
-          if (p && p.length > 0) {
-            path = p;
-            break;
+        let target = null;
+        for (let k = 0; k < nurseries.length && !path; k++) {
+          const cand = nurseries[(i + k) % nurseries.length];
+          const sortedEnts = [...openEntrances].sort(
+            (a, b) => Math.abs(a.col - cand.c) - Math.abs(b.col - cand.c),
+          );
+          for (const ent of sortedEnts) {
+            const p = findTunnelPathToNursery(ent.col, cand.r, cand.c);
+            if (p && p.length > 0) {
+              path = p;
+              target = cand;
+              break;
+            }
           }
         }
         if (path && path.length > 0) {
@@ -2388,6 +2399,10 @@ w.phase += wdt * 2.6;
       w.casting = true;
       w.castAnim = 1.2;
       addPopup("🔮 The Witch raises her hands...", w.x, w.y - 26, "#f0abfc");
+    } else {
+      wc.summonDone = true;
+      w.lockCd = 1.2;
+      addPopup("🧙‍♀️ No reachable Nurseries: no ghosts this time", w.x, w.y - 26, "#f0abfc");
     }
   }
 
@@ -2463,12 +2478,13 @@ w.phase += wdt * 2.6;
     if (s.clock >= s.endAt) {
       w.casting = false;
       wc.summon = null;
-      w.lockCd = 1.0;
+      wc.summonDone = true;
+      w.lockCd = 1.5;
     }
   }
 
   // ---- Target closest unlocked surface building & channel 3s sky strike ----
-  if (wc.ghostSummoned && !wc.summon && w.entryT >= 1) {
+  if (wc.ghostSummoned && wc.summonDone && !wc.summon && w.entryT >= 1) {
     w.lockCd = Math.max(0, (w.lockCd || 0) - dt);
     if (!wc.lockTarget && w.lockCd <= 0) {
       const unlocked = getSurfaceBuildings().filter((b) => !b.obj.witchLocked);
@@ -2792,7 +2808,7 @@ function drawWitchAndGhosts() {
 
   // ---- 3-second Sky Strike Channeling Telegraph ----
   // ---- 3-second Sky Strike Channeling Telegraph ----
-  if (wc.witch && wc.lockTarget) {
+  if (wc.witch && wc.lockTarget && wc.summonDone) {
     const lt = wc.lockTarget;
     const prog = Math.min(1, lt.timer / lt.dur);
     const sf = treeScale();
