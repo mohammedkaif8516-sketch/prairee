@@ -274,12 +274,6 @@
       if (!ac) return;
       tone(ac, { type: "triangle", f0: 880, f1: 1480, start: 0, dur: 0.22, gain: 0.06 });
       tone(ac, { type: "sine", f0: 1320, f1: 1760, start: 0.14, dur: 0.26, gain: 0.05 });
-    },
-    playPrismFire() {
-      const ac = getAudioCtx();
-      if (!ac) return;
-      tone(ac, { type: "sine", f0: 1568, f1: 3136, start: 0, dur: 0.16, gain: 0.065 });
-      tone(ac, { type: "triangle", f0: 987.7, f1: 220, start: 0.02, dur: 0.24, gain: 0.06 });
-    },
+    }
   });
 })();

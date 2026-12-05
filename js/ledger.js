@@ -9,7 +9,6 @@
   };
   const TOOL_LABEL = {
     nursery: "🪺 Nursery built", toilet: "🚽 Toilet built", listen: "👂 Listening Room built",
-    prism: "💎 Prism-Shard Piercer built",
     hospital: "🏥 Hospital built", talisman: "📕 Talisman Book", tree: "🌳 Magical Tree",
     spire: "🗼 Stone Lookout Spire", condenser: "🔭 Starlight Condenser", sundial: "☀️ Sun-Dial Beacon", moss: "🌿 Moss Chamber built", larder: "🍯 Gilded Larder built", pack: "⛰️ Packing mounds", flatten: "🧹 Flattening mounds",
     dig: "⛏️ Dig tool",
@@ -81,7 +80,6 @@
       if (m) return m[1].replace(/^Object\./, "");
       if (/fairy\.js/i.test(ln)) return "installFairyInput";
       if (/larder\.js/i.test(ln)) return "placeLarderAt";
-      if (/prism\.js/i.test(ln)) return "placePrismAt";
     }
     return "";
   }
@@ -95,7 +93,6 @@
     else if (/placeCondenserAt/i.test(name)) reason = TOOL_LABEL.condenser;
     else if (/placeSundialAt/i.test(name)) reason = TOOL_LABEL.sundial;
     else if (/placeLarderAt/i.test(name)) reason = TOOL_LABEL.larder;
-    else if (/placePrismAt/i.test(name)) reason = TOOL_LABEL.prism;
     else if (/updateLarders/i.test(name)) {
       const rapid = (state.larders || []).some((l) => (l.activeSec || 0) >= 75);
       reason = rapid ? "🍯 Gilded Larder (rapid drain ⚡)" : "🍯 Gilded Larder feeding";
