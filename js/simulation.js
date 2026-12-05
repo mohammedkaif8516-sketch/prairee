@@ -1581,6 +1581,13 @@ const CODEX = [
         <li><b>Right-click</b> (or long-press) the Fairy or Statue anytime to check her live healing checklist.</li></ul>`,
   ],
   [
+    "🧚‍♀️ Why Heal the Stone Fairy (Statue Risk)",
+    `<p>When the White Fairy exhausts her magic and turns into a <b>Petrified Stone Statue</b> on the ground, healing her over <b>2 charged nights</b> (<b>50% per night</b> under the Moon for <b>4💎, 20🪙, 300🌾</b>) is vital for your colony's survival:</p>
+        <ul><li><b>Why heal her:</b> restoring her at 100% sends her ascending back to the sky and keeps your sister-fairy lineage alive—preventing <b>Wrath Sky</b> when the Fairy Brother arrives every 280s.</li>
+        <li><b>If she stays a stone statue:</b> the next <b>Fairy Brother Sky (48s)</b> triggers the deadly <b>Wrath Sky</b> theme instead of Grace Sky.</li>
+        <li><b>The Wrath Sky danger:</b> her brother enters angrily, hurls his war-wand to become a shadow-serpent after 2.5s, slips through any hole (even Lv.3 packed craters), devours <b>Talisman Books</b> in its path without stopping, ignores above-ground pups, and eliminates up to <b>3 sheltered underground pups</b> before returning to his wand.</li></ul>`,
+  ],
+  [
     "🔥 Golden Phoenix & 🪙 Gold",
     `<p>Every ~50s, a radiant <b>Golden Phoenix (3 HP)</b> soars across the sky.</p>
         <ul><li><b>Magical Trees</b> and the <b>Stone Lookout Spire</b> automatically fire arrows at it.</li>
