@@ -616,3 +616,38 @@
         max-height: 52dvh;
       }
     }
+/* Compact Colony Goals bar on mobile viewports only; desktop unchanged */
+@media (max-width: 640px) {
+  #objectives-card {
+    top: 6px !important;
+    left: 6px !important;
+    width: auto !important;
+    max-width: 185px !important;
+    padding: 3px 7px !important;
+    border-radius: 12px !important;
+    font-size: 9.5px !important;
+  }
+
+  #objectives-card > div:first-child {
+    margin-bottom: 0 !important;
+    gap: 5px !important;
+  }
+
+  #objectives-card > div:first-child span {
+    font-size: 9.5px !important;
+    letter-spacing: 0.01em !important;
+  }
+
+  #objectives-card #btn-toggle-goals {
+    padding: 0px 5px !important;
+    font-size: 9.5px !important;
+    min-height: 16px !important;
+    line-height: 1.2 !important;
+  }
+
+  #objectives-card #objectives-list {
+    margin-top: 3px !important;
+    font-size: 9.5px !important;
+    line-height: 1.25 !important;
+  }
+}
