@@ -8,7 +8,7 @@
     diamonds: { icon: "💎", name: "Diamonds" },
   };
   const TOOL_LABEL = {
-    nursery: "🪺 Nursery built", toilet: "🚽 Toilet built", listen: "👂 Listening Room built",
+    nursery: "🪺 Nursery built", toilet: "🚽 Toilet built",
     prism: "💎 Prism-Shard Piercer built",
     hospital: "🏥 Hospital built", talisman: "📕 Talisman Book", tree: "🌳 Magical Tree",
     spire: "🗼 Stone Lookout Spire", condenser: "🔭 Starlight Condenser", sundial: "☀️ Sun-Dial Beacon", moss: "🌿 Moss Chamber built", larder: "🍯 Gilded Larder built", pack: "⛰️ Packing mounds", flatten: "🧹 Flattening mounds",

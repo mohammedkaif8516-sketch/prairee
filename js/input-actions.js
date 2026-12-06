@@ -330,26 +330,7 @@ function handleCanvasClick(clientX, clientY) {
         odor ? "#fde68a" : "#6ee7b7",
       );
     }
-  } else if (state.tool === "listen") {
-    if (state.grid[row][col] !== 1 || state.rooms[row][col]) {
-      addPopup("Click an empty dug tunnel!", x, y, "#fca5a5");
-    } else if (row < 1 || row > 2) {
-      addPopup("Build Listening Room near exit (row 2–3)!", x, y, "#fca5a5");
-    } else if (state.food < cc(8) || state.dirt < cc(4)) {
-      addPopup(`Need ${cc(8)}🌾 & ${cc(4)}🧱!`, x, y, "#fca5a5");
-    } else {
-      state.food -= cc(8);
-      state.dirt -= cc(4);
-      state.rooms[row][col] = "listen";
-      sfx.playBuild();
-      spawnParticles(x, y, ["#38bdf8", "#7dd3fc", "#bae6fd"], 14, 0.95);
-      addPopup("👂 Listening Room Built!", x, y, "#7dd3fc");
-      toast(
-        `👂 Listening Room: detects predators within ${LISTENER_RANGE_COLS} columns with direction cues and cuts post-alarm hiding time to 3.2s.`,
-        7500,
-      );
-    }
-  } else if (state.tool === "hospital") {
+  }  else if (state.tool === "hospital") {
     if (state.grid[row][col] !== 1 || state.rooms[row][col]) {
       addPopup("Click an empty dug tunnel!", x, y, "#fca5a5");
     } else if (row === 0) {

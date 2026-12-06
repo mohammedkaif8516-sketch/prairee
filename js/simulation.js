@@ -273,7 +273,6 @@ function update(dt) {
   if (
     totalRooms.nursery +
       totalRooms.toilet +
-      totalRooms.listen +
       totalRooms.hospital >
     rooms.nursery + rooms.toilet + rooms.listen + rooms.hospital
   ) {
@@ -1065,7 +1064,6 @@ function update(dt) {
   if (typeof updateFairyAndStatue === "function") updateFairyAndStatue(dt);
   if (typeof updateLarders === "function") updateLarders(dt);
   if (typeof updateFairyBrotherSky === "function") updateFairyBrotherSky(dt);
-  if (typeof updateListeningMonitor === "function") updateListeningMonitor(dt);
   if (typeof updatePrisms === "function") updatePrisms(dt);
   
   updateWitchCycle(dt);
@@ -1188,10 +1186,6 @@ const COLONY_LEVELS = [
         label: "Sound 3 accurate predator alarms",
         test: (s) => (s.stats.alarms || 0) >= 3,
         prog: (s) => `${Math.min(3, s.stats.alarms || 0)}/3`,
-      },
-      {
-        label: "Build a Listening Room in rows 2–3",
-        test: (s) => getRoomCounts(true).listen >= 1,
       },
       {
         label: "Grow the coterie to 6 pups",
@@ -1490,9 +1484,8 @@ const CODEX = [
         <li>Colony food drain is small every 18s and paused completely during the purple Magic Sanctuary.</li></ul>`,
   ],
   [
-    "🚽 Toilets, 👂 Listening & 🏥 Hospitals",
+    "🚽 Toilets & 🏥 Hospitals",
     `<ul><li><b>🚽 Toilet:</b> services up to <b>${TOILET_PUP_CAP} pups</b> each and composts <b>+2🌾</b> every 20s when clean (95%+ hygiene). Placing a Toilet directly next to a Nursery or Hospital cuts its efficiency to 50%.</li>
-        <li><b>👂 Listening Room:</b> detects predators within <b>${LISTENER_RANGE_COLS} columns</b> with direction cues (⬅️ WEST / ➡️ EAST) and shortens post-alarm hiding time from 5.5s to 3.2s.</li>
         <li><b>🏥 Hospital:</b> holds <b>${HOSPITAL_BED_CAP} treatment beds</b> per room and cures sick sheltered pups for <b>4🌾 each</b> (50% slower if hygiene is below 50%).</li></ul>`,
   ],
   [
@@ -1519,12 +1512,6 @@ const CODEX = [
     `<p>The O₂ bar drains without airflow; at <b>0%</b> the colony ends.</p>
         <ul><li>Keep two <b>open</b> exits differing by 2+ mound levels (for example Lv.1 + Lv.3) for Bernoulli airflow.</li>
         <li>Mud-plugged vents pause airflow until reopened.</li></ul>`,
-  ],
-    [
-    "👂 Listening Room (Distress Monitor)",
-    `<p>Underground acoustic hub (key <b>H</b>) that monitors pups in tunnels and sealed chambers.</p>
-        <ul><li>Continuously tracks underground <b>O₂ levels</b>, <b>sealed Lv.3 crater hunger</b>, <b>low pup life</b>, and <b>untreated sickness</b>.</li>
-        <li>Emits sonar ripples and draws a directional acoustic tether to the most distressed underground pup so you can top up the <b>🍯 Gilded Larder</b>, check your <b>🌿 Moss Chamber</b>, or treat sick pups at the <b>🏥 Hospital</b> in time.</li></ul>`,
   ],
   [
     "🌳 Magical Trees & 🔮 Purple Dome",
@@ -1672,14 +1659,12 @@ function shelterSealed() {
 const ROOM_COST = {
   nursery: { food: cc(12), dirt: cc(4) },
   toilet: { food: cc(8), dirt: cc(4) },
-  listen: { food: cc(8), dirt: cc(4) },
   hospital: { food: cc(10), dirt: cc(5) },
   moss: { food: cc(16), dirt: cc(6), diamonds: 4 },
 };
 const ROOM_NAMES = {
   nursery: "🪺 Nursery",
   toilet: "🚽 Toilet",
-  listen: "👂 Listening Room",
   hospital: "🏥 Hospital",
   moss: "🌿 Moss Chamber",
 };
@@ -1799,8 +1784,6 @@ function roomInfoText(room) {
     return `Houses ${NURSERY_CAPACITY} pups each (1 incubator/room, leave 1 tile gap). Colony ${state.dogs.length}/${getMaxCoterieCapacity()} with ${rooms.nursery} nurser${rooms.nursery === 1 ? "y" : "ies"}.${state.birthStatus ? " Births: " + state.birthStatus + "." : " Births are on."}${off}`;
   if (room === "toilet")
     return `Services up to ${TOILET_PUP_CAP} pups each (${rooms.toiletEff * TOILET_PUP_CAP} total) & composts +2🌾 when 95%+ clean. Hygiene: ${Math.round(state.hygiene)}%.${off}`;
-  if (room === "listen")
-    return `Detects predators within ${LISTENER_RANGE_COLS} cols with direction cues & cuts post-alarm hide time to 3.2s.${off}`;
   if (room === "hospital")
     return `${HOSPITAL_BED_CAP} beds per room (${live.hospitalEff * HOSPITAL_BED_CAP} active beds). Heals sheltered sick pups for 4🌾 each${state.hygiene < 50 ? " (50% speed: low hygiene)" : ""}.${off}`;
   if (room === "moss")
@@ -4001,7 +3984,6 @@ function openTalismanMenu(clientX, clientY, cell) {
 const ROOM_ICONS = {
   nursery: "🪺",
   toilet: "🚽",
-  listen: "👂",
   hospital: "🏥",
   moss: "🌿",
 };
@@ -4030,7 +4012,6 @@ function roomPlacementValid(type, r, c, ignoreCell = null) {
     if (touchesNursery) return false;
     return true;
   }
-  if (type === "listen") return r >= 1 && r <= 2;
   if (type === "moss") {
     if (r < 1 || r > 3) return false;
     const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
