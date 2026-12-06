@@ -7,6 +7,7 @@
   const FUSION_MERGE_SEC = 2.3;
   const FUSION_WRAP_SEC = 12.0;
   const MAX_MOTES = 96;
+  const OWL_HITS_TO_DEFEAT = 3;
 
   const EGG_SPECS = {
     silver: {
@@ -99,7 +100,18 @@
   function pushMote(av, x, y, vx, vy, color, size, life, kind = "spark") {
     if (!av || !Array.isArray(av.motes)) return;
     if (av.motes.length >= MAX_MOTES) av.motes.shift();
-    av.motes.push({ x, y, vx, vy, color, size, life, maxLife: life, kind, spin: Math.random() * Math.PI * 2 });
+    av.motes.push({
+      x,
+      y,
+      vx,
+      vy,
+      color,
+      size,
+      life,
+      maxLife: life,
+      kind,
+      spin: Math.random() * Math.PI * 2,
+    });
   }
 
   function getRoostBounds() {
@@ -360,13 +372,44 @@
       mythic: { food: 10, dirt: 4 }, // Zhar-ptitsa vs Owl
     };
     const base = baseRewards[birdType] || { food: 3, dirt: 1 };
-    const foodGain = typeof scaledFood === "function"
-      ? scaledFood(base.food)
-      : Math.max(1, Math.round(base.food * (typeof FOOD_INCOME_MULT === "number" ? FOOD_INCOME_MULT : 1)));
-    const dirtGain = typeof scaled === "function"
-      ? scaled(base.dirt)
-      : base.dirt;
+    const foodGain =
+      typeof scaledFood === "function"
+        ? scaledFood(base.food)
+        : Math.max(1, Math.round(base.food * (typeof FOOD_INCOME_MULT === "number" ? FOOD_INCOME_MULT : 1)));
+    const dirtGain = typeof scaled === "function" ? scaled(base.dirt) : base.dirt;
     return { foodGain, dirtGain };
+  }
+
+  function applyMythicOwlThreeHitStrike(owl, x, y) {
+    const startHp = Math.max(OWL_HITS_TO_DEFEAT, owl.maxHp || owl.hp || OWL_HITS_TO_DEFEAT);
+    if (!owl.maxHp) owl.maxHp = startHp;
+    owl._mythicStrikes = (owl._mythicStrikes || 0) + 1;
+    const strikes = owl._mythicStrikes;
+
+    if (strikes >= OWL_HITS_TO_DEFEAT) {
+      // 3rd strike defeats the owl cleanly
+      const remaining = Math.max(1, owl.hp || 1);
+      if (typeof damageBarnOwl === "function") {
+        damageBarnOwl(remaining, x, y);
+      } else {
+        owl.hp = 0;
+      }
+      return { defeated: true, strikes };
+    }
+
+    // 1st and 2nd strikes deal ~1/3 of starting HP without killing in a single blow
+    const stepDmg = Math.max(1, Math.floor(startHp / OWL_HITS_TO_DEFEAT));
+    const maxAllowedDmg = Math.max(0, (owl.hp || 1) - 1);
+    const actualDmg = Math.min(stepDmg, maxAllowedDmg);
+
+    if (actualDmg > 0) {
+      if (typeof damageBarnOwl === "function") {
+        damageBarnOwl(actualDmg, x, y);
+      } else {
+        owl.hp = Math.max(1, (owl.hp || 1) - actualDmg);
+      }
+    }
+    return { defeated: false, strikes };
   }
 
   function applyBirdStrike(bird, target) {
@@ -390,14 +433,21 @@
       });
     }
 
-    if (target.isOwl && typeof damageBarnOwl === "function") {
-      damageBarnOwl(2, target.x, target.y);
+    if (target.isOwl) {
+      const owlObj = target.owl || (state.barnOwlCycle && state.barnOwlCycle.owl);
+      const res = owlObj
+        ? applyMythicOwlThreeHitStrike(owlObj, target.x, target.y)
+        : { defeated: false, strikes: 1 };
+
       if (typeof addPopup === "function") {
+        const hitLabel = res.defeated
+          ? `🔥 ${bird.name} finished Owl (${OWL_HITS_TO_DEFEAT}/${OWL_HITS_TO_DEFEAT})!`
+          : `🔥 ${bird.name} hit Owl (${res.strikes}/${OWL_HITS_TO_DEFEAT}) +${foodGain}🌾 +${dirtGain}🧱`;
         addPopup(
-          `⚡ ${bird.name} (+${foodGain}🌾 +${dirtGain}🧱)!`,
+          hitLabel,
           target.x,
           Math.min(target.y - 24, layout.surfaceHeight - 40),
-          "#86efac"
+          res.defeated ? "#fde047" : "#86efac"
         );
       }
       if (typeof updateHUD === "function") updateHUD();
@@ -421,7 +471,6 @@
     if (typeof updateHUD === "function") updateHUD();
   }
 
-  // 2. Replace finishWitchSkyByFusion() with this:
   function finishWitchSkyByFusion() {
     const wc = state && state.witchCycle;
     if (!wc || !wc.active) return;
@@ -490,7 +539,7 @@
     }
     if (typeof toast === "function") {
       toast(
-        "✨ All 4 Mythical Birds fused into one colossal bird, coiled around the Witch for 12s, and ended her sky!",
+        "✨ All 4 Mythical Birds fused into one colossal bird, spiraled around the Witch for 12s, and ended her sky!",
         5200
       );
     }
@@ -535,7 +584,6 @@
     if (bird.trail.length > maxLen) bird.trail.shift();
   }
 
-  // 3. Replace updateFusion(dt, av) with this:
   function updateFusion(dt, av) {
     const wc = state && state.witchCycle;
     const witchReadyForFusion = !!(
@@ -686,43 +734,50 @@
         }
       }
     } else if (fus.phase === "wrapping") {
-      // 12-second serpentine wrap of the single colossal 4-in-1 bird around the Witch
+      // 12-second true spiral wrap around the Witch
       fus.timer += dt;
       const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
-      const coilTighten = 1 - prog * 0.26;
-      const angularSpd = 3.2 + prog * 2.2;
+      const coilTighten = 1 - prog * 0.24;
+      const angularSpd = 2.15 + prog * 1.45;
       fus.wrapAngle += dt * angularSpd;
 
       const sov = fus.sovereign;
-      const rx = (46 + Math.sin(fus.timer * 2.2) * 5) * coilTighten;
-      const ry = (24 + Math.cos(fus.timer * 1.9) * 3.5) * coilTighten;
+      const rx = (42 + Math.sin(fus.timer * 2.4) * 3.5) * coilTighten;
+      const ry = (34 + Math.cos(fus.timer * 2.1) * 3.0) * coilTighten;
 
+      // True spiral centered directly around the Witch (wx, wy)
       const nx = wx + Math.cos(fus.wrapAngle) * rx;
-      const ny = wy + Math.sin(fus.wrapAngle * 2) * ry * 0.6 + Math.sin(fus.wrapAngle) * 9 * coilTighten;
-      const dx = nx - sov.x;
-      const dy = ny - sov.y;
+      const ny = wy + Math.sin(fus.wrapAngle) * ry;
 
-      sov.dir = dx >= 0 ? 1 : -1;
-      sov.tilt = damp(sov.tilt || 0, clamp(dy * 0.06, -0.38, 0.38), 10, dt);
+      // Tangent direction along the spiral orbit
+      const tx = -Math.sin(fus.wrapAngle) * rx;
+      const ty = Math.cos(fus.wrapAngle) * ry;
+      sov.dir = tx >= 0 ? 1 : -1;
+      sov.tilt = damp(
+        sov.tilt || 0,
+        clamp(Math.atan2(ty, Math.abs(tx) + 0.001) * 0.55, -0.55, 0.55),
+        11,
+        dt
+      );
       sov.x = nx;
       sov.y = ny;
       sov.z = Math.sin(fus.wrapAngle); // > 0 in front of Witch, < 0 behind Witch
-      sov.wingPhase += dt * (10 + prog * 4);
+      sov.wingPhase += dt * (11 + prog * 4);
 
       sov.trail.push({ x: sov.x, y: sov.y, z: sov.z });
-      if (sov.trail.length > 36) sov.trail.shift();
+      if (sov.trail.length > 44) sov.trail.shift();
 
-      if (Math.random() < dt * 16) {
-        const cols = ["#f8fafc", "#fef08a", "#67e8f9", "#fb923c"];
+      if (Math.random() < dt * 18) {
+        const cols = ["#f8fafc", "#fef08a", "#67e8f9", "#fb923c", "#fde047"];
         pushMote(
           av,
-          sov.x + (Math.random() - 0.5) * 16,
-          sov.y + (Math.random() - 0.5) * 12,
-          (Math.random() - 0.5) * 22,
-          (Math.random() - 0.5) * 22,
+          sov.x + (Math.random() - 0.5) * 18,
+          sov.y + (Math.random() - 0.5) * 14,
+          (Math.random() - 0.5) * 24,
+          (Math.random() - 0.5) * 24,
           cols[Math.floor(Math.random() * cols.length)],
-          2.0 + Math.random() * 1.4,
-          0.6,
+          2.1 + Math.random() * 1.4,
+          0.65,
           "spark"
         );
       }
@@ -845,16 +900,16 @@
         bird.x += (dx / dist) * step;
         bird.y += (dy / dist) * step;
         recordBirdTrail(bird, 14);
-        if (Math.random() < dt * 6) {
+        if (Math.random() < dt * 7) {
           const spec = EGG_SPECS[bird.type] || EGG_SPECS.silver;
           pushMote(
             av,
-            bird.x - bird.dir * 6,
-            bird.y,
-            -bird.dir * 12,
-            (Math.random() - 0.5) * 10,
-            spec.glow,
-            1.6,
+            bird.x - bird.dir * 8,
+            bird.y + (Math.random() - 0.5) * 6,
+            -bird.dir * 14,
+            (Math.random() - 0.5) * 12,
+            spec.accent || spec.glow,
+            1.7 + Math.random() * 0.7,
             0.55,
             "spark"
           );
@@ -1168,7 +1223,6 @@
 
       const prog = clamp(inc.elapsed / Math.max(1, inc.hatchSec), 0, 1);
       const pulse = 0.88 + 0.12 * Math.sin(t * 3.1 + inc.id);
-      // Gentle anticipation wobble when > 78% hatched
       const wobble =
         prog > 0.78 ? Math.sin(t * (10 + prog * 10) + inc.id) * ((prog - 0.78) * 0.42) : 0;
 
@@ -1198,7 +1252,7 @@
       ctx.ellipse(0, 4.2, 9.5, 3.2, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Magical Egg (with subtle tier-specific surface details)
+      // Magical Egg
       ctx.save();
       ctx.translate(0, 1.5);
       ctx.rotate(wobble);
@@ -1234,9 +1288,7 @@
       ctx.fill();
       ctx.stroke();
 
-      // Tier-specific shell markings
       if (inc.eggType === "silver") {
-        // Metallic shifting band
         ctx.strokeStyle = "rgba(251, 191, 36, 0.55)";
         ctx.lineWidth = 1.1;
         ctx.beginPath();
@@ -1244,14 +1296,12 @@
         ctx.quadraticCurveTo(0, -0.2, 4.6, -2.5);
         ctx.stroke();
       } else if (inc.eggType === "gold") {
-        // Delicate snow-white filigree ring
         ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
         ctx.lineWidth = 0.9;
         ctx.beginPath();
         ctx.ellipse(0, -2.5, 4.4, 1.5, -0.15, 0, Math.PI * 2);
         ctx.stroke();
       } else if (inc.eggType === "diamond") {
-        // Crystal facet lines
         ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
         ctx.lineWidth = 0.8;
         ctx.beginPath();
@@ -1262,7 +1312,6 @@
         ctx.closePath();
         ctx.stroke();
       } else {
-        // Glowing ember veins
         ctx.strokeStyle = "rgba(254, 240, 138, 0.85)";
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -1275,13 +1324,11 @@
         ctx.stroke();
       }
 
-      // Specular crescent glint
       ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
       ctx.beginPath();
       ctx.ellipse(-2.1, -5.8, 1.3, 2.4, -0.35, 0, Math.PI * 2);
       ctx.fill();
 
-      // Glowing hatch cracks near completion
       if (prog > 0.75) {
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 1.1;
@@ -1311,7 +1358,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Interwoven twig strokes
       ctx.strokeStyle = "#d97706";
       ctx.lineWidth = 0.9;
       ctx.beginPath();
@@ -1336,7 +1382,6 @@
       ctx.arc(0, -1, ringR, -Math.PI / 2, endAng);
       ctx.stroke();
 
-      // Leading progress spark
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.arc(Math.cos(endAng) * ringR, -1 + Math.sin(endAng) * ringR, 1.8, 0, Math.PI * 2);
@@ -1355,10 +1400,12 @@
         ? scaleOverride
         : isRoosting
           ? clamp(rb.floorH / 18.5, 0.82, 1.05)
-          : 1.12;
+          : 1.16;
 
+    // Larger, more vibrant wings when moving out on ground/sky or attacking
+    const activeWing = isRoosting ? 1 : 1.32;
     const spread = clamp(bird.wingSpread ?? 0.5, 0, 1);
-    const flap = Math.sin(bird.wingPhase || t * 5) * (0.16 + spread * 0.52);
+    const flap = Math.sin(bird.wingPhase || t * 5) * (0.16 + spread * 0.54);
     const dir = bird.dir || 1;
     const tilt = bird.tilt || 0;
 
@@ -1375,20 +1422,18 @@
       // Color-shifting metallic plumage (silver/gold/copper), hooked beak,
       // long runner legs, luminous eyes, phosphorescent glow & NO shadow.
       // ================================================================
-      const shift = (Math.sin(t * 0.9) + 1) * 0.5; // 0..1 silver <-> gold-copper sheen
-      const sheenCol = shift > 0.65 ? "#fde047" : shift < 0.3 ? "#a7f3d0" : "#e2e8f0";
+      const shift = (Math.sin(t * 0.9) + 1) * 0.5;
+      const sheenCol = shift > 0.65 ? "#fde047" : shift < 0.3 ? "#67e8f9" : "#f1f5f9";
 
-      // Soft phosphorescent self-glow (explicitly no dark shadow)
-      const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, 15);
-      aura.addColorStop(0, "rgba(248, 250, 252, 0.36)");
-      aura.addColorStop(0.55, shift > 0.5 ? "rgba(250, 204, 21, 0.16)" : "rgba(148, 163, 184, 0.16)");
+      const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, isRoosting ? 15 : 19);
+      aura.addColorStop(0, "rgba(248, 250, 252, 0.42)");
+      aura.addColorStop(0.55, shift > 0.5 ? "rgba(250, 204, 21, 0.22)" : "rgba(103, 232, 249, 0.22)");
       aura.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.arc(0, 0, isRoosting ? 15 : 19, 0, Math.PI * 2);
       ctx.fill();
 
-      // Long desert-runner legs & sharp talons
       ctx.strokeStyle = "#cbd5e1";
       ctx.lineWidth = 1.25;
       const legY = isRoosting ? 8.2 : 6.4;
@@ -1401,20 +1446,26 @@
       ctx.lineTo(4.0, legY + 1.1);
       ctx.stroke();
 
-      // Far wing (mantled wide metallic spread)
-      const farW = ctx.createLinearGradient(0, -6, -15, 2);
-      farW.addColorStop(0, "#cbd5e1");
-      farW.addColorStop(1, "#475569");
+      // Far wing (vivid metallic silver-gold)
+      const farW = ctx.createLinearGradient(1, -8 * activeWing, -19 * activeWing, 2);
+      farW.addColorStop(0, "#ffffff");
+      farW.addColorStop(0.5, "#fde047");
+      farW.addColorStop(1, "#64748b");
       ctx.fillStyle = farW;
       ctx.beginPath();
       ctx.moveTo(1, -1);
-      ctx.quadraticCurveTo(-7, -9 - flap * 9, -15 - spread * 4, -4 - flap * 8);
-      ctx.quadraticCurveTo(-7, 1, 1, 0.5);
+      ctx.quadraticCurveTo(
+        -8 * activeWing,
+        (-10.5 - flap * 10) * activeWing,
+        (-18 - spread * 4) * activeWing,
+        (-4.5 - flap * 9) * activeWing
+      );
+      ctx.quadraticCurveTo(-8 * activeWing, 1.5, 1, 0.5);
       ctx.closePath();
       ctx.fill();
 
       // Metallic tail feathers
-      ctx.fillStyle = "#94a3b8";
+      ctx.fillStyle = "#cbd5e1";
       ctx.beginPath();
       ctx.moveTo(-6, 0.5);
       ctx.lineTo(-14, 2.6);
@@ -1425,7 +1476,7 @@
 
       // Sleek eagle/condor body
       const bodyG = ctx.createLinearGradient(-7, -4, 7, 5);
-      bodyG.addColorStop(0, "#f8fafc");
+      bodyG.addColorStop(0, "#ffffff");
       bodyG.addColorStop(0.55, sheenCol);
       bodyG.addColorStop(1, "#64748b");
       ctx.fillStyle = bodyG;
@@ -1433,24 +1484,30 @@
       ctx.ellipse(0, 0.8, 7.6, 4.5, -0.08, 0, Math.PI * 2);
       ctx.fill();
 
-      // Near wide-spread layered wing
-      const wg = ctx.createLinearGradient(1, -5, -18, 4);
+      // Near wide-spread layered wing with bright metallic feather tips
+      const wg = ctx.createLinearGradient(1.5, -7 * activeWing, -22 * activeWing, 5 * activeWing);
       wg.addColorStop(0, "#ffffff");
-      wg.addColorStop(0.45, sheenCol);
-      wg.addColorStop(1, "#475569");
+      wg.addColorStop(0.4, sheenCol);
+      wg.addColorStop(0.8, "#f59e0b");
+      wg.addColorStop(1, "#67e8f9");
       ctx.fillStyle = wg;
-      ctx.strokeStyle = "rgba(255,255,255,0.65)";
-      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = isRoosting ? 0.7 : 1.05;
       ctx.beginPath();
       ctx.moveTo(1.5, -0.4);
-      ctx.quadraticCurveTo(-8, -8.5 - flap * 11, -16.5 - spread * 4, -1 - flap * 9);
-      ctx.quadraticCurveTo(-9, 5.5, 1.2, 2.2);
+      ctx.quadraticCurveTo(
+        -9.5 * activeWing,
+        (-10 - flap * 12) * activeWing,
+        (-20.5 - spread * 4.5) * activeWing,
+        (-1.5 - flap * 10) * activeWing
+      );
+      ctx.quadraticCurveTo(-10 * activeWing, 6.8 * activeWing, 1.2, 2.2);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
       // Head & hooked eagle beak
-      ctx.fillStyle = "#f1f5f9";
+      ctx.fillStyle = "#f8fafc";
       ctx.beginPath();
       ctx.arc(6.5, -2.5, 3.6, 0, Math.PI * 2);
       ctx.fill();
@@ -1463,7 +1520,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Luminous glowing eye
       ctx.fillStyle = "#67e8f9";
       ctx.beginPath();
       ctx.arc(7.6, -3.0, 1.35, 0, Math.PI * 2);
@@ -1478,16 +1534,15 @@
       // Spotless pure snow-white dove/heron, slender regal neck,
       // calm poised silhouette, piercing luminous gaze.
       // ================================================================
-      const halo = ctx.createRadialGradient(5.5, -6, 1, 5.5, -6, 12);
-      halo.addColorStop(0, "rgba(254, 249, 195, 0.48)");
-      halo.addColorStop(0.6, "rgba(255, 255, 255, 0.16)");
+      const halo = ctx.createRadialGradient(5.5, -6, 1, 5.5, -6, isRoosting ? 12 : 16);
+      halo.addColorStop(0, "rgba(254, 249, 195, 0.55)");
+      halo.addColorStop(0.6, "rgba(255, 255, 255, 0.22)");
       halo.addColorStop(1, "rgba(255, 255, 255, 0)");
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(5.5, -6, 12, 0, Math.PI * 2);
+      ctx.arc(5.5, -6, isRoosting ? 12 : 16, 0, Math.PI * 2);
       ctx.fill();
 
-      // Delicate pale-gold legs when roosting
       if (isRoosting) {
         ctx.strokeStyle = "#fde68a";
         ctx.lineWidth = 1.05;
@@ -1499,7 +1554,6 @@
         ctx.stroke();
       }
 
-      // Pure white fan tail
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.moveTo(-5.5, 0.8);
@@ -1509,30 +1563,32 @@
       ctx.closePath();
       ctx.fill();
 
-      // Graceful snow-white wings (folded neatly when roosting, angelic sweep in flight)
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#e0f2fe";
-      ctx.lineWidth = 0.8;
+      // Radiant snow-white & golden-rimmed wing
+      const goldWingGrad = ctx.createLinearGradient(1, -6 * activeWing, -21 * activeWing, 5 * activeWing);
+      goldWingGrad.addColorStop(0, "#ffffff");
+      goldWingGrad.addColorStop(0.65, "#fef9c3");
+      goldWingGrad.addColorStop(1, "#fde047");
+      ctx.fillStyle = goldWingGrad;
+      ctx.strokeStyle = isRoosting ? "#e0f2fe" : "#fef08a";
+      ctx.lineWidth = isRoosting ? 0.8 : 1.1;
       ctx.beginPath();
       ctx.moveTo(1, -0.5);
       ctx.quadraticCurveTo(
-        -7,
-        isRoosting ? -4.2 : -10 - flap * 11,
-        isRoosting ? -11.5 : -17,
-        isRoosting ? 1.5 : -2.5 - flap * 9
+        -8 * activeWing,
+        isRoosting ? -4.2 : (-12 - flap * 12) * activeWing,
+        isRoosting ? -11.5 : -21 * activeWing,
+        isRoosting ? 1.5 : (-3 - flap * 10) * activeWing
       );
-      ctx.quadraticCurveTo(-6, 4.5, 1.5, 2.2);
+      ctx.quadraticCurveTo(-7.5 * activeWing, 6.2 * activeWing, 1.5, 2.2);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Spotless white body
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.ellipse(0, 1.1, 6.8, 4.1, -0.1, 0, Math.PI * 2);
       ctx.fill();
 
-      // Slender regal S-curved neck
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 3.1;
       ctx.beginPath();
@@ -1540,13 +1596,11 @@
       ctx.bezierCurveTo(6.6, -3.2, 5.2, -6.2, 6.8, -8.2);
       ctx.stroke();
 
-      // Head
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.arc(7.1, -8.6, 3.1, 0, Math.PI * 2);
       ctx.fill();
 
-      // Delicate golden beak
       ctx.fillStyle = "#f59e0b";
       ctx.beginPath();
       ctx.moveTo(9.8, -9.2);
@@ -1555,7 +1609,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Piercing expressive gaze (luminous sapphire-gold)
       ctx.fillStyle = "#0ea5e9";
       ctx.beginPath();
       ctx.arc(8.0, -8.9, 1.2, 0, Math.PI * 2);
@@ -1570,16 +1623,15 @@
       // Permanently airborne (legless), kaleidoscopic teal/emerald/burnt-orange/gold,
       // regal crest, dual-natured wing shimmer & flowing paradise tail plumes.
       // ================================================================
-      const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, 15);
-      aura.addColorStop(0, "rgba(103, 232, 249, 0.34)");
-      aura.addColorStop(0.55, "rgba(245, 158, 11, 0.16)");
+      const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, isRoosting ? 15 : 19);
+      aura.addColorStop(0, "rgba(103, 232, 249, 0.42)");
+      aura.addColorStop(0.55, "rgba(245, 158, 11, 0.24)");
       aura.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.arc(0, 0, isRoosting ? 15 : 19, 0, Math.PI * 2);
       ctx.fill();
 
-      // Dual flowing sinusoidal paradise tail plumes
       const wave1 = Math.sin(t * 4.5 + bird.wingPhase * 0.4) * 3.2;
       const wave2 = Math.cos(t * 4.0 + bird.wingPhase * 0.4) * 3.0;
 
@@ -1605,19 +1657,24 @@
       ctx.bezierCurveTo(-11, 4 + wave2, -16, -1 - wave2, -21, 3.5 + wave2 * 0.5);
       ctx.stroke();
 
-      // Far wing (warm burnt-orange & gold — dual-natured shimmer)
-      const farWing = ctx.createLinearGradient(0, -6, -15, 0);
-      farWing.addColorStop(0, "#fb923c");
-      farWing.addColorStop(1, "#fde047");
+      // Far wing (vibrant burnt-orange & solar gold)
+      const farWing = ctx.createLinearGradient(1, -8 * activeWing, -19 * activeWing, 1);
+      farWing.addColorStop(0, "#fde047");
+      farWing.addColorStop(0.55, "#fb923c");
+      farWing.addColorStop(1, "#ef4444");
       ctx.fillStyle = farWing;
       ctx.beginPath();
       ctx.moveTo(1, -1);
-      ctx.quadraticCurveTo(-6, -10 - flap * 9, -15, -4 - flap * 8);
-      ctx.quadraticCurveTo(-6, 0, 1, 0);
+      ctx.quadraticCurveTo(
+        -7.5 * activeWing,
+        (-11.5 - flap * 10) * activeWing,
+        -19 * activeWing,
+        (-4.5 - flap * 9) * activeWing
+      );
+      ctx.quadraticCurveTo(-7 * activeWing, 0.5, 1, 0);
       ctx.closePath();
       ctx.fill();
 
-      // Sleek airborne body (kaleidoscopic teal -> emerald -> gold)
       const bodyG = ctx.createLinearGradient(-6, -5, 7, 5);
       bodyG.addColorStop(0, "#38bdf8");
       bodyG.addColorStop(0.45, "#10b981");
@@ -1628,20 +1685,28 @@
       ctx.ellipse(0, 0.2, 7.6, 4.3, -0.08, 0, Math.PI * 2);
       ctx.fill();
 
-      // Near wing (celestial sky-cyan & emerald)
-      const nearWing = ctx.createLinearGradient(2, -4, -17, 3);
-      nearWing.addColorStop(0, "#a5f3fc");
-      nearWing.addColorStop(0.5, "#06b6d4");
-      nearWing.addColorStop(1, "#34d399");
+      // Near wing (vivid kaleidoscopic sky-cyan, emerald & gold rim)
+      const nearWing = ctx.createLinearGradient(2, -7 * activeWing, -22 * activeWing, 5 * activeWing);
+      nearWing.addColorStop(0, "#ffffff");
+      nearWing.addColorStop(0.35, "#38bdf8");
+      nearWing.addColorStop(0.75, "#10b981");
+      nearWing.addColorStop(1, "#fde047");
       ctx.fillStyle = nearWing;
+      ctx.strokeStyle = isRoosting ? "none" : "#a5f3fc";
+      ctx.lineWidth = isRoosting ? 0 : 1.0;
       ctx.beginPath();
       ctx.moveTo(1.2, -0.2);
-      ctx.quadraticCurveTo(-7, -8.5 - flap * 10, -16.5, -1 - flap * 9);
-      ctx.quadraticCurveTo(-8, 4.8, 1, 2);
+      ctx.quadraticCurveTo(
+        -8.5 * activeWing,
+        (-10 - flap * 11) * activeWing,
+        -21 * activeWing,
+        (-1.5 - flap * 10) * activeWing
+      );
+      ctx.quadraticCurveTo(-9.5 * activeWing, 6.2 * activeWing, 1, 2);
       ctx.closePath();
       ctx.fill();
+      if (!isRoosting) ctx.stroke();
 
-      // Regal Persian crest
       ctx.strokeStyle = "#fde047";
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -1653,7 +1718,6 @@
       ctx.arc(-0.5, -8.4, 1.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // Head & golden beak
       ctx.fillStyle = "#67e8f9";
       ctx.beginPath();
       ctx.arc(6.6, -2.6, 3.3, 0, Math.PI * 2);
@@ -1667,7 +1731,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Jewel-bright eye
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
       ctx.arc(7.5, -3.0, 1.0, 0, Math.PI * 2);
@@ -1684,16 +1747,15 @@
       // and crystal-bright sparkling eyes.
       // ================================================================
       const glowPulse = 0.9 + 0.1 * Math.sin(t * 4.2);
-      const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 17 * glowPulse);
-      aura.addColorStop(0, "rgba(254, 240, 138, 0.62)");
-      aura.addColorStop(0.5, "rgba(249, 115, 22, 0.28)");
+      const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, (isRoosting ? 17 : 21) * glowPulse);
+      aura.addColorStop(0, "rgba(254, 240, 138, 0.7)");
+      aura.addColorStop(0.5, "rgba(249, 115, 22, 0.34)");
       aura.addColorStop(1, "rgba(239, 68, 68, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, 0, 17 * glowPulse, 0, Math.PI * 2);
+      ctx.arc(0, 0, (isRoosting ? 17 : 21) * glowPulse, 0, Math.PI * 2);
       ctx.fill();
 
-      // Sweeping peacock tail feathers with glowing eye-spots
       const tailWave = Math.sin(t * 3.8 + bird.wingPhase * 0.35) * 2.8;
       const tailCoords = [
         { ex: -22, ey: -1.5 + tailWave },
@@ -1711,7 +1773,6 @@
         ctx.quadraticCurveTo(-13, 3 + tailWave * (i === 0 ? 1 : -0.6), tc.ex, tc.ey);
         ctx.stroke();
 
-        // Peacock glowing eye-spot
         ctx.fillStyle = "#fde047";
         ctx.beginPath();
         ctx.ellipse(tc.ex, tc.ey, 2.8, 2.0, 0, 0, Math.PI * 2);
@@ -1726,7 +1787,6 @@
         ctx.fill();
       });
 
-      // Radiant falcon/peacock body
       const fg = ctx.createLinearGradient(0, -6, 0, 6);
       fg.addColorStop(0, "#fef08a");
       fg.addColorStop(0.5, "#f97316");
@@ -1736,20 +1796,28 @@
       ctx.ellipse(0, 0.4, 7.8, 4.9, -0.06, 0, Math.PI * 2);
       ctx.fill();
 
-      // Living-light sweeping wing
-      const wingG = ctx.createLinearGradient(2, -5, -17, 3);
-      wingG.addColorStop(0, "#fef9c3");
-      wingG.addColorStop(0.45, "#fb923c");
-      wingG.addColorStop(1, "#dc2626");
+      // Living-light sweeping ember wing with golden-white tips
+      const wingG = ctx.createLinearGradient(2, -7 * activeWing, -22 * activeWing, 5 * activeWing);
+      wingG.addColorStop(0, "#ffffff");
+      wingG.addColorStop(0.32, "#fde047");
+      wingG.addColorStop(0.7, "#f97316");
+      wingG.addColorStop(1, "#ef4444");
       ctx.fillStyle = wingG;
+      ctx.strokeStyle = isRoosting ? "none" : "#fef08a";
+      ctx.lineWidth = isRoosting ? 0 : 1.05;
       ctx.beginPath();
       ctx.moveTo(1.5, -0.4);
-      ctx.quadraticCurveTo(-7.5, -9 - flap * 10.5, -16.5 - spread * 3, -2 - flap * 9);
-      ctx.quadraticCurveTo(-8, 5, 1.2, 2.2);
+      ctx.quadraticCurveTo(
+        -9 * activeWing,
+        (-10.5 - flap * 11.5) * activeWing,
+        (-20.5 - spread * 3.5) * activeWing,
+        (-2.5 - flap * 10) * activeWing
+      );
+      ctx.quadraticCurveTo(-9.5 * activeWing, 6.5 * activeWing, 1.2, 2.2);
       ctx.closePath();
       ctx.fill();
+      if (!isRoosting) ctx.stroke();
 
-      // Delicate 3-plume crown crest
       ctx.strokeStyle = "#fde047";
       ctx.lineWidth = 1.25;
       const crestTips = [
@@ -1768,7 +1836,6 @@
         ctx.fill();
       });
 
-      // Head & golden beak
       ctx.fillStyle = "#ffedd5";
       ctx.beginPath();
       ctx.arc(6.8, -2.6, 3.4, 0, Math.PI * 2);
@@ -1782,7 +1849,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Crystal-bright sparkling eye
       ctx.fillStyle = "#67e8f9";
       ctx.beginPath();
       ctx.arc(7.8, -3.0, 1.3, 0, Math.PI * 2);
@@ -1808,8 +1874,8 @@
       const p1 = bird.trail[i];
       const ratio = i / bird.trail.length;
       ctx.strokeStyle = spec.glow;
-      ctx.globalAlpha = ratio * 0.55 * alphaMult;
-      ctx.lineWidth = 1.2 + ratio * 3.4;
+      ctx.globalAlpha = ratio * 0.58 * alphaMult;
+      ctx.lineWidth = 1.3 + ratio * 3.6;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
       ctx.lineTo(p1.x, p1.y);
@@ -1882,12 +1948,11 @@
     ctx.restore();
   }
 
-  // 4. Add drawColossalFusionBird() and replace drawFusionOverlay(av):
   function drawColossalFusionBird(sov, t, scaleMult = 1) {
-    const flap = Math.sin(sov.wingPhase || t * 8) * 0.58;
+    const flap = Math.sin(sov.wingPhase || t * 8) * 0.62;
     const dir = sov.dir || 1;
-    const scale = 2.35 * scaleMult;
-    const shift = (Math.sin(t * 2.2) + 1) * 0.5;
+    const scale = 2.4 * scaleMult;
+    const shift = (Math.sin(t * 2.4) + 1) * 0.5;
 
     ctx.save();
     ctx.translate(sov.x, sov.y);
@@ -1896,93 +1961,109 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Radiant living-light + phosphorescent aura (Zhar-ptitsa + Alicanto, no shadow)
-    const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
-    aura.addColorStop(0, "rgba(255, 255, 255, 0.55)");
-    aura.addColorStop(0.35, "rgba(253, 224, 71, 0.36)");
-    aura.addColorStop(0.7, "rgba(103, 232, 249, 0.2)");
-    aura.addColorStop(1, "rgba(249, 115, 22, 0)");
+    // Vibrant living-light + phosphorescent aura (no shadow)
+    const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+    aura.addColorStop(0, "rgba(255, 255, 255, 0.68)");
+    aura.addColorStop(0.35, "rgba(253, 224, 71, 0.45)");
+    aura.addColorStop(0.7, "rgba(56, 189, 248, 0.28)");
+    aura.addColorStop(1, "rgba(239, 68, 68, 0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sweeping combined tail: Huma paradise ribbons + Zhar-ptitsa glowing eye-spots
-    const w1 = Math.sin(t * 5.2) * 3.2;
-    const w2 = Math.cos(t * 4.6) * 3.0;
+    // Rich, vibrant multi-plume tail: Huma paradise ribbons + Zhar-ptitsa glowing eye-spots
+    const w1 = Math.sin(t * 5.2) * 3.4;
+    const w2 = Math.cos(t * 4.6) * 3.2;
     const tailSpecs = [
-      { ex: -26, ey: -3.5 + w1, c0: "#38bdf8", c1: "#34d399", c2: "#fde047", eye: true },
-      { ex: -28, ey: 0.8 - w2 * 0.7, c0: "#ef4444", c1: "#f97316", c2: "#fde047", eye: true },
-      { ex: -24, ey: 4.8 + w2, c0: "#e2e8f0", c1: "#fbbf24", c2: "#67e8f9", eye: false },
+      { ex: -27, ey: -4.2 + w1, c0: "#0284c7", c1: "#10b981", c2: "#fde047", eye: true },
+      { ex: -29, ey: 0.4 - w2 * 0.75, c0: "#dc2626", c1: "#f97316", c2: "#fef08a", eye: true },
+      { ex: -26, ey: 4.8 + w2, c0: "#a855f7", c1: "#38bdf8", c2: "#fde047", eye: true },
+      { ex: -23, ey: 7.2 - w1 * 0.5, c0: "#f59e0b", c1: "#fb7185", c2: "#ffffff", eye: false },
     ];
     tailSpecs.forEach((ts) => {
       const tg = ctx.createLinearGradient(-5, 0, ts.ex, ts.ey);
       tg.addColorStop(0, ts.c0);
-      tg.addColorStop(0.55, ts.c1);
+      tg.addColorStop(0.5, ts.c1);
       tg.addColorStop(1, ts.c2);
       ctx.strokeStyle = tg;
-      ctx.lineWidth = 2.0;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(-5.5, 0.5);
       ctx.bezierCurveTo(-13, ts.ey * 0.4 + w1 * 0.4, -20, ts.ey * 0.9 - w2 * 0.3, ts.ex, ts.ey);
       ctx.stroke();
 
       if (ts.eye) {
-        ctx.fillStyle = "#fde047";
+        ctx.fillStyle = "#fef08a";
         ctx.beginPath();
-        ctx.ellipse(ts.ex, ts.ey, 2.7, 1.9, 0, 0, Math.PI * 2);
+        ctx.ellipse(ts.ex, ts.ey, 3.0, 2.1, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = "#ef4444";
         ctx.beginPath();
-        ctx.arc(ts.ex, ts.ey, 1.25, 0, Math.PI * 2);
+        ctx.arc(ts.ex, ts.ey, 1.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = "#67e8f9";
         ctx.beginPath();
-        ctx.arc(ts.ex + 0.2, ts.ey - 0.2, 0.6, 0, Math.PI * 2);
+        ctx.arc(ts.ex + 0.25, ts.ey - 0.25, 0.7, 0, Math.PI * 2);
         ctx.fill();
       }
     });
 
-    // Far colossal wing (Zhar-ptitsa living ember + Alicanto metallic gold)
-    const farG = ctx.createLinearGradient(1, -6, -18, 2);
-    farG.addColorStop(0, "#fef08a");
-    farG.addColorStop(0.5, "#f97316");
+    // Far colossal wing (vivid ember-crimson, solar gold & sapphire feather edge)
+    const farG = ctx.createLinearGradient(1, -7, -21, 3);
+    farG.addColorStop(0, "#ffffff");
+    farG.addColorStop(0.35, "#fde047");
+    farG.addColorStop(0.7, "#f97316");
     farG.addColorStop(1, "#dc2626");
     ctx.fillStyle = farG;
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 0.85;
     ctx.beginPath();
     ctx.moveTo(1.5, -1);
-    ctx.quadraticCurveTo(-8, -12 - flap * 11, -20, -5 - flap * 10);
-    ctx.quadraticCurveTo(-9, 1.5, 1, 0.5);
-    ctx.closePath();
-    ctx.fill();
-
-    // Legless airborne sovereign body (Huma + Caladrius snow-white chest + Alicanto sheen)
-    const bodyG = ctx.createLinearGradient(-8, -5, 8, 5);
-    bodyG.addColorStop(0, "#38bdf8");
-    bodyG.addColorStop(0.35, shift > 0.5 ? "#fde047" : "#e2e8f0");
-    bodyG.addColorStop(0.7, "#ffffff");
-    bodyG.addColorStop(1, "#fb923c");
-    ctx.fillStyle = bodyG;
-    ctx.beginPath();
-    ctx.ellipse(0, 0.4, 8.6, 4.8, -0.08, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Near colossal wing (Alicanto metallic sheen + Huma kaleidoscopic teal/emerald)
-    const nearG = ctx.createLinearGradient(2, -6, -20, 4);
-    nearG.addColorStop(0, "#ffffff");
-    nearG.addColorStop(0.3, "#a5f3fc");
-    nearG.addColorStop(0.65, "#10b981");
-    nearG.addColorStop(1, "#f59e0b");
-    ctx.fillStyle = nearG;
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
-    ctx.lineWidth = 0.75;
-    ctx.beginPath();
-    ctx.moveTo(2, -0.4);
-    ctx.quadraticCurveTo(-9, -11.5 - flap * 12.5, -21, -2 - flap * 11);
-    ctx.quadraticCurveTo(-10, 6.2, 1.6, 2.4);
+    ctx.quadraticCurveTo(-8.5, -13 - flap * 11.5, -21, -5.5 - flap * 10);
+    ctx.quadraticCurveTo(-9, 1.8, 1, 0.5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // Legless airborne sovereign body (Huma + Caladrius snow-white chest + Alicanto sheen)
+    const bodyG = ctx.createLinearGradient(-8, -5, 8, 5);
+    bodyG.addColorStop(0, "#06b6d4");
+    bodyG.addColorStop(0.35, shift > 0.5 ? "#fde047" : "#e2e8f0");
+    bodyG.addColorStop(0.7, "#ffffff");
+    bodyG.addColorStop(1, "#f97316");
+    ctx.fillStyle = bodyG;
+    ctx.beginPath();
+    ctx.ellipse(0, 0.4, 8.8, 4.9, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Near colossal wing with distinct vibrant feather layers & luminous tips
+    const nearG = ctx.createLinearGradient(2, -7, -22, 5);
+    nearG.addColorStop(0, "#ffffff");
+    nearG.addColorStop(0.28, "#67e8f9");
+    nearG.addColorStop(0.58, "#10b981");
+    nearG.addColorStop(0.84, "#f59e0b");
+    nearG.addColorStop(1, "#ef4444");
+    ctx.fillStyle = nearG;
+    ctx.strokeStyle = "#fef9c3";
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
+    ctx.moveTo(2, -0.4);
+    ctx.quadraticCurveTo(-9.5, -12.5 - flap * 13, -22, -2.5 - flap * 11.5);
+    ctx.quadraticCurveTo(-10.5, 6.8, 1.6, 2.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Individual vibrant feather barb accents along the colossal wing
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+    ctx.lineWidth = 0.85;
+    [-6, -11, -16].forEach((fx, idx) => {
+      ctx.beginPath();
+      ctx.moveTo(fx, -1.5 - flap * 4);
+      ctx.lineTo(fx - 3.5, 3.2 + idx * 0.6 - flap * 3);
+      ctx.stroke();
+    });
 
     // Caladrius spotless snow-white regal S-curved neck
     ctx.strokeStyle = "#ffffff";
@@ -1994,7 +2075,7 @@
 
     // Zhar-ptitsa 3-plume peacock crown crest
     ctx.strokeStyle = "#fde047";
-    ctx.lineWidth = 1.25;
+    ctx.lineWidth = 1.35;
     [
       [4.2, -13.0],
       [7.0, -14.2],
@@ -2006,7 +2087,7 @@
       ctx.stroke();
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(cx, cy, 1.05, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 1.15, 0, Math.PI * 2);
       ctx.fill();
     });
 
@@ -2040,7 +2121,7 @@
 
   function drawSovereignSerpentTrail(trail, frontSide) {
     if (!Array.isArray(trail) || trail.length < 2) return;
-    const cols = ["#f8fafc", "#fde047", "#67e8f9", "#fb923c"];
+    const cols = ["#ffffff", "#fde047", "#38bdf8", "#fb923c", "#34d399"];
     ctx.save();
     ctx.lineCap = "round";
     for (let i = 1; i < trail.length; i++) {
@@ -2050,8 +2131,8 @@
       if (isFront !== frontSide) continue;
       const ratio = i / trail.length;
       ctx.strokeStyle = cols[i % cols.length];
-      ctx.globalAlpha = ratio * (frontSide ? 0.72 : 0.36);
-      ctx.lineWidth = 2.5 + ratio * 7.5;
+      ctx.globalAlpha = ratio * (frontSide ? 0.78 : 0.4);
+      ctx.lineWidth = 2.6 + ratio * 7.8;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
       ctx.lineTo(p1.x, p1.y);
@@ -2081,14 +2162,12 @@
       const cx = fus.mergeCx;
       const cy = fus.mergeCy;
 
-      // Converging 4 birds shrinking smoothly into the fusion core
       const birdScale = lerp(1.18, 0.35, p * p);
       av.birds.forEach((b) => {
         drawBirdTrailRibbon(b, 1.0);
         drawSingleMythicalBird(b, av.clock, birdScale);
       });
 
-      // Growing prismatic transformation sphere
       ctx.save();
       const coreR = 8 + p * 34;
       const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, coreR);
@@ -2101,7 +2180,6 @@
       ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Silhouette of the colossal bird materializing in the last 35% of the 2.3s merge
       if (p > 0.65) {
         const emerge = (p - 0.65) / 0.35;
         ctx.globalAlpha = emerge;
@@ -2114,14 +2192,16 @@
     if (fus.phase === "wrapping") {
       const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
       const sov = fus.sovereign;
+      const zVal = sov.z ?? 0;
+      const depthScale = 1 + zVal * 0.14;
 
-      // 1. Far-side serpentine coil & bird (behind the Witch)
+      // 1. Far-side spiral ribbon & bird (behind the Witch when z < 0)
       drawSovereignSerpentTrail(sov.trail, false);
-      if ((sov.z ?? 0) < 0) {
-        drawColossalFusionBird(sov, av.clock, 0.92);
+      if (zVal < 0) {
+        drawColossalFusionBird(sov, av.clock, depthScale);
       }
 
-      // 2. Binding aura & 12s countdown ring around the Witch
+      // 2. Spiral binding aura & 12s progress ring around the Witch
       ctx.save();
       const pulse = 0.9 + 0.1 * Math.sin(av.clock * 8);
       const haloR = (42 - prog * 8) * pulse;
@@ -2147,10 +2227,10 @@
       ctx.stroke();
       ctx.restore();
 
-      // 3. Front-side serpentine coil & bird (in front of the Witch)
+      // 3. Front-side spiral ribbon & bird (in front of the Witch when z >= 0)
       drawSovereignSerpentTrail(sov.trail, true);
-      if ((sov.z ?? 0) >= 0) {
-        drawColossalFusionBird(sov, av.clock, 1.08);
+      if (zVal >= 0) {
+        drawColossalFusionBird(sov, av.clock, depthScale);
       }
     }
   }
