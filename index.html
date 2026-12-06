@@ -293,5 +293,74 @@
     }, 250);
   })();
 </script>
+  <script>
+  // Horizontal scroll on #top-hud and #bottom-bar via mouse wheel & scroll keys
+  (function () {
+    const bars = [
+      document.getElementById("top-hud"),
+      document.getElementById("bottom-bar"),
+      document.getElementById("burrow-tools"),
+    ].filter(Boolean);
+
+    let hoveredBar = null;
+
+    function getScrollableTarget(el) {
+      while (el && el !== document.body) {
+        if (bars.includes(el) && el.scrollWidth > el.clientWidth) return el;
+        el = el.parentElement;
+      }
+      return bars.find((b) => b.scrollWidth > b.clientWidth) || null;
+    }
+
+    bars.forEach((bar) => {
+      bar.addEventListener("pointerenter", () => {
+        hoveredBar = bar;
+      });
+      bar.addEventListener("pointerleave", (e) => {
+        if (hoveredBar === bar && !bar.contains(e.relatedTarget)) {
+          hoveredBar = null;
+        }
+      });
+
+      // Mouse wheel over the bar scrolls horizontally
+      bar.addEventListener(
+        "wheel",
+        (e) => {
+          const target = getScrollableTarget(bar);
+          if (!target) return;
+          const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+          if (delta !== 0) {
+            target.scrollLeft += delta;
+            e.preventDefault();
+          }
+        },
+        { passive: false }
+      );
+    });
+
+    // ArrowLeft / ArrowRight / Home / End scroll the hovered or focused bar horizontally
+    window.addEventListener("keydown", (e) => {
+      const active = document.activeElement;
+      const focusedBar = active ? getScrollableTarget(active) : null;
+      const target = focusedBar || (hoveredBar ? getScrollableTarget(hoveredBar) : null);
+      if (!target) return;
+
+      const step = 90;
+      if (e.key === "ArrowRight") {
+        target.scrollLeft += step;
+        e.preventDefault();
+      } else if (e.key === "ArrowLeft") {
+        target.scrollLeft -= step;
+        e.preventDefault();
+      } else if (e.key === "Home") {
+        target.scrollLeft = 0;
+        e.preventDefault();
+      } else if (e.key === "End") {
+        target.scrollLeft = target.scrollWidth;
+        e.preventDefault();
+      }
+    });
+  })();
+</script>
 </body>
 </html>
