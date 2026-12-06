@@ -1066,6 +1066,8 @@ function update(dt) {
   if (typeof updateLarders === "function") updateLarders(dt);
   if (typeof updateFairyBrotherSky === "function") updateFairyBrotherSky(dt);
   if (typeof updateBarnOwl === "function") updateBarnOwl(dt);
+  if (typeof updateBarnOwlTargeting === "function") updateBarnOwlTargeting(dt);
+  if (typeof updateMythicAvians === "function") updateMythicAvians(dt);
   if (typeof updatePrisms === "function") updatePrisms(dt);
     
   updateWitchCycle(dt);
@@ -1985,6 +1987,64 @@ function fireStructureArrowAtWitch(fromX, fromY, color = "#fde047") {
     trail: [],
     hit: false,
     hitWitch: true,
+  });
+}
+
+function fireStructureArrowAtOwl(fromX, fromY, color = "#fbbf24") {
+  const owl = typeof getActiveBarnOwl === "function" ? getActiveBarnOwl() : null;
+  if (!owl) return;
+  state.arrows = state.arrows || [];
+  state.arrows.push({
+    x: fromX,
+    y: fromY,
+    sx: fromX,
+    sy: fromY,
+    angle: 0,
+    pid: "owl",
+    species: "owl-hunter",
+    color,
+    tx: owl.x,
+    ty: owl.y,
+    delay: 0,
+    t: 0,
+    dur: 0.45,
+    arc: -24,
+    trail: [],
+    hit: false,
+    hitOwl: true,
+  });
+}
+
+function updateBarnOwlTargeting(dt) {
+  const owl = typeof getActiveBarnOwl === "function" ? getActiveBarnOwl() : null;
+  if (!owl) return;
+
+  const owlCol = Math.floor((owl.x - layout.gridLeft) / layout.tileW);
+
+  // Magical Trees target Barn Owl within 5 columns when not owl-locked or witch-locked
+  (state.trees || []).forEach((t) => {
+    if (!t || t.owlLocked || t.witchLocked) return;
+    if (t.magicPower !== undefined && t.magicPower <= 0) return;
+    const treeCol = Math.floor(t.x);
+    if (Math.abs(treeCol - owlCol) > 5) return;
+    t.owlCd = Math.max(0, (t.owlCd || 0) - dt);
+    if (t.owlCd <= 0) {
+      t.owlCd = 3.2;
+      fireStructureArrowAtOwl(layout.gridLeft + t.x * layout.tileW, layout.surfaceHeight - 54, "#c4b5fd");
+    }
+  });
+
+  // Stone Lookout Spires target Barn Owl within 12 columns when not owl-locked or witch-locked
+  (state.spires || []).forEach((s) => {
+    if (!s || s.owlLocked || s.witchLocked) return;
+    if (s.energy !== undefined && s.energy <= 0) return;
+    const spireCol = Math.floor(s.x);
+    if (Math.abs(spireCol - owlCol) > 12) return;
+    s.owlCd = Math.max(0, (s.owlCd || 0) - dt);
+    if (s.owlCd <= 0) {
+      s.owlCd = 3.5;
+      fireStructureArrowAtOwl(layout.gridLeft + s.x * layout.tileW, layout.surfaceHeight - 74, "#fbbf24");
+    }
   });
 }
 

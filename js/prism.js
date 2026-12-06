@@ -148,6 +148,20 @@ function updatePrisms(dt) {
     // Charge steadily up to the full interval
     p.charge = Math.min(PRISM_FIRE_INTERVAL, (p.charge ?? PRISM_FIRE_INTERVAL) + dt);
 
+    // Underground Prism spots active Barn Owl and shoos every 4.0s
+    p.owlShooCd = Math.max(0, (p.owlShooCd || 0) - dt);
+    const owl = typeof getActiveBarnOwl === "function" ? getActiveBarnOwl() : null;
+    if (owl && p.owlShooCd <= 0) {
+      p.owlShooCd = 4.0;
+      p.recoil = 1;
+      const px = layout.gridLeft + (p.c + 0.5) * layout.tileW;
+      const py = layout.gridTop + (p.r + 0.5) * layout.tileH;
+      fx.beams.push(_prismMakeBeam(px, py - 8 * u, owl.x, owl.y));
+      if (typeof shooBarnOwl === "function") {
+        shooBarnOwl(110, 1);
+      }
+    }
+
     if (witchTargetable && p.charge >= PRISM_FIRE_INTERVAL) {
       p.charge = 0;
       p.recoil = 1;

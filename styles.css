@@ -651,3 +651,10 @@
     line-height: 1.25 !important;
   }
 }
+
+.egg-pick-btn.active {
+  border-color: #fde047;
+  box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.55), 0 0 12px rgba(250, 204, 21, 0.35);
+  background: linear-gradient(180deg, rgba(120, 53, 15, 0.92), rgba(69, 26, 3, 0.96));
+  color: #fef08a;
+}

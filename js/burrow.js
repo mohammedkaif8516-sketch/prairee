@@ -1390,6 +1390,13 @@ if (witchEraBusy()) {
           a.tx = state.witchCycle.witch.x;
           a.ty = state.witchCycle.witch.y;
         }
+        if (a.hitOwl && typeof getActiveBarnOwl === 'function') {
+          const owlNow = getActiveBarnOwl();
+          if (owlNow) {
+            a.tx = owlNow.x;
+            a.ty = owlNow.y;
+          }
+        }
         if (a.hitPhoenix && state.phoenix) {
           a.tx = state.phoenix.x;
           a.ty = state.phoenix.y;
@@ -1398,6 +1405,7 @@ if (witchEraBusy()) {
           a.hit = true;
           spawnParticles(a.x, a.y, [a.color, '#ffffff'], a.scare ? 14 : 6, 0.7);
           if (a.hitWitch) damageWitch(1);
+          if (a.hitOwl && typeof damageBarnOwl === 'function') damageBarnOwl(1, a.x, a.y);
           if (a.hitPhoenix && typeof damagePhoenix === 'function') damagePhoenix(1);
           if (a.scare) {
             const pr = state.predators.find(p => p.id === a.pid);
@@ -1559,16 +1567,63 @@ if (witchEraBusy()) {
     }
 
     function fireStructureArrowAtWitch(fromX, fromY, color = '#fde047') {
-      const wc = state && state.witchCycle;
-      if (!wc || !wc.active || !wc.witch || wc.witch.hp <= 0) return;
-      state.arrows = state.arrows || [];
-      state.arrows.push({
-        x: fromX, y: fromY, sx: fromX, sy: fromY, angle: 0,
-        pid: 'witch', species: 'witch-hunter', color,
-        tx: wc.witch.x, ty: wc.witch.y,
-        delay: 0, t: 0, dur: 0.45,
-        arc: -28, trail: [], hit: false, hitWitch: true
-      });
+  const wc = state && state.witchCycle;
+  if (!wc || !wc.active || !wc.witch || wc.witch.hp <= 0) return;
+  state.arrows = state.arrows || [];
+  state.arrows.push({
+    x: fromX, y: fromY, sx: fromX, sy: fromY, angle: 0,
+    pid: 'witch', species: 'witch-hunter', color,
+    tx: wc.witch.x, ty: wc.witch.y,
+    delay: 0, t: 0, dur: 0.45,
+    arc: -28, trail: [], hit: false, hitWitch: true
+  });
+}
+
+function fireStructureArrowAtOwl(fromX, fromY, color = '#fbbf24') {
+  const owl = typeof getActiveBarnOwl === 'function' ? getActiveBarnOwl() : null;
+  if (!owl) return;
+  state.arrows = state.arrows || [];
+  state.arrows.push({
+    x: fromX, y: fromY, sx: fromX, sy: fromY, angle: 0,
+    pid: 'owl', species: 'owl-hunter', color,
+    tx: owl.x, ty: owl.y,
+    delay: 0, t: 0, dur: 0.45,
+    arc: -24, trail: [], hit: false, hitOwl: true
+  });
+}
+
+function updateBarnOwlTargeting(dt) {
+  const owl = typeof getActiveBarnOwl === 'function' ? getActiveBarnOwl() : null;
+  if (!owl) return;
+
+  const owlCol = Math.floor((owl.x - layout.gridLeft) / layout.tileW);
+
+  // Magical Trees target Barn Owl within 5 columns when not owl-locked or witch-locked
+  (state.trees || []).forEach((t) => {
+    if (!t || t.owlLocked || t.witchLocked) return;
+    if (t.magicPower !== undefined && t.magicPower <= 0) return;
+    const treeCol = Math.floor(t.x);
+    if (Math.abs(treeCol - owlCol) > TREE_RANGE_COLS) return;
+    t.owlCd = Math.max(0, (t.owlCd || 0) - dt);
+    if (t.owlCd <= 0) {
+      t.owlCd = 3.2;
+      fireStructureArrowAtOwl(layout.gridLeft + t.x * layout.tileW, layout.surfaceHeight - 54 * treeScale(), '#c4b5fd');
     }
+  });
+
+  // Stone Lookout Spires target Barn Owl within radar range when not owl-locked or witch-locked
+  (state.spires || []).forEach((s) => {
+    if (!s || s.owlLocked || s.witchLocked) return;
+    if (s.energy !== undefined && s.energy <= 0) return;
+    const spireCol = Math.floor(s.x);
+    const rangeCols = typeof getSpireRadarRangeCols === 'function' ? getSpireRadarRangeCols(s) : 12;
+    if (Math.abs(spireCol - owlCol) > rangeCols) return;
+    s.owlCd = Math.max(0, (s.owlCd || 0) - dt);
+    if (s.owlCd <= 0) {
+      s.owlCd = 3.5;
+      fireStructureArrowAtOwl(layout.gridLeft + s.x * layout.tileW, layout.surfaceHeight - 74 * treeScale(), '#fbbf24');
+    }
+  });
+}
 
     

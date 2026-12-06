@@ -184,6 +184,21 @@
       <button class="game-btn tool-btn" data-tool="talisman" title="Talisman Book (20🌾, 6🧱, key U): place in an empty dug tunnel to banish a Ghost Pup before it reaches a Nursery.">
         📕 Talisman ·20🌾 <span class="kh">U</span>
       </button>
+      <button id="btn-incubator" class="game-btn tool-btn" data-tool="incubator" title="Glowing Nest Incubator (max 4 in dug underground tunnels): holds 1 magical egg at a time.">
+        🪺 Incubator (0/4)
+      </button>
+      <button class="game-btn egg-pick-btn active" data-egg="silver" title="Select Silver Egg (20💎, 18s hatch → Alicanto vs Coyotes)">
+        🥈 Silver ·20💎
+      </button>
+      <button class="game-btn egg-pick-btn" data-egg="gold" title="Select Gold Egg (60💎, 36s hatch → Caladrius vs Crows)">
+        🥇 Gold ·60💎
+      </button>
+      <button class="game-btn egg-pick-btn" data-egg="diamond" title="Select Diamond Egg (80💎, 66s hatch → Huma vs Humans)">
+        💎 Diamond ·80💎
+      </button>
+      <button class="game-btn egg-pick-btn" data-egg="mythic" title="Select Mythic Egg (100💎, 120s hatch → Zhar-ptitsa vs Owls)">
+        🔥 Mythic ·100💎
+      </button>
       <button id="btn-tree" class="game-btn tool-btn hidden" data-tool="tree" title="Magical Tree (25🌾, 12🧱), max 2. Shoots predators within 5 columns & recharges from purple sky.">
         🌳 0/2 ·25🌾 <span class="kh">T</span>
       </button>
@@ -238,11 +253,11 @@
 <script src="js/ledger.js"></script>
 <script src="js/condenser.js"></script>
 <script src="js/fairy-brother-sky.js"></script>
-<script src="js/barn-owl.js"></script>
+<script src="js/mythic-avians.js"></script>
 <script src="js/sky-pill.js"></script>
 
 <script>
-  // Play-time display: reads state.time (seconds of unpaused play)
+  // Play-time display & Incubator / Egg selector sync
   (function () {
     function fmt(sec) {
       sec = Math.max(0, Math.floor(sec));
@@ -252,9 +267,28 @@
       const ss = String(s).padStart(2, "0");
       return h > 0 ? h + ":" + String(m).padStart(2, "0") + ":" + ss : m + ":" + ss;
     }
+
+    document.querySelectorAll(".egg-pick-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (btn.disabled) return;
+        const eggKey = btn.dataset.egg;
+        if (typeof setSelectedMagicalEgg === "function") setSelectedMagicalEgg(eggKey);
+        if (typeof syncEggButtonsUI === "function") syncEggButtonsUI();
+        if (typeof selectTool === "function") selectTool("incubator");
+      });
+    });
+
     setInterval(function () {
       const el = document.getElementById("hud-playtime");
       if (el && typeof state !== "undefined" && state) el.textContent = fmt(state.time);
+
+      if (typeof syncEggButtonsUI === "function") syncEggButtonsUI();
+
+      const incBtn = document.getElementById("btn-incubator");
+      if (incBtn && typeof state !== "undefined" && state) {
+        const count = (state.avianSystem && state.avianSystem.incubators) ? state.avianSystem.incubators.length : 0;
+        incBtn.textContent = `🪺 Incubator (${count}/4)`;
+      }
     }, 250);
   })();
 </script>

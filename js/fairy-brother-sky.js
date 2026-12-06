@@ -15,8 +15,18 @@
   const GIFT_DROP_INTERVAL = 3.0;
   const GIFT_LIFETIME_SEC = 18.0;
   const SCAN_SEC = 2.4;                // he "scans" for his sister first
-  const SNAKE_SPEED = 105;             // px/s while hunting
-  const SNAKE_RETREAT = 150;           // px/s heading back to the hole
+  // Serpent speeds are measured in TILES per second (not raw px) so the pace
+  // feels identical on phones and desktops, with a pixel floor so it never stalls.
+  const SNAKE_TILES_PER_SEC = 1.7;         // steady cruising speed underground
+  const SNAKE_RETREAT_TILES_PER_SEC = 2.3; // heading back to the hole
+  const SNAKE_DIVE_TILES_PER_SEC = 0.75;   // slow, steady descent into the ground
+  const SNAKE_DIVE_DEPTH_TILES = 1.2;      // depth over which the slow dive applies
+  const SNAKE_MIN_PX_PER_SEC = 24;
+  const SNAKE_ACCEL = 1.6;                 // speed easing (1/s) so it never jerks
+  function snakePx(tilesPerSec) {
+    const tw = (typeof layout !== "undefined" && layout.tileW) ? layout.tileW : 40;
+    return Math.max(SNAKE_MIN_PX_PER_SEC, tilesPerSec * tw);
+  }
   const TRAIL_LEN = 30;
   const MAX_FX = 110;
   const BRO_SCALE = 1.2;
@@ -375,12 +385,17 @@
         for (let i = 0; i < 12; i++) sr.trail.push({ x: sr.snakeX, y: groundY - i * 2 });
         sr.eliminated = 0;
         sr.targetPup = null;
+        sr.curSpeed = 0;
         if (typeof spawnParticles === "function") spawnParticles(sr.snakeX, groundY, ["#ef4444", "#111827", "#f87171"], 18, 0.85);
         if (typeof toast === "function") toast("🐍 Wand became a shadow-serpent and entered the ground!", 3200);
       }
     } else if (sr.phase === "hunting") {
       const hole = findEntryHoleCenter(sr.snakeX);
-      let goalX, goalY, speed = SNAKE_SPEED, retreat = false;
+      const tw = layout.tileW || 40;
+      const th = layout.tileH || tw;
+      // Cap the step so a laggy frame on a small/slow screen can't make it lurch.
+      const sdt = Math.min(dt, 0.05);
+      let goalX, goalY, speed = snakePx(SNAKE_TILES_PER_SEC), retreat = false;
 
       if (sr.targetPup && (sr.targetPup.dead || (typeof sr.targetPup.life === "number" && sr.targetPup.life <= 0) || sr.targetPup.y <= 1.0)) sr.targetPup = null;
       if (sr.eliminated < MAX_ELIMINATED_BY_SNAKE && !sr.targetPup) {
@@ -388,26 +403,44 @@
       }
 
       if (sr.eliminated >= MAX_ELIMINATED_BY_SNAKE || !sr.targetPup) {
-        retreat = true; goalX = hole.x; goalY = groundY; speed = SNAKE_RETREAT;
+        retreat = true; goalX = hole.x; goalY = groundY; speed = snakePx(SNAKE_RETREAT_TILES_PER_SEC);
       } else if (!sr.entered) {
         goalX = hole.x; goalY = groundY;
-        if (Math.abs(sr.snakeX - hole.x) < 10) sr.entered = true;
+        if (Math.abs(sr.snakeX - hole.x) < Math.max(10, tw * 0.25)) sr.entered = true;
       } else {
         goalX = layout.gridLeft + sr.targetPup.x * layout.tileW;
         goalY = layout.gridTop + sr.targetPup.y * layout.tileH;
       }
 
-      const dx = goalX - sr.snakeX, dy = goalY - sr.snakeY;
-      const dist = Math.hypot(dx, dy);
+      // Slow, steady dive: while still near the surface and the goal lies deeper,
+      // head straight down at a gentle constant pace instead of cutting a diagonal.
+      const diveLine = layout.surfaceHeight + SNAKE_DIVE_DEPTH_TILES * th;
+      let steerX = goalX, steerY = goalY, diving = false;
+      if (!retreat && sr.entered && sr.snakeY < diveLine && goalY > sr.snakeY + tw * 0.6) {
+        diving = true;
+        steerX = sr.snakeX + (goalX - sr.snakeX) * 0.12; // barely drift sideways while diving
+        steerY = Math.min(goalY, diveLine + th * 0.5);
+        speed = snakePx(SNAKE_DIVE_TILES_PER_SEC);
+      }
+
+      // Ease the actual speed toward the target speed (smooth start, smooth stop).
+      const reach = Math.max(16, tw * 0.35);
+      const dx = steerX - sr.snakeX, dy = steerY - sr.snakeY;
+      const dist = Math.hypot(goalX - sr.snakeX, goalY - sr.snakeY);
+      const steerDist = Math.hypot(dx, dy);
+      if (typeof sr.curSpeed !== "number") sr.curSpeed = 0;
+      const arrive = clamp(dist / (tw * 1.2), 0.45, 1); // slight slow-down on arrival
+      sr.curSpeed = lerp(sr.curSpeed, speed * (diving ? 1 : arrive), Math.min(1, sdt * SNAKE_ACCEL));
+
       const want = Math.atan2(dy, dx);
       const diff = Math.atan2(Math.sin(want - sr.ang), Math.cos(want - sr.ang));
-      const turnRate = dist < 48 ? 14.0 : 5.2;
-      sr.ang += diff * Math.min(1, dt * turnRate);
-      if (dist > 1) {
-        const step = Math.min(dist, speed * dt);
+      const turnRate = diving ? 2.4 : (dist < tw * 1.1 ? 7.5 : 3.2);
+      sr.ang += diff * Math.min(1, sdt * turnRate);
+      if (steerDist > 1) {
+        const step = Math.min(steerDist, sr.curSpeed * sdt);
         sr.snakeX += Math.cos(sr.ang) * step;
         sr.snakeY += Math.sin(sr.ang) * step;
-        if (dist <= step + 2) { sr.snakeX = goalX; sr.snakeY = goalY; }
+        if (!diving && dist <= step + 2) { sr.snakeX = goalX; sr.snakeY = goalY; }
       }
       const last = sr.trail[sr.trail.length - 1];
       if (!last || Math.hypot(sr.snakeX - last.x, sr.snakeY - last.y) > 4) {
@@ -448,8 +481,8 @@
       }
 
       if (retreat) {
-        if (dist < 16) { sr.phase = "wand_back"; sr.timer = 0; sr.wandX = hole.x; sr.wandY = groundY; sr.wandAng = 0; }
-      } else if (sr.entered && dist < 16) {
+        if (dist < reach) { sr.phase = "wand_back"; sr.timer = 0; sr.wandX = hole.x; sr.wandY = groundY; sr.wandAng = 0; }
+      } else if (sr.entered && !diving && dist < reach) {
         eliminatePup(sr.targetPup);
         sr.eliminated++; sr.targetPup = null;
       }

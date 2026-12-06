@@ -258,13 +258,17 @@
     // ============================================================================
     const SAVE_KEY = 'prairieWatchEndless_save_v1';
     const BEST_KEY = 'prairieWatchEndless_bestDay';
-    const TRANSIENT_KEYS = new Set(['popups', 'particles', 'sonarRings', 'airParticles', 'ambientMotes', 'hoverPos', 'rainDrops', 'drag', 'predators', 'lastAlarm', 'arrows', 'shoo', 'treeDrag', 'spireDrag', 'condenserDrag', 'sundialDrag', 'phoenix', 'goldBoxes', 'fairy', 'fairyStatueDrag', 'larderDrag', 'moonFx', 'tileLoad', 'witchCycle', 'goalsHtml','prismDrag','brotherSky','barnOwlCycle']);
+    const TRANSIENT_KEYS = new Set(['popups', 'particles', 'sonarRings', 'airParticles', 'ambientMotes', 'hoverPos', 'rainDrops', 'drag', 'predators', 'lastAlarm', 'arrows', 'shoo', 'treeDrag', 'spireDrag', 'condenserDrag', 'sundialDrag', 'phoenix', 'goldBoxes', 'fairy', 'fairyStatueDrag', 'larderDrag', 'moonFx', 'tileLoad', 'witchCycle', 'goalsHtml','prismDrag','brotherSky','barnOwlCycle','avianSystem']);
 
     function lsGet(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
     function lsSet(key, val) { try { window.localStorage.setItem(key, val); return true; } catch (e) { return false; } }
     function lsDel(key) { try { window.localStorage.removeItem(key); } catch (e) {} }
 
-    function clearSave() { lsDel(SAVE_KEY); }
+    function clearSave() {
+      lsDel(SAVE_KEY);
+      try { window.localStorage.removeItem("prairieWatch_avianSystem_v1"); } catch (e) {}
+      if (typeof syncEggButtonsUI === "function") syncEggButtonsUI();
+    }
 
     function saveGame() {
       if (!state || !state.running) return;
@@ -383,6 +387,7 @@ if (typeof data.townGoal === 'number' && data.townGoal > 0) TOWN_GOAL = data.tow
       } else {
         initGame();
       }
+      if (typeof restoreAvianState === "function") restoreAvianState();
       setInterval(saveGame, 2000);
       document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
       window.addEventListener('pagehide', saveGame);
