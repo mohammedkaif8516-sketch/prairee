@@ -7,9 +7,6 @@
   const FUSION_MERGE_SEC = 2.3;
   const FUSION_WRAP_SEC = 12.0;
   const MAX_MOTES = 96;
-  const WRAP_SPIN = 1.85;      // rad/sec -> ~3.5 slow loops in 12s
-const TRAIL_STEP = 0.03;     // seconds between serpent-body samples
-const TRAIL_MAX = 190;       // ~5.7s of body, about 1.7 coils visible
 
   const EGG_SPECS = {
     silver: {
@@ -673,7 +670,7 @@ const TRAIL_MAX = 190;       // ~5.7s of body, about 1.7 coils visible
         fus.phase = "wrapping";
         fus.timer = 0;
         fus.wrapAngle = 0;
-        fus.sovereign.trail = [];fus.trailAcc = 0;
+        fus.sovereign.trail = [];
         av.strikeFlashes.push({
           x: fus.mergeCx,
           y: fus.mergeCy,
@@ -689,65 +686,52 @@ const TRAIL_MAX = 190;       // ~5.7s of body, about 1.7 coils visible
         }
       }
     } else if (fus.phase === "wrapping") {
-  fus.timer += dt;
-  const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
-  const sov = fus.sovereign;
+      // 12-second serpentine wrap of the single colossal 4-in-1 bird around the Witch
+      fus.timer += dt;
+      const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
+      const coilTighten = 1 - prog * 0.26;
+      const angularSpd = 3.2 + prog * 2.2;
+      fus.wrapAngle += dt * angularSpd;
 
-  // Smooth entry from the merge point into the coil
-  const e = clamp(fus.timer / 1.4, 0, 1);
-  const ease = e * e * (3 - 2 * e);
+      const sov = fus.sovereign;
+      const rx = (46 + Math.sin(fus.timer * 2.2) * 5) * coilTighten;
+      const ry = (24 + Math.cos(fus.timer * 1.9) * 3.5) * coilTighten;
 
-  // Slow, steady spin around the Witch
-  fus.wrapAngle += dt * WRAP_SPIN;
-  const th = fus.wrapAngle;
+      const nx = wx + Math.cos(fus.wrapAngle) * rx;
+      const ny = wy + Math.sin(fus.wrapAngle * 2) * ry * 0.6 + Math.sin(fus.wrapAngle) * 9 * coilTighten;
+      const dx = nx - sov.x;
+      const dy = ny - sov.y;
 
-  const tighten = 1 - prog * 0.3;          // coil slowly squeezes tighter
-  const rx = 34 * tighten * ease;          // horizontal radius of the coil
-  const ry = 9 * tighten * ease;           // depth (front passes lower, back higher)
+      sov.dir = dx >= 0 ? 1 : -1;
+      sov.tilt = damp(sov.tilt || 0, clamp(dy * 0.06, -0.38, 0.38), 10, dt);
+      sov.x = nx;
+      sov.y = ny;
+      sov.z = Math.sin(fus.wrapAngle); // > 0 in front of Witch, < 0 behind Witch
+      sov.wingPhase += dt * (10 + prog * 4);
 
-  // Helix: climb up and down her body while circling
-  const yOff = -24 * (1 - ease) + Math.sin(fus.timer * 0.8) * 22 * ease;
+      sov.trail.push({ x: sov.x, y: sov.y, z: sov.z });
+      if (sov.trail.length > 36) sov.trail.shift();
 
-  const nx = wx + Math.cos(th) * rx;
-  const ny = wy + yOff + Math.sin(th) * ry;
-  const dx = nx - sov.x;
-  const dy = ny - sov.y;
+      if (Math.random() < dt * 16) {
+        const cols = ["#f8fafc", "#fef08a", "#67e8f9", "#fb923c"];
+        pushMote(
+          av,
+          sov.x + (Math.random() - 0.5) * 16,
+          sov.y + (Math.random() - 0.5) * 12,
+          (Math.random() - 0.5) * 22,
+          (Math.random() - 0.5) * 22,
+          cols[Math.floor(Math.random() * cols.length)],
+          2.0 + Math.random() * 1.4,
+          0.6,
+          "spark"
+        );
+      }
 
-  if (Math.abs(dx) > 0.05) sov.dir = dx >= 0 ? 1 : -1;
-  sov.tilt = damp(sov.tilt || 0, clamp(dy * 0.35, -0.38, 0.38), 8, dt);
-  sov.x = nx;
-  sov.y = ny;
-  sov.z = Math.sin(th);                    // > 0 in front of Witch, < 0 behind
-  sov.wingPhase += dt * (8 + prog * 3);
-
-  // Long serpent body, sampled by time so it's frame-rate independent
-  fus.trailAcc = (fus.trailAcc || 0) + dt;
-  while (fus.trailAcc >= TRAIL_STEP) {
-    fus.trailAcc -= TRAIL_STEP;
-    sov.trail.push({ x: sov.x, y: sov.y, z: sov.z });
-    if (sov.trail.length > TRAIL_MAX) sov.trail.shift();
-  }
-
-  if (Math.random() < dt * 16) {
-    const cols = ["#f8fafc", "#fef08a", "#67e8f9", "#fb923c"];
-    pushMote(
-      av,
-      sov.x + (Math.random() - 0.5) * 16,
-      sov.y + (Math.random() - 0.5) * 12,
-      (Math.random() - 0.5) * 22,
-      (Math.random() - 0.5) * 22,
-      cols[Math.floor(Math.random() * cols.length)],
-      2.0 + Math.random() * 1.4,
-      0.6,
-      "spark"
-    );
-  }
-
-  if (fus.timer >= fus.wrapDur) {
-    av.fusion = null;
-    finishWitchSkyByFusion();
-  }
-}
+      if (fus.timer >= fus.wrapDur) {
+        av.fusion = null;
+        finishWitchSkyByFusion();
+      }
+    }
   }
 
   function updateBirds(dt, av) {
