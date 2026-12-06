@@ -1065,8 +1065,9 @@ function update(dt) {
   if (typeof updateFairyAndStatue === "function") updateFairyAndStatue(dt);
   if (typeof updateLarders === "function") updateLarders(dt);
   if (typeof updateFairyBrotherSky === "function") updateFairyBrotherSky(dt);
+  if (typeof updateBarnOwl === "function") updateBarnOwl(dt);
   if (typeof updatePrisms === "function") updatePrisms(dt);
-  
+    
   updateWitchCycle(dt);
 
   // 9. Game Over Checks
@@ -2573,17 +2574,17 @@ w.phase += wdt * 2.6;
   // ---- Structures outside the Witch's range shoot at her (only once she's on screen) ----
   if (w.entryT >= 0.5) {
     (state.trees || []).forEach((t) => {
-      if (t.witchLocked) return;
+      if (t.witchLocked || t.owlLocked) return;
       const tx = layout.gridLeft + t.x * layout.tileW;
       if (isWitchSuppressingStructure(tx)) return;
       t.witchCd = Math.max(0, (t.witchCd || 0) - dt);
-      if (t.witchCd <= 0 && (t.magicPower === undefined || t.magicPower > 0)) {
+      if (t.witchCd <= 0 && (t.magicPower === undefined || s.magicPower > 0)) {
         t.witchCd = 2.4;
         fireStructureArrowAtWitch(tx, layout.surfaceHeight - 54, "#c4b5fd");
       }
     });
     (state.spires || []).forEach((s) => {
-      if (s.witchLocked) return;
+      if (s.witchLocked || s.owlLocked) return;
       const sx = layout.gridLeft + s.x * layout.tileW;
       if (isWitchSuppressingStructure(sx)) return;
       s.witchCd = Math.max(0, (s.witchCd || 0) - dt);
