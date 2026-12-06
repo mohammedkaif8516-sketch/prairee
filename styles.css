@@ -658,3 +658,58 @@
   background: linear-gradient(180deg, rgba(120, 53, 15, 0.92), rgba(69, 26, 3, 0.96));
   color: #fef08a;
 }
+
+#top-hud,
+#bottom-bar,
+#burrow-tools {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+#top-hud .hud-group,
+#bottom-bar .toolbar-cluster {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+#top-hud .game-btn,
+#bottom-bar .game-btn,
+#burrow-tools .game-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+#top-hud,
+#bottom-bar {
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  scrollbar-width: thin !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+#top-hud > .hud-group:first-child,
+#burrow-tools {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  scrollbar-width: thin !important;
+}
+
+#top-hud > .hud-group:last-child,
+#bottom-bar > .toolbar-cluster:last-child {
+  flex: 0 0 auto !important;
+}
+
+#top-hud .game-btn,
+#bottom-bar .game-btn,
+#burrow-tools .game-btn,
+.stat-pill,
+.meter-box,
+.weather-pill {
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+}
