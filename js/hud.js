@@ -1,4 +1,4 @@
-    // ============================================================================
+// ============================================================================
     // 7. HUD & OBJECTIVES UI UPDATES
     // ============================================================================
     function setText(id, val) {
@@ -21,7 +21,7 @@
       const treeBtn = document.getElementById('btn-tree');
       if (treeBtn) {
         treeBtn.classList.toggle('hidden', !state.treeUnlocked);
-        const label = `🌳 ${(state.trees || []).length}/${getMaxTrees()} ·${TREE_COST.food}🌾 `;
+        const label = `🌳 Tree ${(state.trees || []).length}/${getMaxTrees()} ·${TREE_COST.food}🌾 `;
         if (treeBtn.dataset.label !== label) {
           treeBtn.dataset.label = label;
           treeBtn.innerHTML = `${label}<span class="kh">T</span>`;
@@ -30,7 +30,7 @@
       const spireBtn = document.getElementById('btn-spire');
       if (spireBtn) {
         spireBtn.classList.toggle('hidden', !state.spireUnlocked);
-        const sLabel = `🗼 ${(state.spires || []).length}/${MAX_SPIRES} ·${SPIRE_COST.food}🌾 `;
+        const sLabel = `🗼 Spire ${(state.spires || []).length}/${MAX_SPIRES} ·${SPIRE_COST.food}🌾 `;
         if (spireBtn.dataset.label !== sLabel) {
           spireBtn.dataset.label = sLabel;
           spireBtn.innerHTML = `${sLabel}<span class="kh">R</span>`;
@@ -38,7 +38,7 @@
       }
       const condBtn = document.getElementById('btn-condenser');
       if (condBtn) {
-        const cLabel = `🔭 ${(state.condensers || []).length}/${MAX_CONDENSERS} ·${CONDENSER_COST.food}🌾 `;
+        const cLabel = `🔭 Condenser ${(state.condensers || []).length}/${MAX_CONDENSERS} ·${CONDENSER_COST.food}🌾 `;
         if (condBtn.dataset.label !== cLabel) {
           condBtn.dataset.label = cLabel;
           condBtn.innerHTML = `${cLabel}<span class="kh">Y</span>`;
@@ -46,7 +46,7 @@
       }
       const dialBtn = document.getElementById('btn-sundial');
       if (dialBtn && typeof MAX_SUNDIALS !== 'undefined') {
-        const dLabel = `☀️ ${(state.sundials || []).length}/${MAX_SUNDIALS} ·${SUNDIAL_COST.food}🌾 `;
+        const dLabel = `☀️ Sun-Dial ${(state.sundials || []).length}/${MAX_SUNDIALS} ·${SUNDIAL_COST.food}🌾 `;
         if (dialBtn.dataset.label !== dLabel) {
           dialBtn.dataset.label = dLabel;
           dialBtn.innerHTML = `${dLabel}<span class="kh">X</span>`;
@@ -170,4 +170,3 @@
       const html = `<div class="lvl-head">LEVEL ${state.level} · ${L.title}</div><div class="lvl-bar"><i style="width:${(done / L.goals.length) * 100}%"></i></div>${rows}<div class="lvl-foot">🎁 Reward: +${nextXp} XP · +${nextGold} 🪙${diaReward}</div>`;
       if (html !== state.goalsHtml) { state.goalsHtml = html; list.innerHTML = html; }
     }
-

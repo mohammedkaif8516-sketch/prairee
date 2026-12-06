@@ -148,7 +148,7 @@
   </main>
 
   <!-- BOTTOM ACTION & ALARM TOOLBAR -->
-  <footer id="bottom-bar">
+ <footer id="bottom-bar">
     <!-- Burrow Tools -->
     <div id="burrow-tools" class="toolbar-cluster">
       <button class="game-btn tool-btn active" data-tool="dig" title="Dig dirt, chew tall grass, or click a Lv.1–2 vent during a storm to Mud-Plug it (Q)">
@@ -172,17 +172,20 @@
       <button class="game-btn tool-btn" data-tool="moss" title="Bioluminescent Moss Chamber (16🌾, 6🧱, 4💎, rows 1–3, away from Toilets). Slows O₂ drain by 35% & trickles +1.5 O₂/s even when plugged or all holes are Lv.3.">
         🌿 Moss ·16🌾·4💎 <span class="kh">Z</span>
       </button>
-<button id="btn-larder" class="game-btn tool-btn" data-tool="larder" title="Larder (28🪙, 14🧱).">
-  🍯 <span id="cost-larder">28🪙</span> <span class="kh">L</span>
-</button>
-<button id="btn-prism" class="game-btn tool-btn" data-tool="prism" title="Prism-Shard Piercer (10💎, 150🪙), max 1. Must be built on the 3m bottom row. Fires a piercing crystal arrow at the Witch every 8.5s.">
-  💎 <span id="cost-prism">10💎·150🪙</span> <span class="kh">Q</span>
-</button>
+      <button id="btn-larder" class="game-btn tool-btn" data-tool="larder" title="Larder (28🪙, 14🧱).">
+        🍯 Larder ·<span id="cost-larder">28🪙</span> <span class="kh">L</span>
+      </button>
+      <button id="btn-prism" class="game-btn tool-btn" data-tool="prism" title="Prism-Shard Piercer (10💎, 150🪙), max 1. Must be built on the 3m bottom row. Fires a piercing crystal arrow at the Witch every 8.5s.">
+        💎 Prism ·<span id="cost-prism">10💎·150🪙</span> <span class="kh">Q</span>
+      </button>
       <button id="btn-sundial" class="game-btn tool-btn" data-tool="sundial" title="Sun-Dial Beacon (120🌾, 25🧱), max 1. Generates +3🌾/15s & +10% forager speed by day; shields pups (1.5 cols) & slows flooding in storms.">
-        ☀️ 0/1 ·120🌾 <span class="kh">X</span>
+        ☀️ Sun-Dial 0/1 ·120🌾 <span class="kh">X</span>
       </button>
       <button class="game-btn tool-btn" data-tool="talisman" title="Talisman Book (20🌾, 6🧱, key U): place in an empty dug tunnel to banish a Ghost Pup before it reaches a Nursery.">
         📕 Talisman ·20🌾 <span class="kh">U</span>
+      </button>
+      <button id="btn-roost-tree" class="game-btn tool-btn" data-tool="roostTree" title="Plant Mythic Roost Tree with 4 branches (100💎). Without it, hatched birds sit idle underground and do not attack.">
+        🌳 Roost Tree ·100💎
       </button>
       <button id="btn-incubator" class="game-btn tool-btn" data-tool="incubator" title="Glowing Nest Incubator (max 4 in dug underground tunnels): holds 1 magical egg at a time.">
         🪺 Incubator (0/4)
@@ -200,16 +203,16 @@
         🔥 Mythic ·100💎
       </button>
       <button id="btn-tree" class="game-btn tool-btn hidden" data-tool="tree" title="Magical Tree (25🌾, 12🧱), max 2. Shoots predators within 5 columns & recharges from purple sky.">
-        🌳 0/2 ·25🌾 <span class="kh">T</span>
+        🌳 Tree 0/2 ·25🌾 <span class="kh">T</span>
       </button>
       <button id="btn-spire" class="game-btn tool-btn hidden" data-tool="spire" title="Stone Lookout Spire (1000🌾, 50🧱), max 1. Auto-alarms predators in radar range; recharges during purple sky only inside a tree dome.">
-        🗼 0/1 ·1000🌾 <span class="kh">R</span>
+        🗼 Spire 0/1 ·1000🌾 <span class="kh">R</span>
       </button>
-<button id="btn-condenser" class="game-btn tool-btn" data-tool="condenser" title="Starlight Condenser (150🌾, 35🧱), max 1. Condenses +2💎 per night and +3💎 inside a Purple Dome (pauses during storms).">
-  🔭 0/1 ·150🌾 <span class="kh">Y</span>
-</button>
+      <button id="btn-condenser" class="game-btn tool-btn" data-tool="condenser" title="Starlight Condenser (150🌾, 35🧱), max 1. Condenses +2💎 per night and +3💎 inside a Purple Dome (pauses during storms).">
+        🔭 Condenser 0/1 ·150🌾 <span class="kh">Y</span>
+      </button>
       <button id="btn-digger" class="game-btn" title="Auto-Diggers (max 2). Click to cycle 0 → 1 → 2 diggers.">
-        👷 <span id="hud-diggers">0</span>/2 <span class="kh">J</span>
+        👷 Diggers <span id="hud-diggers">0</span>/2 <span class="kh">J</span>
       </button>
     </div>
 
