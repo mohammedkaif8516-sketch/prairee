@@ -8,11 +8,32 @@
     diamonds: { icon: "💎", name: "Diamonds" },
   };
   const TOOL_LABEL = {
-    nursery: "🪺 Nursery built", toilet: "🚽 Toilet built",
+    nursery: "🪺 Nursery built",
+    toilet: "🚽 Toilet built",
     prism: "💎 Prism-Shard Piercer built",
-    hospital: "🏥 Hospital built", talisman: "📕 Talisman Book", tree: "🌳 Magical Tree",
-    spire: "🗼 Stone Lookout Spire", condenser: "🔭 Starlight Condenser", sundial: "☀️ Sun-Dial Beacon", moss: "🌿 Moss Chamber built", larder: "🍯 Gilded Larder built", pack: "⛰️ Packing mounds", flatten: "🧹 Flattening mounds",
+    hospital: "🏥 Hospital built",
+    talisman: "📕 Talisman Book",
+    roostTree: "🌳 Mythic Roost Tree planted",
+    incubator: "🪺 Nest Incubator & Egg",
+    eggSilver: "🥈 Silver Egg (Alicanto)",
+    eggGold: "🥇 Gold Egg (Caladrius)",
+    eggDiamond: "💎 Diamond Egg (Huma)",
+    eggMythic: "🔥 Mythic Egg (Zhar-ptitsa)",
+    tree: "🌳 Magical Tree",
+    spire: "🗼 Stone Lookout Spire",
+    condenser: "🔭 Starlight Condenser",
+    sundial: "☀️ Sun-Dial Beacon",
+    moss: "🌿 Moss Chamber built",
+    larder: "🍯 Gilded Larder built",
+    pack: "⛰️ Packing mounds",
+    flatten: "🧹 Flattening mounds",
     dig: "⛏️ Dig tool",
+  };
+  const EGG_REASON = {
+    silver: TOOL_LABEL.eggSilver,
+    gold: TOOL_LABEL.eggGold,
+    diamond: TOOL_LABEL.eggDiamond,
+    mythic: TOOL_LABEL.eggMythic,
   };
   const fresh = () => ({ totals: { food: {}, dirt: {}, gold: {}, diamonds: {} }, log: [] });
   let L = fresh(), tracked = null, pending = [], lastBirths = 0, dirty = false, tab = "food", smallBuf = {};
@@ -25,6 +46,8 @@
         const remap = {
           "Other (placeLarderAt)": TOOL_LABEL.larder,
           "Other (updateLarders)": "🍯 Gilded Larder feeding",
+          "Other (plantRoostTreeAt)": TOOL_LABEL.roostTree,
+          "Other (placeIncubatorAndEgg)": TOOL_LABEL.incubator,
         };
         let changed = false;
         L.log.forEach((e) => {
@@ -50,11 +73,13 @@
       }
     } catch (e) {}
   }
+
   function save() {
     if (!dirty) return;
     dirty = false;
     try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) {}
   }
+
   const fmtT = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
   const fmtN = (n) => (n >= 10 ? String(Math.round(n)) : n.toFixed(1).replace(/\.0$/, ""));
 
@@ -82,6 +107,7 @@
       if (/fairy\.js/i.test(ln)) return "installFairyInput";
       if (/larder\.js/i.test(ln)) return "placeLarderAt";
       if (/prism\.js/i.test(ln)) return "placePrismAt";
+      if (/mythic-avians\.js/i.test(ln)) return "placeIncubatorAndEgg";
     }
     return "";
   }
@@ -96,6 +122,11 @@
     else if (/placeSundialAt/i.test(name)) reason = TOOL_LABEL.sundial;
     else if (/placeLarderAt/i.test(name)) reason = TOOL_LABEL.larder;
     else if (/placePrismAt/i.test(name)) reason = TOOL_LABEL.prism;
+    else if (/plantRoostTreeAt/i.test(name)) reason = TOOL_LABEL.roostTree;
+    else if (/placeIncubatorAndEgg/i.test(name)) {
+      const eggKey = state && state.avianSystem && state.avianSystem.selectedEggType;
+      reason = EGG_REASON[eggKey] || TOOL_LABEL.incubator;
+    }
     else if (/updateLarders/i.test(name)) {
       const rapid = (state.larders || []).some((l) => (l.activeSec || 0) >= 75);
       reason = rapid ? "🍯 Gilded Larder (rapid drain ⚡)" : "🍯 Gilded Larder feeding";
@@ -119,7 +150,7 @@
       let r;
       if (p.res === "food") {
         if (nb > 0 && Math.abs(p.amt - cc(6)) < 0.01) { nb--; r = "🪺 Pup births (Nursery)"; }
-else if (state.healOrder && Math.abs(p.amt - cc(4)) < 0.01) r = "🏥 Hospital healing (" + cc(4) + "🌾/pup)";
+        else if (state.healOrder && Math.abs(p.amt - cc(4)) < 0.01) r = "🏥 Hospital healing (" + cc(4) + "🌾/pup)";
         else if (p.amt < 1) r = "🍽️ Starving sealed pups";
         else r = "🐹 Colony eating (every 18s)";
       } else r = "Other (simulation)";
@@ -170,6 +201,7 @@ else if (state.healOrder && Math.abs(p.amt - cc(4)) < 0.01) r = "🏥 Hospital h
     });
     setInterval(() => { if (ov.style.display === "flex") render(); }, 1000);
   }
+
   function render() {
     const card = document.getElementById("ledger-card");
     if (!card) return;
@@ -199,3 +231,5 @@ else if (state.healOrder && Math.abs(p.amt - cc(4)) < 0.01) r = "🏥 Hospital h
     save();
   }, 200);
 })();
+
+    
