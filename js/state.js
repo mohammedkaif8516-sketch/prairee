@@ -46,7 +46,7 @@ function witchHandPositions(w) {
     { x: w.x + d * 10, y: w.y - 8 - 11 * raise + bob },
   ];
 }
-const WITCH_MAX_HP = 15;
+const WITCH_MAX_HP = 35;
 const WITCH_RANGE_COLS = 3; // 3 cols left & 3 cols right
 const MAX_GHOST_PUPS = 4;
 const TALISMAN_COST = { food: cc(20), dirt: cc(6) };

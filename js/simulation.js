@@ -2638,7 +2638,7 @@ w.phase += wdt * 2.6;
       const tx = layout.gridLeft + t.x * layout.tileW;
       if (isWitchSuppressingStructure(tx)) return;
       t.witchCd = Math.max(0, (t.witchCd || 0) - dt);
-      if (t.witchCd <= 0 && (t.magicPower === undefined || s.magicPower > 0)) {
+      if (t.witchCd <= 0 && (t.magicPower === undefined || t.magicPower > 0)) {
         t.witchCd = 2.4;
         fireStructureArrowAtWitch(tx, layout.surfaceHeight - 54, "#c4b5fd");
       }

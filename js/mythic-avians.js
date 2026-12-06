@@ -25,7 +25,7 @@
       birdName: "Caladrius",
       costDiamonds: 60,
       hatchSec: 36,
-      targetSpecies: "crow",
+      targetSpecies: "hawk",
       floor: 1,
       shellFill: "#facc15",
       shellStroke: "#ca8a04",
@@ -83,13 +83,40 @@
 
   function getRoostBounds() {
     const av = ensureAvianState();
-    const col = clamp(av ? av.roostCol : 2, 0, COLS - 2);
-    const x = layout.gridLeft + (col + 0.5) * layout.tileW;
+    const col = clamp(av ? av.roostCol : 2, 0, COLS - 1);
+    const draggingPx = av && av.roostDrag ? av.roostDrag.px : null;
+    const x = typeof draggingPx === "number"
+      ? draggingPx
+      : layout.gridLeft + (col + 0.5) * layout.tileW;
     const baseY = layout.surfaceHeight - 2;
     const floorH = Math.max(14, Math.min(20, layout.tileH * 0.44));
     const totalH = floorH * 4;
     const width = Math.max(44, layout.tileW * 1.45);
-    return { x, baseY, floorH, totalH, width };
+    return { x, baseY, floorH, totalH, width, col };
+  }
+
+  function roostValidCol(col) {
+    if (col < 0 || col >= COLS) return "Out of bounds";
+    if (state.grid && state.grid[0] && state.grid[0][col] === 1) {
+      return "Cannot place roost over a burrow hole";
+    }
+    if (Array.isArray(state.entrances) && state.entrances.some((e) => Math.abs(e.col - col) <= 1)) {
+      return "Keep at least 2 cols from burrow holes";
+    }
+    const center = col + 0.5;
+    if (Array.isArray(state.trees) && state.trees.some((t) => Math.abs(t.x - center) < 1.8)) {
+      return "Too close to a Magical Tree";
+    }
+    if (Array.isArray(state.spires) && state.spires.some((s) => Math.abs(s.x - center) < 1.8)) {
+      return "Too close to a Lookout Spire";
+    }
+    if (Array.isArray(state.condensers) && state.condensers.some((c) => Math.abs(c.x - center) < 1.6)) {
+      return "Too close to Starlight Condenser";
+    }
+    if (Array.isArray(state.sundials) && state.sundials.some((d) => Math.abs(d.x - center) < 1.6)) {
+      return "Too close to Sun-Dial Beacon";
+    }
+    return null;
   }
 
   function getFloorAnchor(floorIndex) {
@@ -226,14 +253,14 @@
 
   function findTargetForBird(bird) {
     if (!bird || !state) return null;
-    if (bird.targetSpecies === "coyote") {
+    const targetKind = (EGG_SPECS[bird.type] && EGG_SPECS[bird.type].targetSpecies) || bird.targetSpecies;
+    if (targetKind === "coyote") {
       return (state.predators || []).find((p) => p && !p.scared && p.species === "coyote") || null;
     }
-    if (bird.targetSpecies === "crow") {
-      // Supports either "crow" predator species or an active crow-like flock if present
-      return (state.predators || []).find((p) => p && !p.scared && p.species === "crow") || null;
+    if (targetKind === "hawk") {
+      return (state.predators || []).find((p) => p && !p.scared && p.species === "hawk") || null;
     }
-    if (bird.targetSpecies === "human") {
+    if (targetKind === "human") {
       return (state.predators || []).find((p) => p && !p.scared && p.species === "human") || null;
     }
     if (bird.targetSpecies === "owl") {
@@ -454,15 +481,19 @@
       }
 
       bird.status = "attacking";
+      const targetKind = (EGG_SPECS[bird.type] && EGG_SPECS[bird.type].targetSpecies) || bird.targetSpecies;
       const tx = target.x;
-      const ty = target.y ?? layout.surfaceHeight - 16;
+      const ty =
+        targetKind === "hawk" || targetKind === "owl"
+          ? (typeof target.y === "number" ? target.y : layout.surfaceHeight * 0.28)
+          : layout.surfaceHeight - 14;
       const dx = tx - bird.x;
       const dy = ty - bird.y;
       const dist = Math.hypot(dx, dy);
       if (Math.abs(dx) > 2) bird.dir = dx >= 0 ? 1 : -1;
 
-      if (dist > 14) {
-        const step = Math.min(dist, 125 * dt);
+      if (dist > 18) {
+        const step = Math.min(dist, 165 * dt);
         bird.x += (dx / dist) * step;
         bird.y += (dy / dist) * step;
       } else if (bird.attackCd <= 0) {
@@ -486,12 +517,25 @@
 
   // ---------- Drawing: 4-Floor Bird Roost ----------
   function drawFourFloorRoost() {
+    const av = ensureAvianState();
+    const dragging = !!(av && av.roostDrag);
     const rb = getRoostBounds();
     const { x, baseY, floorH, totalH, width } = rb;
     const left = x - width * 0.5;
     const top = baseY - totalH;
 
     ctx.save();
+    if (dragging) {
+      ctx.globalAlpha = 0.85;
+      const hoverCol = clamp(Math.floor((x - layout.gridLeft) / layout.tileW), 0, COLS - 1);
+      const valid = !roostValidCol(hoverCol);
+      const snapX = layout.gridLeft + (hoverCol + 0.5) * layout.tileW;
+      ctx.strokeStyle = valid ? "rgba(110, 231, 183, 0.85)" : "rgba(248, 113, 113, 0.85)";
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(snapX - width * 0.5, top, width, totalH);
+      ctx.setLineDash([]);
+    }
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
@@ -830,6 +874,9 @@
       av.birds = (Array.isArray(parsed.birds) ? parsed.birds : []).filter((b) => {
         if (!b || !EGG_SPECS[b.type] || seenTypes.has(b.type)) return false;
         seenTypes.add(b.type);
+        b.targetSpecies = EGG_SPECS[b.type].targetSpecies;
+        b.name = EGG_SPECS[b.type].birdName;
+        b.floor = EGG_SPECS[b.type].floor;
         return true;
       });
       av.fusion = null;
@@ -954,18 +1001,19 @@
   }
 
   function roostFloorAtClient(clientX, clientY) {
-    if (!state || state.view !== "burrow" || typeof canvas === "undefined") return null;
+    if (!state || state.view !== "burrow" || typeof canvas === "undefined" || !canvas) return null;
     const rect = canvas.getBoundingClientRect();
     const mx = clientX - rect.left;
     const my = clientY - rect.top;
     const { x, baseY, floorH, totalH, width } = getRoostBounds();
-    const left = x - width * 0.5;
-    const right = x + width * 0.5;
-    const top = baseY - totalH;
+    const padX = 8;
+    const left = x - width * 0.5 - padX;
+    const right = x + width * 0.5 + padX;
+    const top = baseY - totalH - 12;
 
-    if (mx < left || mx > right || my < top || my > baseY) return null;
-    const floorIndex = clamp(Math.floor((baseY - my) / floorH), 0, 3);
-    return floorIndex;
+    if (mx < left || mx > right || my < top || my > baseY + 4) return null;
+    const clampedY = clamp(my, baseY - totalH, baseY - 1);
+    return clamp(Math.floor((baseY - clampedY) / floorH), 0, 3);
   }
 
   function birdOnFloor(floorIndex) {
@@ -983,7 +1031,6 @@
     if (!bird) return false;
 
     av.birds = av.birds.filter((b) => b !== bird);
-    // Also remove completed incubator entry for this type so the egg can be incubated again if desired
     av.incubators = av.incubators.filter((inc) => !(inc.eggType === bird.type && inc.hatched));
 
     if (!av.selectedEggType && !isEggTypeUsed(bird.type)) {
@@ -1016,7 +1063,7 @@
 
     const subText = bird
       ? `Floor ${floorNum} · <b>${bird.name}</b> (${spec ? spec.badge + " " + spec.name : bird.type}) · Targets <b>${bird.targetSpecies}s</b> when attacking structures are down.`
-      : `Floor ${floorNum} of the 4-Floor Bird Roost is currently empty.`;
+      : `Floor ${floorNum} of the 4-Floor Bird Roost is empty.`;
 
     menu.innerHTML = `<div class="rm-title">🪶 Roost Floor ${floorNum}</div>
       <div class="rm-sub">${subText}</div>
@@ -1024,7 +1071,8 @@
       <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
     menu.classList.add("show");
 
-    const mw = menu.offsetWidth, mh = menu.offsetHeight;
+    const mw = menu.offsetWidth || 200;
+    const mh = menu.offsetHeight || 120;
     menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX - mw / 2)) + "px";
     menu.style.top = Math.max(8, Math.min(window.innerHeight - mh - 8, clientY - mh - 12 < 8 ? clientY + 12 : clientY - mh - 12)) + "px";
 
@@ -1047,7 +1095,6 @@
     return true;
   }
 
-  // Right-click & touch long-press for Incubators and 4-Floor Bird Roost floors
   (function installIncubatorAndRoostMenuInput() {
     let lpTimer = null;
     const clearLP = () => {
@@ -1057,47 +1104,174 @@
       }
     };
 
-    window.addEventListener(
+    document.addEventListener(
       "contextmenu",
       (e) => {
-        if (typeof canvas === "undefined" || e.target !== canvas) return;
+        if (!state || state.view !== "burrow") return;
         const inc = incubatorAtClient(e.clientX, e.clientY);
         if (inc) {
           e.preventDefault();
-          e.stopImmediatePropagation();
+          e.stopPropagation();
+          if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
           openIncubatorMenu(e.clientX, e.clientY, inc);
           return;
         }
         const floorIdx = roostFloorAtClient(e.clientX, e.clientY);
         if (floorIdx !== null) {
           e.preventDefault();
-          e.stopImmediatePropagation();
+          e.stopPropagation();
+          if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
           openRoostFloorMenu(e.clientX, e.clientY, floorIdx);
         }
       },
       true
     );
 
-    window.addEventListener(
+    document.addEventListener(
       "pointerdown",
       (e) => {
         clearLP();
-        if (typeof canvas === "undefined" || e.target !== canvas || e.pointerType === "mouse") return;
-        const inc = incubatorAtClient(e.clientX, e.clientY);
-        const floorIdx = inc ? null : roostFloorAtClient(e.clientX, e.clientY);
-        if (!inc && floorIdx === null) return;
-        const lx = e.clientX, ly = e.clientY;
-        lpTimer = setTimeout(() => {
-          lpTimer = null;
-          if (inc) openIncubatorMenu(lx, ly, inc);
-          else openRoostFloorMenu(lx, ly, floorIdx);
-        }, 550);
+        if (!state || !state.running || state.paused || state.view !== "burrow") return;
+
+        // Right-click (button 2) directly on roost floor or incubator
+        if (e.pointerType === "mouse" && e.button === 2) {
+          const inc = incubatorAtClient(e.clientX, e.clientY);
+          if (inc) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+            openIncubatorMenu(e.clientX, e.clientY, inc);
+            return;
+          }
+          const floorIdx = roostFloorAtClient(e.clientX, e.clientY);
+          if (floorIdx !== null) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+            openRoostFloorMenu(e.clientX, e.clientY, floorIdx);
+          }
+          return;
+        }
+
+        // Left-click or touch down on the 4-Floor Bird Roost: support drag-and-drop (+ touch long-press)
+        if (e.button === 0) {
+          const inc = incubatorAtClient(e.clientX, e.clientY);
+          const floorIdx = inc ? null : roostFloorAtClient(e.clientX, e.clientY);
+
+          if (floorIdx !== null) {
+            const av = ensureAvianState();
+            const dragState = {
+              pointerId: e.pointerId,
+              sx: e.clientX,
+              sy: e.clientY,
+              dragging: false,
+              longPressed: false,
+            };
+            av._roostPtr = dragState;
+
+            if (e.pointerType !== "mouse") {
+              const lx = e.clientX, ly = e.clientY;
+              lpTimer = setTimeout(() => {
+                lpTimer = null;
+                if (av._roostPtr && !av._roostPtr.dragging) {
+                  av._roostPtr.longPressed = true;
+                  openRoostFloorMenu(lx, ly, floorIdx);
+                }
+              }, 550);
+            }
+            return;
+          }
+
+          if (inc && e.pointerType !== "mouse") {
+            const lx = e.clientX, ly = e.clientY;
+            lpTimer = setTimeout(() => {
+              lpTimer = null;
+              openIncubatorMenu(lx, ly, inc);
+            }, 550);
+          }
+        }
       },
       true
     );
 
-    window.addEventListener("pointerup", clearLP, true);
-    window.addEventListener("pointercancel", clearLP, true);
+    document.addEventListener(
+      "pointermove",
+      (e) => {
+        const av = ensureAvianState();
+        const ptr = av && av._roostPtr;
+        if (!ptr || ptr.pointerId !== e.pointerId || ptr.longPressed) return;
+        if (typeof canvas === "undefined" || !canvas) return;
+
+        const thresh = e.pointerType === "mouse" ? 7 : 12;
+        if (!ptr.dragging && Math.hypot(e.clientX - ptr.sx, e.clientY - ptr.sy) > thresh) {
+          clearLP();
+          ptr.dragging = true;
+          canvas.style.cursor = "grabbing";
+          const rect = canvas.getBoundingClientRect();
+          addPopup("Drag along surface to move 4-Floor Roost", e.clientX - rect.left, Math.max(28, e.clientY - rect.top - 24), "#fde68a");
+        }
+
+        if (ptr.dragging) {
+          e.preventDefault();
+          e.stopPropagation();
+          const rect = canvas.getBoundingClientRect();
+          const minX = layout.gridLeft + 0.5 * layout.tileW;
+          const maxX = layout.gridLeft + (COLS - 0.5) * layout.tileW;
+          av.roostDrag = {
+            px: clamp(e.clientX - rect.left, minX, maxX),
+          };
+        }
+      },
+      true
+    );
+
+    const endRoostDrag = (e, cancelled) => {
+      clearLP();
+      const av = ensureAvianState();
+      const ptr = av && av._roostPtr;
+      if (!ptr || (e && ptr.pointerId !== e.pointerId)) return;
+
+      av._roostPtr = null;
+      const wasDragging = ptr.dragging;
+      const dragInfo = av.roostDrag;
+      av.roostDrag = null;
+      if (typeof canvas !== "undefined" && canvas) canvas.style.cursor = "";
+
+      if (cancelled || !wasDragging || !dragInfo) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+
+      const targetCol = clamp(Math.floor((dragInfo.px - layout.gridLeft) / layout.tileW), 0, COLS - 1);
+      const err = roostValidCol(targetCol);
+      const dropX = layout.gridLeft + (targetCol + 0.5) * layout.tileW;
+      const dropY = layout.surfaceHeight - 36;
+
+      if (err) {
+        addPopup(err, dropX, dropY, "#fca5a5");
+        return;
+      }
+
+      if (targetCol !== av.roostCol) {
+        av.roostCol = targetCol;
+        // Snap roosting birds smoothly to their updated floor X
+        av.birds.forEach((b) => {
+          if (b && b.status === "roosting") {
+            b.x = dropX;
+          }
+        });
+        saveAvianState();
+        if (typeof sfx !== "undefined" && sfx.playBuild) sfx.playBuild();
+        if (typeof spawnParticles === "function") {
+          spawnParticles(dropX, layout.surfaceHeight - 12, ["#fde68a", "#fbbf24", "#ffffff"], 14, 0.85);
+        }
+        addPopup("🪶 4-Floor Bird Roost moved", dropX, dropY, "#6ee7b7");
+      }
+    };
+
+    document.addEventListener("pointerup", (e) => endRoostDrag(e, false), true);
+    document.addEventListener("pointercancel", (e) => endRoostDrag(e, true), true);
   })();
 
   // Keep state synced across page reloads & resets
