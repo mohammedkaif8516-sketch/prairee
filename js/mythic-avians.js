@@ -351,12 +351,34 @@
     return null;
   }
 
+  function getBirdStrikeRewards(birdType) {
+    const baseRewards = {
+      silver: { food: 3, dirt: 1 },  // Alicanto vs Coyote
+      gold: { food: 4, dirt: 2 },    // Caladrius vs Hawk
+      diamond: { food: 6, dirt: 3 }, // Huma vs Human
+      mythic: { food: 10, dirt: 4 }, // Zhar-ptitsa vs Owl
+    };
+    const base = baseRewards[birdType] || { food: 3, dirt: 1 };
+    const foodGain = typeof scaledFood === "function"
+      ? scaledFood(base.food)
+      : Math.max(1, Math.round(base.food * (typeof FOOD_INCOME_MULT === "number" ? FOOD_INCOME_MULT : 1)));
+    const dirtGain = typeof scaled === "function"
+      ? scaled(base.dirt)
+      : base.dirt;
+    return { foodGain, dirtGain };
+  }
+
   function applyBirdStrike(bird, target) {
     if (!bird || !target) return;
     const av = ensureAvianState();
     const spec = EGG_SPECS[bird.type] || EGG_SPECS.silver;
+    const { foodGain, dirtGain } = getBirdStrikeRewards(bird.type);
+
+    state.food = (state.food || 0) + foodGain;
+    state.dirt = (state.dirt || 0) + dirtGain;
 
     if (av) {
+      if (!Array.isArray(av.strikeFlashes)) av.strikeFlashes = [];
       av.strikeFlashes.push({
         x: target.x,
         y: target.y,
@@ -369,8 +391,18 @@
 
     if (target.isOwl && typeof damageBarnOwl === "function") {
       damageBarnOwl(2, target.x, target.y);
+      if (typeof addPopup === "function") {
+        addPopup(
+          `⚡ ${bird.name} (+${foodGain}🌾 +${dirtGain}🧱)!`,
+          target.x,
+          Math.min(target.y - 24, layout.surfaceHeight - 40),
+          "#86efac"
+        );
+      }
+      if (typeof updateHUD === "function") updateHUD();
       return;
     }
+
     target.scared = true;
     target.alarmed = true;
     target.vx = -(target.vx || 24) * 2.1;
@@ -379,12 +411,13 @@
     }
     if (typeof addPopup === "function") {
       addPopup(
-        `⚡ ${bird.name} struck ${bird.targetSpecies}!`,
+        `⚡ ${bird.name} struck ${bird.targetSpecies}! (+${foodGain}🌾 +${dirtGain}🧱)`,
         target.x,
         Math.min(target.y - 10, layout.surfaceHeight - 28),
-        spec.glow
+        "#86efac"
       );
     }
+    if (typeof updateHUD === "function") updateHUD();
   }
 
   function finishWitchSkyByFusion() {
