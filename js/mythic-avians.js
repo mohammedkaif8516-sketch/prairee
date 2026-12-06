@@ -1,6 +1,6 @@
 // ============================================================================
 // 4-FLOOR BIRD ROOST, GLOWING NEST INCUBATORS, 4 MYTHICAL BIRDS & FUSION
-// Enhanced Visuals, Steady Motion & Mythological Detail Edition
+// Enhanced Visuals, Richer Feathers, Phoenix Tracking & 12s Colossal Fusion
 // ============================================================================
 (function installMythicAvians() {
   const MAX_INCUBATORS = 4;
@@ -35,7 +35,7 @@
       shellFill: "#facc15",
       shellStroke: "#ca8a04",
       glow: "#fef9c3",
-      accent: "#ffffff",
+      accent: "#fde047",
       badge: "🥇",
     },
     diamond: {
@@ -78,12 +78,12 @@
       state.avianSystem = {
         clock: 0,
         roostCol: 2,
-        incubators: [], // { id, r, c, eggType, elapsed, hatchSec, hatched }
-        birds: [],      // { type, name, targetSpecies, floor, x, y, vx, vy, dir, attackCd, status, wingPhase, ... }
-        fusion: null,   // { active, phase, timer, wrapDur, wrapAngle, trails }
+        incubators: [],
+        birds: [],
+        fusion: null,
         selectedEggType: "silver",
-        motes: [],      // ambient/flight sparkles & feathers
-        hatchBeams: [], // rising light beams on egg hatch
+        motes: [],
+        hatchBeams: [],
         strikeFlashes: [],
       };
     }
@@ -156,7 +156,6 @@
   function getFloorAnchor(floorIndex) {
     const rb = getRoostBounds();
     const idx = clamp(floorIndex, 0, 3);
-    // Floor 0 is bottom floor, Floor 3 is top floor
     const y = rb.baseY - (idx + 0.46) * rb.floorH;
     return { x: rb.x, y, floorH: rb.floorH, width: rb.width };
   }
@@ -185,6 +184,17 @@
     return ["silver", "gold", "diamond", "mythic"].every((k) => present.has(k));
   }
 
+  function getActivePhoenixTarget() {
+    if (!state || !state.phoenix || state.phoenix.hp <= 0) return null;
+    const phx = state.phoenix;
+    return {
+      isPhoenix: true,
+      x: phx.x,
+      y: phx.y ?? layout.surfaceHeight * 0.24,
+      phoenix: phx,
+    };
+  }
+
   function spawnBirdFromEgg(av, eggType, fromX, fromY) {
     const spec = EGG_SPECS[eggType];
     if (!spec) return;
@@ -207,7 +217,8 @@
       tilt: 0,
       wingSpread: 1,
       attackCd: 0,
-      status: "roosting", // "roosting" | "attacking" | "fusing"
+      phoenixCd: 0,
+      status: "roosting",
       ascendTimer: 1.5,
       targetObj: null,
       wingPhase: Math.random() * Math.PI * 2,
@@ -354,7 +365,7 @@
     if (targetKind === "human") {
       return (state.predators || []).find((p) => p && !p.scared && p.species === "human") || null;
     }
-    if (bird.targetSpecies === "owl") {
+    if (targetKind === "owl") {
       const oc = state.barnOwlCycle;
       if (oc && oc.active && oc.owl && oc.owl.hp > 0) {
         return { isOwl: true, x: oc.owl.x, y: oc.owl.y, owl: oc.owl };
@@ -366,10 +377,10 @@
 
   function getBirdStrikeRewards(birdType) {
     const baseRewards = {
-      silver: { food: 3, dirt: 1 },  // Alicanto vs Coyote
-      gold: { food: 4, dirt: 2 },    // Caladrius vs Hawk
-      diamond: { food: 6, dirt: 3 }, // Huma vs Human
-      mythic: { food: 10, dirt: 4 }, // Zhar-ptitsa vs Owl
+      silver: { food: 3, dirt: 1 },
+      gold: { food: 4, dirt: 2 },
+      diamond: { food: 6, dirt: 3 },
+      mythic: { food: 10, dirt: 4 },
     };
     const base = baseRewards[birdType] || { food: 3, dirt: 1 };
     const foodGain =
@@ -387,7 +398,6 @@
     const strikes = owl._mythicStrikes;
 
     if (strikes >= OWL_HITS_TO_DEFEAT) {
-      // 3rd strike defeats the owl cleanly
       const remaining = Math.max(1, owl.hp || 1);
       if (typeof damageBarnOwl === "function") {
         damageBarnOwl(remaining, x, y);
@@ -397,7 +407,6 @@
       return { defeated: true, strikes };
     }
 
-    // 1st and 2nd strikes deal ~1/3 of starting HP without killing in a single blow
     const stepDmg = Math.max(1, Math.floor(startHp / OWL_HITS_TO_DEFEAT));
     const maxAllowedDmg = Math.max(0, (owl.hp || 1) - 1);
     const actualDmg = Math.min(stepDmg, maxAllowedDmg);
@@ -410,6 +419,47 @@
       }
     }
     return { defeated: false, strikes };
+  }
+
+  function fireMythicShotAtPhoenix(bird, phxTarget) {
+    if (!bird || !phxTarget) return;
+    const av = ensureAvianState();
+    if (av) {
+      av.strikeFlashes.push({
+        x: phxTarget.x,
+        y: phxTarget.y,
+        color: "#fde047",
+        accent: "#fb923c",
+        timer: 0,
+        dur: 0.42,
+      });
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        pushMote(
+          av,
+          phxTarget.x,
+          phxTarget.y,
+          Math.cos(a) * 28,
+          Math.sin(a) * 28,
+          i % 2 === 0 ? "#fde047" : "#fb923c",
+          1.9,
+          0.55,
+          "spark"
+        );
+      }
+    }
+
+    if (typeof fireArrowAtPhoenix === "function") {
+      fireArrowAtPhoenix(bird.x, bird.y, "#fde047");
+    } else if (typeof damagePhoenix === "function") {
+      damagePhoenix(1);
+    } else if (phxTarget.phoenix && typeof phxTarget.phoenix.hp === "number") {
+      phxTarget.phoenix.hp = Math.max(0, phxTarget.phoenix.hp - 1);
+    }
+
+    if (typeof spawnParticles === "function") {
+      spawnParticles(phxTarget.x, phxTarget.y, ["#fde047", "#fb923c", "#ffffff"], 12, 0.75);
+    }
   }
 
   function applyBirdStrike(bird, target) {
@@ -431,6 +481,20 @@
         timer: 0,
         dur: 0.45,
       });
+    }
+
+    if (target.isPhoenix) {
+      fireMythicShotAtPhoenix(bird, target);
+      if (typeof addPopup === "function") {
+        addPopup(
+          `🔥 ${bird.name} hit Phoenix! (+${foodGain}🌾 +${dirtGain}🧱)`,
+          target.x,
+          Math.min(target.y - 20, layout.surfaceHeight - 36),
+          "#fde047"
+        );
+      }
+      if (typeof updateHUD === "function") updateHUD();
+      return;
     }
 
     if (target.isOwl) {
@@ -505,7 +569,6 @@
           "feather"
         );
       }
-      // Release the 4 birds cleanly from the Witch's position to glide home
       av.birds.forEach((b, idx) => {
         const ang = (idx * Math.PI) / 2;
         b.x = wx + Math.cos(ang) * 18;
@@ -551,7 +614,6 @@
       if (inc.hatched) return;
       inc.elapsed += dt;
 
-      // Subtle rising luminescent motes from active nests
       if (Math.random() < dt * 2.2) {
         const spec = EGG_SPECS[inc.eggType] || EGG_SPECS.silver;
         const cx = layout.gridLeft + (inc.c + 0.5) * layout.tileW;
@@ -608,7 +670,7 @@
     if (!av.fusion) {
       av.fusion = {
         active: true,
-        phase: "approach", // "approach" | "merging" | "wrapping"
+        phase: "approach",
         timer: 0,
         mergeDur: FUSION_MERGE_SEC,
         wrapDur: FUSION_WRAP_SEC,
@@ -635,7 +697,6 @@
     }
 
     const fus = av.fusion;
-    // Keep convergence point smoothly anchored just above the Witch
     fus.mergeCx = damp(fus.mergeCx, wx, 5, dt);
     fus.mergeCy = damp(fus.mergeCy, Math.max(34, wy - 24), 5, dt);
 
@@ -672,7 +733,6 @@
         fus.wrapAngle = 0;
       }
     } else if (fus.phase === "merging") {
-      // 2.3-second animated spiral transformation into the single colossal bird
       fus.timer += dt;
       const p = clamp(fus.timer / fus.mergeDur, 0, 1);
       const easeIn = p * p;
@@ -734,7 +794,6 @@
         }
       }
     } else if (fus.phase === "wrapping") {
-      // 12-second true spiral wrap around the Witch
       fus.timer += dt;
       const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
       const coilTighten = 1 - prog * 0.24;
@@ -745,11 +804,9 @@
       const rx = (42 + Math.sin(fus.timer * 2.4) * 3.5) * coilTighten;
       const ry = (34 + Math.cos(fus.timer * 2.1) * 3.0) * coilTighten;
 
-      // True spiral centered directly around the Witch (wx, wy)
       const nx = wx + Math.cos(fus.wrapAngle) * rx;
       const ny = wy + Math.sin(fus.wrapAngle) * ry;
 
-      // Tangent direction along the spiral orbit
       const tx = -Math.sin(fus.wrapAngle) * rx;
       const ty = Math.cos(fus.wrapAngle) * ry;
       sov.dir = tx >= 0 ? 1 : -1;
@@ -761,7 +818,7 @@
       );
       sov.x = nx;
       sov.y = ny;
-      sov.z = Math.sin(fus.wrapAngle); // > 0 in front of Witch, < 0 behind Witch
+      sov.z = Math.sin(fus.wrapAngle);
       sov.wingPhase += dt * (11 + prog * 4);
 
       sov.trail.push({ x: sov.x, y: sov.y, z: sov.z });
@@ -796,11 +853,19 @@
 
     av.birds.forEach((bird) => {
       bird.attackCd = Math.max(0, (bird.attackCd || 0) - dt);
+      bird.phoenixCd = Math.max(0, (bird.phoenixCd || 0) - dt);
       if (bird.ascendTimer > 0) bird.ascendTimer = Math.max(0, bird.ascendTimer - dt);
 
       const anchor = getFloorAnchor(bird.floor);
-      // Huma never lands; hovers serenely slightly above its floor center
       const restY = bird.type === "diamond" ? anchor.y - 2.2 : anchor.y + 1.4;
+
+      // Mythic bird (Zhar-ptitsa) tracks & targets active Phoenix across flying, attacking, and resting states
+      const phxTarget = bird.type === "mythic" ? getActivePhoenixTarget() : null;
+      if (phxTarget && bird.phoenixCd <= 0) {
+        bird.phoenixCd = 2.6;
+        bird.dir = phxTarget.x >= bird.x ? 1 : -1;
+        fireMythicShotAtPhoenix(bird, phxTarget);
+      }
 
       if (!allAttackingUnavailable) {
         bird.status = "roosting";
@@ -820,21 +885,19 @@
           bird.tilt = damp(bird.tilt || 0, clamp(dy / 90, -0.25, 0.25), 8, dt);
           recordBirdTrail(bird, 10);
         } else {
-          // Steady, calm roosting pose
           bird.x = damp(bird.x, anchor.x, 10, dt);
           const gentleBob =
             bird.type === "diamond"
               ? Math.sin(av.clock * 2.1 + bird.floor) * 1.4
               : Math.sin(av.clock * 1.5 + bird.floor * 1.3) * 0.45;
           bird.y = damp(bird.y, restY + gentleBob, 10, dt);
-          bird.dir = 1;
+          bird.dir = phxTarget ? (phxTarget.x >= bird.x ? 1 : -1) : 1;
           bird.tilt = damp(bird.tilt || 0, 0, 10, dt);
           bird.wingSpread = damp(bird.wingSpread ?? 0, bird.type === "diamond" ? 0.55 : 0.08, 6, dt);
           bird.wingPhase += dt * (bird.type === "diamond" ? 4.4 : 2.1);
           if (bird.trail && bird.trail.length) bird.trail.shift();
         }
 
-        // Occasional subtle mythic shimmer mote while roosting
         if (Math.random() < dt * 0.9) {
           const spec = EGG_SPECS[bird.type] || EGG_SPECS.silver;
           pushMote(
@@ -852,8 +915,7 @@
         return;
       }
 
-      // All attacking structures are drained or locked -> hunt only assigned target
-      const target = findTargetForBird(bird);
+      const target = findTargetForBird(bird) || phxTarget;
       if (!target) {
         bird.status = "roosting";
         const dx = anchor.x - bird.x;
@@ -884,7 +946,7 @@
       const targetKind = (EGG_SPECS[bird.type] && EGG_SPECS[bird.type].targetSpecies) || bird.targetSpecies;
       const tx = target.x;
       const ty =
-        targetKind === "hawk" || targetKind === "owl"
+        target.isPhoenix || targetKind === "hawk" || targetKind === "owl"
           ? typeof target.y === "number"
             ? target.y
             : layout.surfaceHeight * 0.28
@@ -989,13 +1051,11 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Subtle grounded ambient shadow on grass
     ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
     ctx.beginPath();
     ctx.ellipse(x, baseY + 1.5, width * 0.56, 3.8, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Stone foundation plinth
     const plinthGrad = ctx.createLinearGradient(left - 3, baseY - 5, right + 3, baseY + 1);
     plinthGrad.addColorStop(0, "#57534e");
     plinthGrad.addColorStop(0.5, "#78716c");
@@ -1008,7 +1068,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Main sanctuary tower frame (warm bronze-cedar)
     const wallGrad = ctx.createLinearGradient(left, top, right, baseY);
     wallGrad.addColorStop(0, "#292524");
     wallGrad.addColorStop(0.5, "#3f3833");
@@ -1021,7 +1080,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Side structural pilasters
     const pillarW = 4.2;
     const pilGrad = ctx.createLinearGradient(left, top, left + pillarW, top);
     pilGrad.addColorStop(0, "#78350f");
@@ -1031,12 +1089,11 @@
     ctx.fillRect(left + 1, top + 2, pillarW, totalH - 6);
     ctx.fillRect(right - pillarW - 1, top + 2, pillarW, totalH - 6);
 
-    // 4 Arched Sanctuary Floors
     const floorTints = [
-      "rgba(226, 232, 240, 0.22)", // Floor 0 - Alicanto silver-gold
-      "rgba(254, 249, 195, 0.24)", // Floor 1 - Caladrius pure light
-      "rgba(103, 232, 249, 0.22)", // Floor 2 - Huma celestial teal
-      "rgba(251, 146, 60, 0.26)",  // Floor 3 - Zhar-ptitsa living ember
+      "rgba(226, 232, 240, 0.22)",
+      "rgba(254, 249, 195, 0.24)",
+      "rgba(103, 232, 249, 0.22)",
+      "rgba(251, 146, 60, 0.26)",
     ];
 
     for (let f = 0; f < 4; f++) {
@@ -1046,7 +1103,6 @@
       const alcoveW = width - (pillarW + 2.5) * 2;
       const occupied = av && av.birds.some((b) => b.floor === f);
 
-      // Recessed arched chamber
       const chGrad = ctx.createLinearGradient(x, fTop + 1, x, fBottom - 1);
       chGrad.addColorStop(0, "#0f172a");
       chGrad.addColorStop(1, "#1e1b18");
@@ -1055,7 +1111,6 @@
       ctx.roundRect(alcoveL, fTop + 2, alcoveW, floorH - 3.5, [6, 6, 1, 1]);
       ctx.fill();
 
-      // Soft warm/elemental interior glow
       const glowAlpha = occupied ? 0.85 + 0.15 * Math.sin(t * 2.2 + f) : 0.35;
       const rad = ctx.createRadialGradient(
         x,
@@ -1073,14 +1128,12 @@
       ctx.fillRect(alcoveL, fTop + 2, alcoveW, floorH - 3.5);
       ctx.restore();
 
-      // Golden arch trim
       ctx.strokeStyle = occupied ? "rgba(253, 224, 71, 0.55)" : "rgba(253, 230, 138, 0.24)";
       ctx.lineWidth = 0.9;
       ctx.beginPath();
       ctx.roundRect(alcoveL, fTop + 2, alcoveW, floorH - 3.5, [6, 6, 1, 1]);
       ctx.stroke();
 
-      // Floor divider cornice
       if (f > 0) {
         ctx.fillStyle = "#92400e";
         ctx.fillRect(left - 1.5, fBottom - 1.5, width + 3, 2.4);
@@ -1088,7 +1141,6 @@
         ctx.fillRect(left - 1, fBottom - 1.5, width + 2, 0.8);
       }
 
-      // Carved perch bar with gold end-caps
       const perchY = fBottom - floorH * 0.22;
       ctx.strokeStyle = "#b45309";
       ctx.lineWidth = 2.1;
@@ -1104,7 +1156,6 @@
       ctx.fill();
     }
 
-    // Ornate Pagoda Sanctuary Roof
     const roofGrad = ctx.createLinearGradient(x, top - 15, x, top + 2);
     roofGrad.addColorStop(0, "#ea580c");
     roofGrad.addColorStop(0.5, "#b45309");
@@ -1120,7 +1171,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Subtle roof ridge highlight
     ctx.strokeStyle = "rgba(254, 240, 138, 0.55)";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -1129,7 +1179,6 @@
     ctx.lineTo(x + 10, top - 4);
     ctx.stroke();
 
-    // Tiny swaying eaves lanterns
     const sway = Math.sin(t * 1.6) * 1.1;
     [left - 4.5, right + 4.5].forEach((lx) => {
       ctx.strokeStyle = "#fde68a";
@@ -1145,7 +1194,6 @@
       ctx.fill();
     });
 
-    // Spire finial on roof peak (glows prismatically when all 4 birds are present)
     ctx.strokeStyle = "#fde68a";
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -1190,7 +1238,6 @@
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
-      // If hatched: show a peaceful empty glowing nest with a tiny shed feather
       if (inc.hatched) {
         const softGlow = ctx.createRadialGradient(0, 3, 1, 0, 3, tileMin * 0.42);
         softGlow.addColorStop(0, spec.glow + "33");
@@ -1200,7 +1247,6 @@
         ctx.arc(0, 3, tileMin * 0.42, 0, Math.PI * 2);
         ctx.fill();
 
-        // Woven empty nest bowl
         ctx.fillStyle = "#5c2b0e";
         ctx.strokeStyle = "rgba(253, 230, 138, 0.45)";
         ctx.lineWidth = 1.1;
@@ -1209,7 +1255,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // Tiny glowing feather resting inside
         ctx.strokeStyle = spec.glow;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -1226,7 +1271,6 @@
       const wobble =
         prog > 0.78 ? Math.sin(t * (10 + prog * 10) + inc.id) * ((prog - 0.78) * 0.42) : 0;
 
-      // Ambient glowing nest aura
       const glowR = tileMin * (0.52 + prog * 0.1) * pulse;
       const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, glowR);
       glow.addColorStop(0, spec.glow + "cc");
@@ -1237,7 +1281,6 @@
       ctx.arc(0, 0, glowR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Back rim of woven glowing nest
       ctx.fillStyle = "#451a03";
       ctx.strokeStyle = spec.glow;
       ctx.lineWidth = 1.1;
@@ -1246,13 +1289,11 @@
       ctx.fill();
       ctx.stroke();
 
-      // Soft luminescent moss lining
       ctx.fillStyle = spec.glow + "55";
       ctx.beginPath();
       ctx.ellipse(0, 4.2, 9.5, 3.2, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Magical Egg
       ctx.save();
       ctx.translate(0, 1.5);
       ctx.rotate(wobble);
@@ -1288,42 +1329,6 @@
       ctx.fill();
       ctx.stroke();
 
-      if (inc.eggType === "silver") {
-        ctx.strokeStyle = "rgba(251, 191, 36, 0.55)";
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.moveTo(-4.6, -2);
-        ctx.quadraticCurveTo(0, -0.2, 4.6, -2.5);
-        ctx.stroke();
-      } else if (inc.eggType === "gold") {
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.ellipse(0, -2.5, 4.4, 1.5, -0.15, 0, Math.PI * 2);
-        ctx.stroke();
-      } else if (inc.eggType === "diamond") {
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(0, -9.5);
-        ctx.lineTo(-3.2, -3);
-        ctx.lineTo(0, 3.5);
-        ctx.lineTo(3.2, -3);
-        ctx.closePath();
-        ctx.stroke();
-      } else {
-        ctx.strokeStyle = "rgba(254, 240, 138, 0.85)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(-3, -6);
-        ctx.lineTo(-0.5, -3);
-        ctx.lineTo(-2.5, 1);
-        ctx.moveTo(2.5, -5);
-        ctx.lineTo(0.8, -1.5);
-        ctx.lineTo(3, 1.5);
-        ctx.stroke();
-      }
-
       ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
       ctx.beginPath();
       ctx.ellipse(-2.1, -5.8, 1.3, 2.4, -0.35, 0, Math.PI * 2);
@@ -1344,7 +1349,6 @@
 
       ctx.restore();
 
-      // Front woven twigs overlapping egg base
       const nestGrad = ctx.createLinearGradient(-12, 3, 12, 9);
       nestGrad.addColorStop(0, "#78350f");
       nestGrad.addColorStop(0.5, "#92400e");
@@ -1358,16 +1362,6 @@
       ctx.fill();
       ctx.stroke();
 
-      ctx.strokeStyle = "#d97706";
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(-9, 5.5);
-      ctx.quadraticCurveTo(-2, 8.2, 6, 5.8);
-      ctx.moveTo(-5, 6.2);
-      ctx.quadraticCurveTo(3, 8.6, 10, 5.4);
-      ctx.stroke();
-
-      // Clean progress track + glowing hatch arc + tip spark
       const ringR = 11.2;
       ctx.strokeStyle = "rgba(15, 23, 42, 0.5)";
       ctx.lineWidth = 2.2;
@@ -1391,7 +1385,19 @@
     });
   }
 
-  // ---------- Drawing: Distinct Mythical Birds ----------
+  // Helper to draw multi-feather barbs & plumes cleanly for any bird
+  function drawFeatherPlume(x0, y0, x1, y1, color, width = 1.2) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo((x0 + x1) * 0.5, (y0 + y1) * 0.5 - 1.4, x1, y1);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------- Drawing: Distinct Mythical Birds with Richer Feathers & Wings ----------
   function drawSingleMythicalBird(bird, t, scaleOverride = null) {
     const rb = getRoostBounds();
     const isRoosting = bird.status === "roosting" && (bird.wingSpread ?? 0) < 0.35;
@@ -1399,13 +1405,12 @@
       scaleOverride !== null
         ? scaleOverride
         : isRoosting
-          ? clamp(rb.floorH / 18.5, 0.82, 1.05)
-          : 1.16;
+          ? clamp(rb.floorH / 18.5, 0.85, 1.08)
+          : 1.18;
 
-    // Larger, more vibrant wings when moving out on ground/sky or attacking
-    const activeWing = isRoosting ? 1 : 1.32;
+    const activeWing = isRoosting ? 1.08 : 1.36;
     const spread = clamp(bird.wingSpread ?? 0.5, 0, 1);
-    const flap = Math.sin(bird.wingPhase || t * 5) * (0.16 + spread * 0.54);
+    const flap = Math.sin(bird.wingPhase || t * 5) * (0.18 + spread * 0.56);
     const dir = bird.dir || 1;
     const tilt = bird.tilt || 0;
 
@@ -1417,37 +1422,34 @@
     ctx.lineJoin = "round";
 
     if (bird.type === "silver") {
-      // ================================================================
-      // ALICANTO (Chilean Mythology)
-      // Color-shifting metallic plumage (silver/gold/copper), hooked beak,
-      // long runner legs, luminous eyes, phosphorescent glow & NO shadow.
-      // ================================================================
+      // ALICANTO (Floor 0): Layered metallic feathers, fan tail, wide wings, no shadow
       const shift = (Math.sin(t * 0.9) + 1) * 0.5;
       const sheenCol = shift > 0.65 ? "#fde047" : shift < 0.3 ? "#67e8f9" : "#f1f5f9";
 
-      const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, isRoosting ? 15 : 19);
-      aura.addColorStop(0, "rgba(248, 250, 252, 0.42)");
-      aura.addColorStop(0.55, shift > 0.5 ? "rgba(250, 204, 21, 0.22)" : "rgba(103, 232, 249, 0.22)");
+      const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, isRoosting ? 16 : 20);
+      aura.addColorStop(0, "rgba(248, 250, 252, 0.45)");
+      aura.addColorStop(0.55, shift > 0.5 ? "rgba(250, 204, 21, 0.24)" : "rgba(103, 232, 249, 0.24)");
       aura.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, 0, isRoosting ? 15 : 19, 0, Math.PI * 2);
+      ctx.arc(0, 0, isRoosting ? 16 : 20, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = "#cbd5e1";
+      ctx.strokeStyle = "#e2e8f0";
       ctx.lineWidth = 1.25;
       const legY = isRoosting ? 8.2 : 6.4;
       ctx.beginPath();
-      ctx.moveTo(-1.5, 3.8);
-      ctx.lineTo(-2.8, legY);
-      ctx.lineTo(-4.2, legY + 1.1);
-      ctx.moveTo(1.8, 3.8);
-      ctx.lineTo(2.4, legY);
-      ctx.lineTo(4.0, legY + 1.1);
+      ctx.moveTo(-1.5, 3.8); ctx.lineTo(-2.8, legY); ctx.lineTo(-4.4, legY + 1.1);
+      ctx.moveTo(1.8, 3.8); ctx.lineTo(2.4, legY); ctx.lineTo(4.2, legY + 1.1);
       ctx.stroke();
 
-      // Far wing (vivid metallic silver-gold)
-      const farW = ctx.createLinearGradient(1, -8 * activeWing, -19 * activeWing, 2);
+      // Multi-feather metallic tail fan
+      [-1.5, 0, 1.6].forEach((tyOff, idx) => {
+        drawFeatherPlume(-5.5, 1.2, -15.5, 2.2 + tyOff * 1.4, idx === 1 ? "#fde047" : "#cbd5e1", 1.35);
+      });
+
+      // Far wing with extra feather tips
+      const farW = ctx.createLinearGradient(1, -9 * activeWing, -20 * activeWing, 2);
       farW.addColorStop(0, "#ffffff");
       farW.addColorStop(0.5, "#fde047");
       farW.addColorStop(1, "#64748b");
@@ -1455,58 +1457,50 @@
       ctx.beginPath();
       ctx.moveTo(1, -1);
       ctx.quadraticCurveTo(
-        -8 * activeWing,
-        (-10.5 - flap * 10) * activeWing,
-        (-18 - spread * 4) * activeWing,
-        (-4.5 - flap * 9) * activeWing
+        -8.5 * activeWing,
+        (-11.5 - flap * 10) * activeWing,
+        (-19.5 - spread * 4) * activeWing,
+        (-5 - flap * 9) * activeWing
       );
-      ctx.quadraticCurveTo(-8 * activeWing, 1.5, 1, 0.5);
+      ctx.quadraticCurveTo(-8.5 * activeWing, 1.8, 1, 0.5);
       ctx.closePath();
       ctx.fill();
 
-      // Metallic tail feathers
-      ctx.fillStyle = "#cbd5e1";
-      ctx.beginPath();
-      ctx.moveTo(-6, 0.5);
-      ctx.lineTo(-14, 2.6);
-      ctx.lineTo(-12.5, 4.4);
-      ctx.lineTo(-5, 2.8);
-      ctx.closePath();
-      ctx.fill();
-
-      // Sleek eagle/condor body
       const bodyG = ctx.createLinearGradient(-7, -4, 7, 5);
       bodyG.addColorStop(0, "#ffffff");
       bodyG.addColorStop(0.55, sheenCol);
       bodyG.addColorStop(1, "#64748b");
       ctx.fillStyle = bodyG;
       ctx.beginPath();
-      ctx.ellipse(0, 0.8, 7.6, 4.5, -0.08, 0, Math.PI * 2);
+      ctx.ellipse(0, 0.8, 7.8, 4.6, -0.08, 0, Math.PI * 2);
       ctx.fill();
 
-      // Near wide-spread layered wing with bright metallic feather tips
-      const wg = ctx.createLinearGradient(1.5, -7 * activeWing, -22 * activeWing, 5 * activeWing);
+      // Near layered wing + individual feather barbs
+      const wg = ctx.createLinearGradient(1.5, -8 * activeWing, -23 * activeWing, 5.5 * activeWing);
       wg.addColorStop(0, "#ffffff");
       wg.addColorStop(0.4, sheenCol);
       wg.addColorStop(0.8, "#f59e0b");
       wg.addColorStop(1, "#67e8f9");
       ctx.fillStyle = wg;
       ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = isRoosting ? 0.7 : 1.05;
+      ctx.lineWidth = isRoosting ? 0.8 : 1.1;
       ctx.beginPath();
       ctx.moveTo(1.5, -0.4);
       ctx.quadraticCurveTo(
-        -9.5 * activeWing,
-        (-10 - flap * 12) * activeWing,
-        (-20.5 - spread * 4.5) * activeWing,
+        -10 * activeWing,
+        (-11 - flap * 12) * activeWing,
+        (-21.5 - spread * 4.5) * activeWing,
         (-1.5 - flap * 10) * activeWing
       );
-      ctx.quadraticCurveTo(-10 * activeWing, 6.8 * activeWing, 1.2, 2.2);
+      ctx.quadraticCurveTo(-10.5 * activeWing, 7.2 * activeWing, 1.2, 2.2);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Head & hooked eagle beak
+      [-5, -9.5, -14].forEach((fx) => {
+        drawFeatherPlume(fx, -1.2 - flap * 3, fx - 4.2, 3.2 - flap * 2.5, "#fef08a", 0.9);
+      });
+
       ctx.fillStyle = "#f8fafc";
       ctx.beginPath();
       ctx.arc(6.5, -2.5, 3.6, 0, Math.PI * 2);
@@ -1514,9 +1508,7 @@
 
       ctx.fillStyle = "#f59e0b";
       ctx.beginPath();
-      ctx.moveTo(9.5, -3.5);
-      ctx.quadraticCurveTo(13.2, -3.2, 12.8, -0.4);
-      ctx.lineTo(9.6, -1.2);
+      ctx.moveTo(9.5, -3.5); ctx.quadraticCurveTo(13.4, -3.2, 13.0, -0.4); ctx.lineTo(9.6, -1.2);
       ctx.closePath();
       ctx.fill();
 
@@ -1529,68 +1521,62 @@
       ctx.arc(7.9, -3.3, 0.55, 0, Math.PI * 2);
       ctx.fill();
     } else if (bird.type === "gold") {
-      // ================================================================
-      // CALADRIUS (Roman Mythology)
-      // Spotless pure snow-white dove/heron, slender regal neck,
-      // calm poised silhouette, piercing luminous gaze.
-      // ================================================================
-      const halo = ctx.createRadialGradient(5.5, -6, 1, 5.5, -6, isRoosting ? 12 : 16);
-      halo.addColorStop(0, "rgba(254, 249, 195, 0.55)");
-      halo.addColorStop(0.6, "rgba(255, 255, 255, 0.22)");
+      // CALADRIUS (Floor 1): Spotless pure white with golden-rimmed wing feathers & crown wisps
+      const halo = ctx.createRadialGradient(5.5, -6, 1, 5.5, -6, isRoosting ? 14 : 18);
+      halo.addColorStop(0, "rgba(254, 249, 195, 0.62)");
+      halo.addColorStop(0.6, "rgba(255, 255, 255, 0.25)");
       halo.addColorStop(1, "rgba(255, 255, 255, 0)");
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(5.5, -6, isRoosting ? 12 : 16, 0, Math.PI * 2);
+      ctx.arc(5.5, -6, isRoosting ? 14 : 18, 0, Math.PI * 2);
       ctx.fill();
 
       if (isRoosting) {
         ctx.strokeStyle = "#fde68a";
-        ctx.lineWidth = 1.05;
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.moveTo(-1, 4.2);
-        ctx.lineTo(-1.2, 7.8);
-        ctx.moveTo(1.6, 4.2);
-        ctx.lineTo(1.8, 7.8);
+        ctx.moveTo(-1, 4.2); ctx.lineTo(-1.2, 7.8);
+        ctx.moveTo(1.6, 4.2); ctx.lineTo(1.8, 7.8);
         ctx.stroke();
       }
 
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.moveTo(-5.5, 0.8);
-      ctx.lineTo(-13.5, 2.8);
-      ctx.lineTo(-12.2, 4.6);
-      ctx.lineTo(-4.8, 3.2);
-      ctx.closePath();
-      ctx.fill();
+      // Feathered white tail plumes
+      [-1.2, 0, 1.2].forEach((tyOff) => {
+        drawFeatherPlume(-5.2, 1.2, -14.5, 2.5 + tyOff * 1.4, "#ffffff", 1.3);
+      });
 
-      // Radiant snow-white & golden-rimmed wing
-      const goldWingGrad = ctx.createLinearGradient(1, -6 * activeWing, -21 * activeWing, 5 * activeWing);
+      const goldWingGrad = ctx.createLinearGradient(1, -7.5 * activeWing, -22 * activeWing, 5.5 * activeWing);
       goldWingGrad.addColorStop(0, "#ffffff");
-      goldWingGrad.addColorStop(0.65, "#fef9c3");
+      goldWingGrad.addColorStop(0.55, "#fef9c3");
       goldWingGrad.addColorStop(1, "#fde047");
       ctx.fillStyle = goldWingGrad;
-      ctx.strokeStyle = isRoosting ? "#e0f2fe" : "#fef08a";
-      ctx.lineWidth = isRoosting ? 0.8 : 1.1;
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = isRoosting ? 0.9 : 1.15;
       ctx.beginPath();
       ctx.moveTo(1, -0.5);
       ctx.quadraticCurveTo(
-        -8 * activeWing,
-        isRoosting ? -4.2 : (-12 - flap * 12) * activeWing,
-        isRoosting ? -11.5 : -21 * activeWing,
-        isRoosting ? 1.5 : (-3 - flap * 10) * activeWing
+        -8.5 * activeWing,
+        isRoosting ? -5.6 : (-12.5 - flap * 12) * activeWing,
+        isRoosting ? -13.5 : -21.5 * activeWing,
+        isRoosting ? 1.2 : (-3 - flap * 10) * activeWing
       );
-      ctx.quadraticCurveTo(-7.5 * activeWing, 6.2 * activeWing, 1.5, 2.2);
+      ctx.quadraticCurveTo(-8 * activeWing, 6.8 * activeWing, 1.5, 2.2);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
+      // Feather layer lines on Caladrius wing
+      [-4.5, -8.5].forEach((fx) => {
+        drawFeatherPlume(fx, -1.2, fx - 3.8, 3.2, "#fde047", 0.85);
+      });
+
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.ellipse(0, 1.1, 6.8, 4.1, -0.1, 0, Math.PI * 2);
+      ctx.ellipse(0, 1.1, 7.0, 4.2, -0.1, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 3.1;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.moveTo(4.2, -0.5);
       ctx.bezierCurveTo(6.6, -3.2, 5.2, -6.2, 6.8, -8.2);
@@ -1598,14 +1584,15 @@
 
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(7.1, -8.6, 3.1, 0, Math.PI * 2);
+      ctx.arc(7.1, -8.6, 3.2, 0, Math.PI * 2);
       ctx.fill();
+
+      // Delicate white head plume
+      drawFeatherPlume(5.5, -11.2, 1.5, -13.6, "#fef9c3", 1.0);
 
       ctx.fillStyle = "#f59e0b";
       ctx.beginPath();
-      ctx.moveTo(9.8, -9.2);
-      ctx.lineTo(13.2, -8.4);
-      ctx.lineTo(9.8, -7.6);
+      ctx.moveTo(9.8, -9.2); ctx.lineTo(13.4, -8.4); ctx.lineTo(9.8, -7.6);
       ctx.closePath();
       ctx.fill();
 
@@ -1618,104 +1605,71 @@
       ctx.arc(8.2, -9.1, 0.55, 0, Math.PI * 2);
       ctx.fill();
     } else if (bird.type === "diamond") {
-      // ================================================================
-      // HUMA (Persian & Sufi Mythology)
-      // Permanently airborne (legless), kaleidoscopic teal/emerald/burnt-orange/gold,
-      // regal crest, dual-natured wing shimmer & flowing paradise tail plumes.
-      // ================================================================
-      const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, isRoosting ? 15 : 19);
-      aura.addColorStop(0, "rgba(103, 232, 249, 0.42)");
-      aura.addColorStop(0.55, "rgba(245, 158, 11, 0.24)");
+      // HUMA (Floor 2): Kaleidoscopic paradise plumes, dual-tone wings & crest
+      const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, isRoosting ? 16 : 20);
+      aura.addColorStop(0, "rgba(103, 232, 249, 0.46)");
+      aura.addColorStop(0.55, "rgba(245, 158, 11, 0.26)");
       aura.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, 0, isRoosting ? 15 : 19, 0, Math.PI * 2);
+      ctx.arc(0, 0, isRoosting ? 16 : 20, 0, Math.PI * 2);
       ctx.fill();
 
-      const wave1 = Math.sin(t * 4.5 + bird.wingPhase * 0.4) * 3.2;
-      const wave2 = Math.cos(t * 4.0 + bird.wingPhase * 0.4) * 3.0;
+      const wave1 = Math.sin(t * 4.5 + bird.wingPhase * 0.4) * 3.4;
+      const wave2 = Math.cos(t * 4.0 + bird.wingPhase * 0.4) * 3.2;
 
-      const tailG1 = ctx.createLinearGradient(-5, 0, -24, 3);
-      tailG1.addColorStop(0, "#38bdf8");
-      tailG1.addColorStop(0.5, "#34d399");
-      tailG1.addColorStop(1, "#fde047");
+      const tailG1 = ctx.createLinearGradient(-5, 0, -25, 3);
+      tailG1.addColorStop(0, "#38bdf8"); tailG1.addColorStop(0.5, "#34d399"); tailG1.addColorStop(1, "#fde047");
       ctx.strokeStyle = tailG1;
-      ctx.lineWidth = 2.0;
+      ctx.lineWidth = 2.1;
       ctx.beginPath();
       ctx.moveTo(-5, 0);
-      ctx.bezierCurveTo(-12, -3 + wave1, -18, 4 - wave1, -24, 1 + wave1 * 0.6);
+      ctx.bezierCurveTo(-12, -3 + wave1, -18, 4 - wave1, -25, 1 + wave1 * 0.6);
       ctx.stroke();
 
-      const tailG2 = ctx.createLinearGradient(-5, 1.5, -22, 5);
-      tailG2.addColorStop(0, "#fb923c");
-      tailG2.addColorStop(0.55, "#f59e0b");
-      tailG2.addColorStop(1, "#67e8f9");
+      const tailG2 = ctx.createLinearGradient(-5, 1.5, -23, 5);
+      tailG2.addColorStop(0, "#fb923c"); tailG2.addColorStop(0.55, "#f59e0b"); tailG2.addColorStop(1, "#67e8f9");
       ctx.strokeStyle = tailG2;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(-5, 1.6);
-      ctx.bezierCurveTo(-11, 4 + wave2, -16, -1 - wave2, -21, 3.5 + wave2 * 0.5);
+      ctx.bezierCurveTo(-11, 4 + wave2, -16, -1 - wave2, -22, 3.5 + wave2 * 0.5);
       ctx.stroke();
 
-      // Far wing (vibrant burnt-orange & solar gold)
-      const farWing = ctx.createLinearGradient(1, -8 * activeWing, -19 * activeWing, 1);
-      farWing.addColorStop(0, "#fde047");
-      farWing.addColorStop(0.55, "#fb923c");
-      farWing.addColorStop(1, "#ef4444");
+      const farWing = ctx.createLinearGradient(1, -8.5 * activeWing, -20 * activeWing, 1);
+      farWing.addColorStop(0, "#fde047"); farWing.addColorStop(0.55, "#fb923c"); farWing.addColorStop(1, "#ef4444");
       ctx.fillStyle = farWing;
       ctx.beginPath();
       ctx.moveTo(1, -1);
-      ctx.quadraticCurveTo(
-        -7.5 * activeWing,
-        (-11.5 - flap * 10) * activeWing,
-        -19 * activeWing,
-        (-4.5 - flap * 9) * activeWing
-      );
+      ctx.quadraticCurveTo(-7.5 * activeWing, (-12 - flap * 10) * activeWing, -19.5 * activeWing, (-4.5 - flap * 9) * activeWing);
       ctx.quadraticCurveTo(-7 * activeWing, 0.5, 1, 0);
       ctx.closePath();
       ctx.fill();
 
       const bodyG = ctx.createLinearGradient(-6, -5, 7, 5);
-      bodyG.addColorStop(0, "#38bdf8");
-      bodyG.addColorStop(0.45, "#10b981");
-      bodyG.addColorStop(0.8, "#f59e0b");
-      bodyG.addColorStop(1, "#fb923c");
+      bodyG.addColorStop(0, "#38bdf8"); bodyG.addColorStop(0.45, "#10b981"); bodyG.addColorStop(0.8, "#f59e0b"); bodyG.addColorStop(1, "#fb923c");
       ctx.fillStyle = bodyG;
       ctx.beginPath();
       ctx.ellipse(0, 0.2, 7.6, 4.3, -0.08, 0, Math.PI * 2);
       ctx.fill();
 
-      // Near wing (vivid kaleidoscopic sky-cyan, emerald & gold rim)
-      const nearWing = ctx.createLinearGradient(2, -7 * activeWing, -22 * activeWing, 5 * activeWing);
-      nearWing.addColorStop(0, "#ffffff");
-      nearWing.addColorStop(0.35, "#38bdf8");
-      nearWing.addColorStop(0.75, "#10b981");
-      nearWing.addColorStop(1, "#fde047");
+      const nearWing = ctx.createLinearGradient(2, -7.5 * activeWing, -22.5 * activeWing, 5.5 * activeWing);
+      nearWing.addColorStop(0, "#ffffff"); nearWing.addColorStop(0.35, "#38bdf8"); nearWing.addColorStop(0.75, "#10b981"); nearWing.addColorStop(1, "#fde047");
       ctx.fillStyle = nearWing;
-      ctx.strokeStyle = isRoosting ? "none" : "#a5f3fc";
-      ctx.lineWidth = isRoosting ? 0 : 1.0;
+      ctx.strokeStyle = "#a5f3fc";
+      ctx.lineWidth = 0.95;
       ctx.beginPath();
       ctx.moveTo(1.2, -0.2);
-      ctx.quadraticCurveTo(
-        -8.5 * activeWing,
-        (-10 - flap * 11) * activeWing,
-        -21 * activeWing,
-        (-1.5 - flap * 10) * activeWing
-      );
-      ctx.quadraticCurveTo(-9.5 * activeWing, 6.2 * activeWing, 1, 2);
+      ctx.quadraticCurveTo(-8.5 * activeWing, (-10.5 - flap * 11) * activeWing, -21.5 * activeWing, (-1.5 - flap * 10) * activeWing);
+      ctx.quadraticCurveTo(-9.5 * activeWing, 6.4 * activeWing, 1, 2);
       ctx.closePath();
       ctx.fill();
-      if (!isRoosting) ctx.stroke();
-
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(5.8, -5.2);
-      ctx.quadraticCurveTo(2.5, -9.2, -0.5, -8.4);
       ctx.stroke();
+
+      drawFeatherPlume(5.8, -5.2, -0.8, -8.8, "#fde047", 1.25);
       ctx.fillStyle = "#67e8f9";
       ctx.beginPath();
-      ctx.arc(-0.5, -8.4, 1.2, 0, Math.PI * 2);
+      ctx.arc(-0.8, -8.8, 1.3, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#67e8f9";
@@ -1725,9 +1679,7 @@
 
       ctx.fillStyle = "#fde047";
       ctx.beginPath();
-      ctx.moveTo(9.5, -3.2);
-      ctx.lineTo(12.8, -2.2);
-      ctx.lineTo(9.5, -1.4);
+      ctx.moveTo(9.5, -3.2); ctx.lineTo(12.8, -2.2); ctx.lineTo(9.5, -1.4);
       ctx.closePath();
       ctx.fill();
 
@@ -1740,34 +1692,27 @@
       ctx.arc(7.7, -3.2, 0.45, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // ================================================================
-      // ZHAR-PTITSA / FIREBIRD (Slavic Mythology)
-      // Radiant living-light ember plumage (red/orange/gold), delicate
-      // crown-like peacock crest, sweeping tail with glowing eye-spots,
-      // and crystal-bright sparkling eyes.
-      // ================================================================
+      // ZHAR-PTITSA / FIREBIRD (Floor 3): Fiery plumage, peacock crest & eye-spot plumes
       const glowPulse = 0.9 + 0.1 * Math.sin(t * 4.2);
-      const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, (isRoosting ? 17 : 21) * glowPulse);
-      aura.addColorStop(0, "rgba(254, 240, 138, 0.7)");
-      aura.addColorStop(0.5, "rgba(249, 115, 22, 0.34)");
+      const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, (isRoosting ? 18 : 22) * glowPulse);
+      aura.addColorStop(0, "rgba(254, 240, 138, 0.72)");
+      aura.addColorStop(0.5, "rgba(249, 115, 22, 0.36)");
       aura.addColorStop(1, "rgba(239, 68, 68, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, 0, (isRoosting ? 17 : 21) * glowPulse, 0, Math.PI * 2);
+      ctx.arc(0, 0, (isRoosting ? 18 : 22) * glowPulse, 0, Math.PI * 2);
       ctx.fill();
 
-      const tailWave = Math.sin(t * 3.8 + bird.wingPhase * 0.35) * 2.8;
+      const tailWave = Math.sin(t * 3.8 + bird.wingPhase * 0.35) * 2.9;
       const tailCoords = [
-        { ex: -22, ey: -1.5 + tailWave },
-        { ex: -20, ey: 4.0 - tailWave * 0.6 },
+        { ex: -23, ey: -1.8 + tailWave },
+        { ex: -21, ey: 4.2 - tailWave * 0.6 },
       ];
       tailCoords.forEach((tc, i) => {
         const tg = ctx.createLinearGradient(-5, 1, tc.ex, tc.ey);
-        tg.addColorStop(0, "#ef4444");
-        tg.addColorStop(0.55, "#f97316");
-        tg.addColorStop(1, "#fde047");
+        tg.addColorStop(0, "#ef4444"); tg.addColorStop(0.55, "#f97316"); tg.addColorStop(1, "#fde047");
         ctx.strokeStyle = tg;
-        ctx.lineWidth = i === 0 ? 2.1 : 1.6;
+        ctx.lineWidth = i === 0 ? 2.2 : 1.7;
         ctx.beginPath();
         ctx.moveTo(-5, 1);
         ctx.quadraticCurveTo(-13, 3 + tailWave * (i === 0 ? 1 : -0.6), tc.ex, tc.ey);
@@ -1775,64 +1720,48 @@
 
         ctx.fillStyle = "#fde047";
         ctx.beginPath();
-        ctx.ellipse(tc.ex, tc.ey, 2.8, 2.0, 0, 0, Math.PI * 2);
+        ctx.ellipse(tc.ex, tc.ey, 2.9, 2.1, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = "#ef4444";
         ctx.beginPath();
-        ctx.arc(tc.ex, tc.ey, 1.35, 0, Math.PI * 2);
+        ctx.arc(tc.ex, tc.ey, 1.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = "#e0f2fe";
         ctx.beginPath();
-        ctx.arc(tc.ex + 0.2, tc.ey - 0.2, 0.65, 0, Math.PI * 2);
+        ctx.arc(tc.ex + 0.2, tc.ey - 0.2, 0.7, 0, Math.PI * 2);
         ctx.fill();
       });
 
       const fg = ctx.createLinearGradient(0, -6, 0, 6);
-      fg.addColorStop(0, "#fef08a");
-      fg.addColorStop(0.5, "#f97316");
-      fg.addColorStop(1, "#dc2626");
+      fg.addColorStop(0, "#fef08a"); fg.addColorStop(0.5, "#f97316"); fg.addColorStop(1, "#dc2626");
       ctx.fillStyle = fg;
       ctx.beginPath();
       ctx.ellipse(0, 0.4, 7.8, 4.9, -0.06, 0, Math.PI * 2);
       ctx.fill();
 
-      // Living-light sweeping ember wing with golden-white tips
-      const wingG = ctx.createLinearGradient(2, -7 * activeWing, -22 * activeWing, 5 * activeWing);
-      wingG.addColorStop(0, "#ffffff");
-      wingG.addColorStop(0.32, "#fde047");
-      wingG.addColorStop(0.7, "#f97316");
-      wingG.addColorStop(1, "#ef4444");
+      const wingG = ctx.createLinearGradient(2, -7.5 * activeWing, -22.5 * activeWing, 5.5 * activeWing);
+      wingG.addColorStop(0, "#ffffff"); wingG.addColorStop(0.32, "#fde047"); wingG.addColorStop(0.7, "#f97316"); wingG.addColorStop(1, "#ef4444");
       ctx.fillStyle = wingG;
-      ctx.strokeStyle = isRoosting ? "none" : "#fef08a";
-      ctx.lineWidth = isRoosting ? 0 : 1.05;
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 1.05;
       ctx.beginPath();
       ctx.moveTo(1.5, -0.4);
-      ctx.quadraticCurveTo(
-        -9 * activeWing,
-        (-10.5 - flap * 11.5) * activeWing,
-        (-20.5 - spread * 3.5) * activeWing,
-        (-2.5 - flap * 10) * activeWing
-      );
-      ctx.quadraticCurveTo(-9.5 * activeWing, 6.5 * activeWing, 1.2, 2.2);
+      ctx.quadraticCurveTo(-9 * activeWing, (-11 - flap * 11.5) * activeWing, -21 * activeWing, (-2.5 - flap * 10) * activeWing);
+      ctx.quadraticCurveTo(-9.5 * activeWing, 6.8 * activeWing, 1.2, 2.2);
       ctx.closePath();
       ctx.fill();
-      if (!isRoosting) ctx.stroke();
+      ctx.stroke();
 
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 1.25;
       const crestTips = [
-        [3.6, -9.4],
-        [6.0, -10.5],
-        [8.4, -9.2],
+        [3.4, -9.6],
+        [6.0, -10.8],
+        [8.6, -9.5],
       ];
       crestTips.forEach(([cx, cy]) => {
-        ctx.beginPath();
-        ctx.moveTo(6.2, -5.2);
-        ctx.lineTo(cx, cy);
-        ctx.stroke();
+        drawFeatherPlume(6.2, -5.2, cx, cy, "#fde047", 1.25);
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.arc(cx, cy, 1.05, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 1.1, 0, Math.PI * 2);
         ctx.fill();
       });
 
@@ -1843,9 +1772,7 @@
 
       ctx.fillStyle = "#facc15";
       ctx.beginPath();
-      ctx.moveTo(9.8, -3.2);
-      ctx.lineTo(13.2, -2.0);
-      ctx.lineTo(9.8, -1.2);
+      ctx.moveTo(9.8, -3.2); ctx.lineTo(13.2, -2.0); ctx.lineTo(9.8, -1.2);
       ctx.closePath();
       ctx.fill();
 
@@ -1961,7 +1888,6 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Vibrant living-light + phosphorescent aura (no shadow)
     const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
     aura.addColorStop(0, "rgba(255, 255, 255, 0.68)");
     aura.addColorStop(0.35, "rgba(253, 224, 71, 0.45)");
@@ -1972,7 +1898,6 @@
     ctx.arc(0, 0, 24, 0, Math.PI * 2);
     ctx.fill();
 
-    // Rich, vibrant multi-plume tail: Huma paradise ribbons + Zhar-ptitsa glowing eye-spots
     const w1 = Math.sin(t * 5.2) * 3.4;
     const w2 = Math.cos(t * 4.6) * 3.2;
     const tailSpecs = [
@@ -1983,9 +1908,7 @@
     ];
     tailSpecs.forEach((ts) => {
       const tg = ctx.createLinearGradient(-5, 0, ts.ex, ts.ey);
-      tg.addColorStop(0, ts.c0);
-      tg.addColorStop(0.5, ts.c1);
-      tg.addColorStop(1, ts.c2);
+      tg.addColorStop(0, ts.c0); tg.addColorStop(0.5, ts.c1); tg.addColorStop(1, ts.c2);
       ctx.strokeStyle = tg;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
@@ -2009,12 +1932,8 @@
       }
     });
 
-    // Far colossal wing (vivid ember-crimson, solar gold & sapphire feather edge)
     const farG = ctx.createLinearGradient(1, -7, -21, 3);
-    farG.addColorStop(0, "#ffffff");
-    farG.addColorStop(0.35, "#fde047");
-    farG.addColorStop(0.7, "#f97316");
-    farG.addColorStop(1, "#dc2626");
+    farG.addColorStop(0, "#ffffff"); farG.addColorStop(0.35, "#fde047"); farG.addColorStop(0.7, "#f97316"); farG.addColorStop(1, "#dc2626");
     ctx.fillStyle = farG;
     ctx.strokeStyle = "#fde047";
     ctx.lineWidth = 0.85;
@@ -2026,24 +1945,15 @@
     ctx.fill();
     ctx.stroke();
 
-    // Legless airborne sovereign body (Huma + Caladrius snow-white chest + Alicanto sheen)
     const bodyG = ctx.createLinearGradient(-8, -5, 8, 5);
-    bodyG.addColorStop(0, "#06b6d4");
-    bodyG.addColorStop(0.35, shift > 0.5 ? "#fde047" : "#e2e8f0");
-    bodyG.addColorStop(0.7, "#ffffff");
-    bodyG.addColorStop(1, "#f97316");
+    bodyG.addColorStop(0, "#06b6d4"); bodyG.addColorStop(0.35, shift > 0.5 ? "#fde047" : "#e2e8f0"); bodyG.addColorStop(0.7, "#ffffff"); bodyG.addColorStop(1, "#f97316");
     ctx.fillStyle = bodyG;
     ctx.beginPath();
     ctx.ellipse(0, 0.4, 8.8, 4.9, -0.08, 0, Math.PI * 2);
     ctx.fill();
 
-    // Near colossal wing with distinct vibrant feather layers & luminous tips
     const nearG = ctx.createLinearGradient(2, -7, -22, 5);
-    nearG.addColorStop(0, "#ffffff");
-    nearG.addColorStop(0.28, "#67e8f9");
-    nearG.addColorStop(0.58, "#10b981");
-    nearG.addColorStop(0.84, "#f59e0b");
-    nearG.addColorStop(1, "#ef4444");
+    nearG.addColorStop(0, "#ffffff"); nearG.addColorStop(0.28, "#67e8f9"); nearG.addColorStop(0.58, "#10b981"); nearG.addColorStop(0.84, "#f59e0b"); nearG.addColorStop(1, "#ef4444");
     ctx.fillStyle = nearG;
     ctx.strokeStyle = "#fef9c3";
     ctx.lineWidth = 1.05;
@@ -2055,17 +1965,10 @@
     ctx.fill();
     ctx.stroke();
 
-    // Individual vibrant feather barb accents along the colossal wing
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
-    ctx.lineWidth = 0.85;
-    [-6, -11, -16].forEach((fx, idx) => {
-      ctx.beginPath();
-      ctx.moveTo(fx, -1.5 - flap * 4);
-      ctx.lineTo(fx - 3.5, 3.2 + idx * 0.6 - flap * 3);
-      ctx.stroke();
+    [-5, -9.5, -14, -18].forEach((fx, idx) => {
+      drawFeatherPlume(fx, -1.5 - flap * 4, fx - 3.8, 3.2 + idx * 0.4 - flap * 3, "#ffffff", 0.85);
     });
 
-    // Caladrius spotless snow-white regal S-curved neck
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 3.3;
     ctx.beginPath();
@@ -2073,40 +1976,29 @@
     ctx.bezierCurveTo(7.4, -3.4, 5.8, -6.4, 7.6, -8.4);
     ctx.stroke();
 
-    // Zhar-ptitsa 3-plume peacock crown crest
-    ctx.strokeStyle = "#fde047";
-    ctx.lineWidth = 1.35;
     [
       [4.2, -13.0],
       [7.0, -14.2],
       [9.6, -12.8],
     ].forEach(([cx, cy]) => {
-      ctx.beginPath();
-      ctx.moveTo(7.2, -10.4);
-      ctx.lineTo(cx, cy);
-      ctx.stroke();
+      drawFeatherPlume(7.2, -10.4, cx, cy, "#fde047", 1.35);
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.arc(cx, cy, 1.15, 0, Math.PI * 2);
       ctx.fill();
     });
 
-    // Head (snow-white + pearlescent glow)
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
     ctx.arc(7.8, -8.8, 3.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Alicanto hooked golden eagle beak
     ctx.fillStyle = "#f59e0b";
     ctx.beginPath();
-    ctx.moveTo(10.8, -9.6);
-    ctx.quadraticCurveTo(15.2, -9.2, 14.5, -6.2);
-    ctx.lineTo(10.8, -7.4);
+    ctx.moveTo(10.8, -9.6); ctx.quadraticCurveTo(15.2, -9.2, 14.5, -6.2); ctx.lineTo(10.8, -7.4);
     ctx.closePath();
     ctx.fill();
 
-    // Caladrius + Zhar-ptitsa piercing crystal-bright eye
     ctx.fillStyle = "#0ea5e9";
     ctx.beginPath();
     ctx.arc(8.8, -9.1, 1.35, 0, Math.PI * 2);
@@ -2195,13 +2087,11 @@
       const zVal = sov.z ?? 0;
       const depthScale = 1 + zVal * 0.14;
 
-      // 1. Far-side spiral ribbon & bird (behind the Witch when z < 0)
       drawSovereignSerpentTrail(sov.trail, false);
       if (zVal < 0) {
         drawColossalFusionBird(sov, av.clock, depthScale);
       }
 
-      // 2. Spiral binding aura & 12s progress ring around the Witch
       ctx.save();
       const pulse = 0.9 + 0.1 * Math.sin(av.clock * 8);
       const haloR = (42 - prog * 8) * pulse;
@@ -2227,7 +2117,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // 3. Front-side spiral ribbon & bird (in front of the Witch when z >= 0)
       drawSovereignSerpentTrail(sov.trail, true);
       if (zVal >= 0) {
         drawColossalFusionBird(sov, av.clock, depthScale);
@@ -2307,6 +2196,7 @@
         vx: b.vx || 0,
         dir: b.dir || 1,
         attackCd: b.attackCd || 0,
+        phoenixCd: b.phoenixCd || 0,
         status: b.status || "roosting",
       })),
     };
@@ -2341,6 +2231,7 @@
         b.targetSpecies = EGG_SPECS[b.type].targetSpecies;
         b.name = EGG_SPECS[b.type].birdName;
         b.floor = EGG_SPECS[b.type].floor;
+        b.phoenixCd = typeof b.phoenixCd === "number" ? b.phoenixCd : 0;
         b.trail = [];
         b.tilt = 0;
         b.wingSpread = b.type === "diamond" ? 0.55 : 0.08;
@@ -2541,7 +2432,7 @@
     const floorNum = floorIndex + 1;
 
     const subText = bird
-      ? `Floor ${floorNum} · <b>${bird.name}</b> (${spec ? spec.badge + " " + spec.name : bird.type}) · Targets <b>${bird.targetSpecies}s</b> when attacking structures are down.`
+      ? `Floor ${floorNum} · <b>${bird.name}</b> (${spec ? spec.badge + " " + spec.name : bird.type}) · Targets <b>${bird.targetSpecies}s</b> when attacking structures are down${bird.type === "mythic" ? " (also targets Phoenix)" : ""}.`
       : `Floor ${floorNum} of the 4-Floor Bird Roost is empty.`;
 
     menu.innerHTML = `<div class="rm-title">🪶 Roost Floor ${floorNum}</div>
@@ -2761,7 +2652,6 @@
     document.addEventListener("pointercancel", (e) => endRoostDrag(e, true), true);
   })();
 
-  // Keep state synced across page reloads & resets
   window.addEventListener("DOMContentLoaded", () => {
     setTimeout(restoreAvianState, 80);
     setInterval(() => {
