@@ -1532,9 +1532,26 @@ const CODEX = [
         <li>Drains slowly in normal skies and recharges from the purple dome <b>only when positioned inside a Magical Tree's dome range</b>.</li></ul>`,
   ],
   [
+    "🦉 Barn Owl &amp; Feather Locks",
+    `<p>Every <b>100s</b> for <b>36s</b>, a brooding <b>Barn Owl (9 HP)</b> enters the sky with a right-side countdown timer.</p>
+        <ul><li>She hunts up to <b>2 ground pups</b>, then perches on unlocked attacking structures (Magical Trees &amp; Stone Lookout Spires) to wrap them in layered feathers over <b>9s</b>.</li>
+        <li>Feather-locked structures cannot fire or auto-alarm while locked. Trees, Spires, and the underground <b>Prism-Shard Piercer</b> (which shoos her every <b>4s</b>) can target her, and clicking her with the Dig tool also deals damage.</li>
+        <li>During <b>Grace Sky</b>, after dropping all 4 gift boxes, the <b>Good Fairy Brother</b> slowly purifies owl feathers over <b>6.5s</b> per structure.</li></ul>`,
+  ],
+  [
+    "🪶 4-Floor Roost, Incubators &amp; 4-Bird Fusion",
+    `<p>Build up to <b>4 glowing nest Incubators</b> in empty dug underground tunnels (1 egg per incubator; no duplicate birds) and rest hatched birds on the <b>4-floor Bird Roost</b> (drag to move; right-click a floor to remove its bird).</p>
+        <ul><li><b>🥈 Silver Egg (20💎, 18s):</b> hatches <b>Alicanto</b> (targets <b>coyotes</b>).</li>
+        <li><b>🥇 Gold Egg (60💎, 36s):</b> hatches <b>Caladrius</b> (targets <b>hawks</b> in the sky).</li>
+        <li><b>💎 Diamond Egg (80💎, 66s):</b> hatches <b>Huma</b> (targets <b>humans</b>).</li>
+        <li><b>🔥 Mythic Egg (100💎, 120s):</b> hatches <b>Zhar-ptitsa / Firebird</b> (targets <b>owls</b>).</li>
+        <li>Birds only leave their floor to hunt their assigned target when <b>all</b> attacking structures (Trees &amp; Spires) are drained or Witch/Owl-locked, earning 🌾 food &amp; 🧱 dirt on strikes.</li>
+        <li><b>4-Bird Fusion:</b> once a Witch Sky is active and at least <b>1 Ghost Pup</b> is summoned, if <b>all 4 birds</b> are present, they fuse into one giant bird with all four birds' features, coil around the Witch for <b>12s</b>, and eliminate her to end her sky.</li></ul>`,
+  ],
+  [
     "🧙‍♀️ Dark Witch Sky &amp; 📕 Talismans",
-    `<p>Losing <b>10 pups</b> in a cycle queues a <b>25s</b> countdown (with a 10s warning) before the <b>30s Dark Witch Sky</b> begins. The death count is saved, so refreshing the page won't reset it.</p>
-        <ul><li>A broom-riding Witch (<b>8 HP</b>) glides in slowly, pauses, then hexes exposed pups within <b>3 columns</b> left or right and summons <b>1 Ghost Pup per 2 Nurseries</b> (up to <b>4</b>; you need 2+ Nurseries reachable from an open hole). Ghosts move through dug tunnels toward Nurseries.</li>
+    `<p>Losing <b>10 pups</b> in a cycle queues a <b>25s</b> countdown (with a 10s warning) before the <b>Dark Witch Sky</b> begins. The death count is saved, so refreshing the page won't reset it.</p>
+        <ul><li>A broom-riding Witch glides in slowly, pauses, then hexes exposed pups within <b>3 columns</b> left or right and summons <b>1 Ghost Pup per 2 Nurseries</b> (up to <b>4</b>; you need 2+ Nurseries reachable from an open hole). Ghosts move through dug tunnels toward Nurseries.</li>
         <li>After summoning ghosts, she channels a <b>3s Dark Sky-Strike</b> onto nearby surface buildings, sealing them with thorny <b>W-runes</b> that disable their powers until unlocked by the <b>White Fairy</b>.</li>
         <li>Magical Trees and Stone Lookout Spires outside her 3-column range shoot at her; defeating her awards <b>+25 💎 Diamonds</b> and resets the death count to 0.</li>
         <li>An active Witch fight is not saved: refreshing mid-fight ends it and resets the death count.</li>
@@ -1568,7 +1585,7 @@ const CODEX = [
         <li><b>Rainstorms:</b> cuts burrow flood rise by <b>15%</b> and acts as a <b>1.5-column umbrella</b> shielding outside pups from rain sickness.</li></ul>`,
   ],
   [
-    "🧚‍♀️ White Fairy & 🌙 Moon Healing",
+    "🧚‍♀️ White Fairy &amp; 🌙 Moon Healing",
     `<p>During a <b>Purple Dome</b>, if any surface building is Witch-locked, a <b>White Fairy</b> glides in from the right (<b>28s</b>) to unlock buildings one by one (<b>6s</b> each).</p>
         <ul><li>If she unlocks <b>more than 3 buildings</b>, she exhausts her magic and turns into a <b>🗿 Petrified Stone Statue</b> on the ground.</li>
         <li><b>How to heal her (2 nights):</b> drag the statue directly under the <b>Moon</b>, then at <b>Night</b> tap the Moon (<b>4💎, 20🪙, 300🌾</b>) to charge it. Each charged night heals <b>50%</b>; at 100% she ascends back to the sky.</li>
@@ -1582,20 +1599,20 @@ const CODEX = [
         <li><b>The Wrath Sky danger:</b> her brother enters angrily, hurls his war-wand to become a shadow-serpent after 2.5s, slips through any hole (even Lv.3 packed craters), devours <b>Talisman Books</b> in its path without stopping, ignores above-ground pups, and eliminates up to <b>3 sheltered underground pups</b> before returning to his wand.</li></ul>`,
   ],
   [
-    "🔥 Golden Phoenix & 🪙 Gold",
+    "🔥 Golden Phoenix &amp; 🪙 Gold",
     `<p>Every ~50s, a radiant <b>Golden Phoenix (3 HP)</b> soars across the sky.</p>
         <ul><li><b>Magical Trees</b> and the <b>Stone Lookout Spire</b> automatically fire arrows at it.</li>
         <li>Defeating it drops a glowing <b>Gold Box (+12🪙)</b> on the prairie that fades after 18s—tap it quickly to collect.</li></ul>`,
   ],
   [
-    "🌅 Sky cycle, pace & eras",
+    "🌅 Sky cycle, pace &amp; eras",
     `<p>The sky loops every <b>283 seconds</b> through <b>dawn (60s), day (80s), sunset (65s), and night (78s)</b>, overridden during the 50s purple sky, the Witch sky, or storms.</p>
         <ul><li>Hazard pace starts gentle (0.35×) and scales gradually.</li>
         <li>Predators arrive sooner and more often as your coterie and the days grow.</li>
         <li>Reach the Town Map population goal to advance <b>Eras</b> for bonus supplies and new colonies.</li></ul>`,
   ],
   [
-    "⭐ Levels, XP, gold & diamonds",
+    "⭐ Levels, XP, gold &amp; diamonds",
     `<p>Finish a Colony Level's goals to level up, earn XP &amp; 🪙 Gold, and boost resource harvests by +25% per level. Clearing harder milestone levels also awards bonus <b>💎 Diamonds</b>.</p>
         <ul><li>Tap the 🪙 pill to trade 25 gold for +20🌾, +10🧱 and full pup healing.</li></ul>`,
   ],
