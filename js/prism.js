@@ -157,8 +157,8 @@ function updatePrisms(dt) {
       const px = layout.gridLeft + (p.c + 0.5) * layout.tileW;
       const py = layout.gridTop + (p.r + 0.5) * layout.tileH;
       fx.beams.push(_prismMakeBeam(px, py - 8 * u, owl.x, owl.y));
-      if (typeof shooBarnOwl === "function") {
-        shooBarnOwl(110, 1);
+      if (typeof damageBarnOwl === "function") {
+        damageBarnOwl(1, owl.x, owl.y);
       }
     }
 

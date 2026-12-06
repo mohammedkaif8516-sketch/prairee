@@ -302,11 +302,11 @@ function sanctuaryFactor() {
     }
     function sanctuaryProtecting() {
       const sc = state && state.sanctuary;
-      return !!(sc && sc.left > 0 && !witchEraBusy() && state.trees && state.trees.some(t => !t.witchLocked));
+      return !!(sc && sc.left > 0 && !witchEraBusy() && state.trees && state.trees.some(t => !t.witchLocked && !t.owlLocked));
     }
     function sanctuaryZoneHit(px) {
       const r = layout.tileW * SANCT_RADIUS_COLS;
-      return state.trees.some(t => !t.witchLocked && Math.abs(px - (layout.gridLeft + t.x * layout.tileW)) <= r);
+      return state.trees.some(t => !t.witchLocked && !t.owlLocked && Math.abs(px - (layout.gridLeft + t.x * layout.tileW)) <= r);
     }
     function banishPredator(p) {
       if (p.scared) return;
@@ -361,7 +361,8 @@ if (witchEraBusy()) {
     sc.warnedSec = null;
     sc.chimeCd = 3.2;
         while (sc.nextAt <= state.time) sc.nextAt += SANCT_PERIOD;
-        if (state.trees.length) {
+        const activeTrees = (state.trees || []).filter(t => !t.witchLocked && !t.owlLocked);
+        if (activeTrees.length) {
           sfx.playSanctuaryStart();
           state.predators.forEach(pr => {
             if (!pr.scared && sanctuaryZoneHit(pr.x)) banishPredator(pr);
@@ -370,8 +371,8 @@ if (witchEraBusy()) {
           addPopup('🔮 Purple dome active!', layout.width * 0.5, 44, '#e9d5ff');
         } else {
           sfx.playTone(392, 523.25, 0.35, 'sine', 0.1);
-          toast('🔮 The sky turns purple, but you have no Magical Tree to channel it, so the land is NOT protected. Unlock a tree (3 hospitals or 3 nurseries) and plant it to be safe at the next purple sky in 3 minutes.', 9000);
-          addPopup('🔮 Purple sky: no tree, no protection', layout.width * 0.5, 44, '#fca5a5');
+          toast('🔮 The sky turns purple, but you have no unlocked Magical Tree to channel it, so the land is NOT protected. Unlock or free a tree (3 hospitals or 3 nurseries) and plant it to be safe at the next purple sky in 3 minutes.', 9000);
+          addPopup('🔮 Purple sky: no unlocked tree', layout.width * 0.5, 44, '#fca5a5');
         }
       } else {
         const rem = Math.ceil(sc.nextAt - state.time);
@@ -523,7 +524,7 @@ if (witchEraBusy()) {
       }
       if (!state.trees.length) return;
       state.trees.forEach(t => {
-        if (t.witchLocked) return;
+        if (t.witchLocked || t.owlLocked) return;
         if (t.magicPower === undefined) t.magicPower = 100;
         if (t.sprout !== undefined && t.sprout < 1) {
           const dur = t.sproutDur || TREE_SPROUT_DUR;

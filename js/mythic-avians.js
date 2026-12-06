@@ -184,16 +184,7 @@
     return ["silver", "gold", "diamond", "mythic"].every((k) => present.has(k));
   }
 
-  function getActivePhoenixTarget() {
-    if (!state || !state.phoenix || state.phoenix.hp <= 0) return null;
-    const phx = state.phoenix;
-    return {
-      isPhoenix: true,
-      x: phx.x,
-      y: phx.y ?? layout.surfaceHeight * 0.24,
-      phoenix: phx,
-    };
-  }
+   
 
   function spawnBirdFromEgg(av, eggType, fromX, fromY) {
     const spec = EGG_SPECS[eggType];
@@ -365,10 +356,13 @@
     if (targetKind === "human") {
       return (state.predators || []).find((p) => p && !p.scared && p.species === "human") || null;
     }
-    if (targetKind === "owl") {
+    if (bird.type === "mythic" || bird.targetSpecies === "owl") {
       const oc = state.barnOwlCycle;
       if (oc && oc.active && oc.owl && oc.owl.hp > 0) {
-        return { isOwl: true, x: oc.owl.x, y: oc.owl.y, owl: oc.owl };
+        return { kind: "owl", isOwl: true, x: oc.owl.x, y: oc.owl.y, ref: oc.owl, owl: oc.owl, dur: 4.0 };
+      }
+      if (state.phoenix && state.phoenix.hp > 0) {
+        return { kind: "phoenix", isPhoenix: true, x: state.phoenix.x, y: state.phoenix.y, ref: state.phoenix, phoenix: state.phoenix, dur: 3.0 };
       }
       return null;
     }
@@ -391,76 +385,7 @@
     return { foodGain, dirtGain };
   }
 
-  function applyMythicOwlThreeHitStrike(owl, x, y) {
-    const startHp = Math.max(OWL_HITS_TO_DEFEAT, owl.maxHp || owl.hp || OWL_HITS_TO_DEFEAT);
-    if (!owl.maxHp) owl.maxHp = startHp;
-    owl._mythicStrikes = (owl._mythicStrikes || 0) + 1;
-    const strikes = owl._mythicStrikes;
-
-    if (strikes >= OWL_HITS_TO_DEFEAT) {
-      const remaining = Math.max(1, owl.hp || 1);
-      if (typeof damageBarnOwl === "function") {
-        damageBarnOwl(remaining, x, y);
-      } else {
-        owl.hp = 0;
-      }
-      return { defeated: true, strikes };
-    }
-
-    const stepDmg = Math.max(1, Math.floor(startHp / OWL_HITS_TO_DEFEAT));
-    const maxAllowedDmg = Math.max(0, (owl.hp || 1) - 1);
-    const actualDmg = Math.min(stepDmg, maxAllowedDmg);
-
-    if (actualDmg > 0) {
-      if (typeof damageBarnOwl === "function") {
-        damageBarnOwl(actualDmg, x, y);
-      } else {
-        owl.hp = Math.max(1, (owl.hp || 1) - actualDmg);
-      }
-    }
-    return { defeated: false, strikes };
-  }
-
-  function fireMythicShotAtPhoenix(bird, phxTarget) {
-    if (!bird || !phxTarget) return;
-    const av = ensureAvianState();
-    if (av) {
-      av.strikeFlashes.push({
-        x: phxTarget.x,
-        y: phxTarget.y,
-        color: "#fde047",
-        accent: "#fb923c",
-        timer: 0,
-        dur: 0.42,
-      });
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        pushMote(
-          av,
-          phxTarget.x,
-          phxTarget.y,
-          Math.cos(a) * 28,
-          Math.sin(a) * 28,
-          i % 2 === 0 ? "#fde047" : "#fb923c",
-          1.9,
-          0.55,
-          "spark"
-        );
-      }
-    }
-
-    if (typeof fireArrowAtPhoenix === "function") {
-      fireArrowAtPhoenix(bird.x, bird.y, "#fde047");
-    } else if (typeof damagePhoenix === "function") {
-      damagePhoenix(1);
-    } else if (phxTarget.phoenix && typeof phxTarget.phoenix.hp === "number") {
-      phxTarget.phoenix.hp = Math.max(0, phxTarget.phoenix.hp - 1);
-    }
-
-    if (typeof spawnParticles === "function") {
-      spawnParticles(phxTarget.x, phxTarget.y, ["#fde047", "#fb923c", "#ffffff"], 12, 0.75);
-    }
-  }
+   
 
   function applyBirdStrike(bird, target) {
     if (!bird || !target) return;
@@ -483,40 +408,7 @@
       });
     }
 
-    if (target.isPhoenix) {
-      fireMythicShotAtPhoenix(bird, target);
-      if (typeof addPopup === "function") {
-        addPopup(
-          `🔥 ${bird.name} hit Phoenix! (+${foodGain}🌾 +${dirtGain}🧱)`,
-          target.x,
-          Math.min(target.y - 20, layout.surfaceHeight - 36),
-          "#fde047"
-        );
-      }
-      if (typeof updateHUD === "function") updateHUD();
-      return;
-    }
-
-    if (target.isOwl) {
-      const owlObj = target.owl || (state.barnOwlCycle && state.barnOwlCycle.owl);
-      const res = owlObj
-        ? applyMythicOwlThreeHitStrike(owlObj, target.x, target.y)
-        : { defeated: false, strikes: 1 };
-
-      if (typeof addPopup === "function") {
-        const hitLabel = res.defeated
-          ? `🔥 ${bird.name} finished Owl (${OWL_HITS_TO_DEFEAT}/${OWL_HITS_TO_DEFEAT})!`
-          : `🔥 ${bird.name} hit Owl (${res.strikes}/${OWL_HITS_TO_DEFEAT}) +${foodGain}🌾 +${dirtGain}🧱`;
-        addPopup(
-          hitLabel,
-          target.x,
-          Math.min(target.y - 24, layout.surfaceHeight - 40),
-          res.defeated ? "#fde047" : "#86efac"
-        );
-      }
-      if (typeof updateHUD === "function") updateHUD();
-      return;
-    }
+     
 
     target.scared = true;
     target.alarmed = true;
@@ -853,21 +745,13 @@
 
     av.birds.forEach((bird) => {
       bird.attackCd = Math.max(0, (bird.attackCd || 0) - dt);
-      bird.phoenixCd = Math.max(0, (bird.phoenixCd || 0) - dt);
       if (bird.ascendTimer > 0) bird.ascendTimer = Math.max(0, bird.ascendTimer - dt);
 
       const anchor = getFloorAnchor(bird.floor);
       const restY = bird.type === "diamond" ? anchor.y - 2.2 : anchor.y + 1.4;
 
-      // Mythic bird (Zhar-ptitsa) tracks & targets active Phoenix across flying, attacking, and resting states
-      const phxTarget = bird.type === "mythic" ? getActivePhoenixTarget() : null;
-      if (phxTarget && bird.phoenixCd <= 0) {
-        bird.phoenixCd = 2.6;
-        bird.dir = phxTarget.x >= bird.x ? 1 : -1;
-        fireMythicShotAtPhoenix(bird, phxTarget);
-      }
-
       if (!allAttackingUnavailable) {
+        bird.wrapJob = null;
         bird.status = "roosting";
         bird.targetObj = null;
         const dx = anchor.x - bird.x;
@@ -891,7 +775,7 @@
               ? Math.sin(av.clock * 2.1 + bird.floor) * 1.4
               : Math.sin(av.clock * 1.5 + bird.floor * 1.3) * 0.45;
           bird.y = damp(bird.y, restY + gentleBob, 10, dt);
-          bird.dir = phxTarget ? (phxTarget.x >= bird.x ? 1 : -1) : 1;
+          bird.dir = 1;
           bird.tilt = damp(bird.tilt || 0, 0, 10, dt);
           bird.wingSpread = damp(bird.wingSpread ?? 0, bird.type === "diamond" ? 0.55 : 0.08, 6, dt);
           bird.wingPhase += dt * (bird.type === "diamond" ? 4.4 : 2.1);
@@ -915,7 +799,107 @@
         return;
       }
 
-      const target = findTargetForBird(bird) || phxTarget;
+      // All attacking structures are drained or locked -> hunt only assigned target
+      // Active wing-wrap weakening & elimination against Barn Owl (4s) or Golden Phoenix (3s)
+      if (bird.wrapJob) {
+        const wj = bird.wrapJob;
+        const aliveTarget =
+          wj.kind === "owl"
+            ? (state.barnOwlCycle && state.barnOwlCycle.active && state.barnOwlCycle.owl && state.barnOwlCycle.owl.hp > 0 ? state.barnOwlCycle.owl : null)
+            : (state.phoenix && state.phoenix.hp > 0 ? state.phoenix : null);
+
+        if (!aliveTarget) {
+          bird.wrapJob = null;
+          bird.status = "roosting";
+          return;
+        }
+
+        const hoverOffsetY = wj.kind === "phoenix" ? Math.sin((state.phoenix.phase || 0)) * 4.5 : 0;
+        const wtx = aliveTarget.x;
+        const wty = aliveTarget.y + hoverOffsetY;
+        bird.status = "wrapping";
+        bird.x = damp(bird.x, wtx, 9, dt);
+        bird.y = damp(bird.y, wty, 9, dt);
+        bird.wingSpread = damp(bird.wingSpread ?? 0, 1.45, 7, dt);
+        bird.wingPhase += dt * 5.2;
+        bird.tilt = damp(bird.tilt || 0, Math.sin(av.clock * 4.5) * 0.06, 8, dt);
+
+        wj.elapsed += dt;
+        const prog = clamp(wj.elapsed / wj.dur, 0, 1);
+        const startHp = Math.max(1, wj.startHp || aliveTarget.maxHp || aliveTarget.hp || 1);
+        const targetHpAfterWeaken = Math.max(1, Math.ceil(startHp * (1 - prog * 0.85)));
+        if (wj.elapsed < wj.dur && aliveTarget.hp > targetHpAfterWeaken) {
+          aliveTarget.hp = targetHpAfterWeaken;
+          aliveTarget.hitFlash = 0.16;
+        }
+
+        if (Math.random() < dt * 20) {
+          const spec = EGG_SPECS[bird.type] || EGG_SPECS.mythic;
+          const ang = av.clock * 5.5 + Math.random() * Math.PI * 2;
+          const rad = 16 + Math.random() * 14;
+          const isFeather = Math.random() < 0.45;
+          pushMote(
+            av,
+            wtx + Math.cos(ang) * rad,
+            wty + Math.sin(ang) * (rad * 0.75),
+            Math.cos(ang + Math.PI * 0.5) * 26,
+            Math.sin(ang + Math.PI * 0.5) * 20 - 10,
+            isFeather ? "#fff7ed" : (wj.kind === "phoenix" ? "#fde047" : spec.glow),
+            isFeather ? 2.4 + Math.random() * 1.1 : 1.8 + Math.random() * 1.1,
+            0.65 + Math.random() * 0.3,
+            isFeather ? "feather" : "spark"
+          );
+        }
+
+        if (wj.elapsed >= wj.dur) {
+          const { foodGain, dirtGain } = getBirdStrikeRewards(bird.type);
+          state.food = (state.food || 0) + foodGain;
+          state.dirt = (state.dirt || 0) + dirtGain;
+          bird.attackCd = 2.4;
+
+          av.strikeFlashes.push({
+            x: wtx,
+            y: wty,
+            color: "#fde047",
+            accent: "#fb923c",
+            timer: 0,
+            dur: 0.75,
+            big: true,
+          });
+          if (typeof spawnParticles === "function") {
+            spawnParticles(wtx, wty, ["#ffffff", "#fde047", "#fb923c", "#ef4444"], 28, 1.15);
+          }
+
+          if (wj.kind === "owl") {
+            const remHp = Math.max(1, aliveTarget.hp || 1);
+            if (typeof damageBarnOwl === "function") damageBarnOwl(remHp, wtx, wty);
+            else aliveTarget.hp = 0;
+          } else {
+            const remHp = Math.max(1, aliveTarget.hp || 1);
+            if (typeof damagePhoenix === "function") damagePhoenix(remHp);
+            else {
+              aliveTarget.hp = 0;
+              state.phoenix = null;
+            }
+          }
+
+          if (typeof addPopup === "function") {
+            addPopup(
+              `🔥 ${bird.name} eliminated ${wj.kind === "phoenix" ? "Phoenix" : "Barn Owl"}! (+${foodGain}🌾 +${dirtGain}🧱)`,
+              wtx,
+              Math.min(wty - 24, layout.surfaceHeight - 40),
+              "#fde047"
+            );
+          }
+          if (typeof updateHUD === "function") updateHUD();
+          bird.wrapJob = null;
+          bird.status = "roosting";
+        }
+        return;
+      }
+
+      // All attacking structures are drained or locked -> hunt only assigned target
+      const target = findTargetForBird(bird);
       if (!target) {
         bird.status = "roosting";
         const dx = anchor.x - bird.x;
@@ -940,13 +924,10 @@
       }
 
       bird.status = "attacking";
-      bird.wingSpread = damp(bird.wingSpread ?? 0, 1, 9, dt);
-      bird.wingPhase += dt * 11.5;
-
       const targetKind = (EGG_SPECS[bird.type] && EGG_SPECS[bird.type].targetSpecies) || bird.targetSpecies;
       const tx = target.x;
       const ty =
-        target.isPhoenix || targetKind === "hawk" || targetKind === "owl"
+        targetKind === "hawk" || targetKind === "owl" || target.isPhoenix
           ? typeof target.y === "number"
             ? target.y
             : layout.surfaceHeight * 0.28
@@ -954,31 +935,49 @@
       const dx = tx - bird.x;
       const dy = ty - bird.y;
       const dist = Math.hypot(dx, dy);
+
+      // Spread wings wider and rhythmically as the bird closes in on its target
+      const approachProx = clamp(1 - dist / 240, 0, 1);
+      bird.wingSpread = damp(bird.wingSpread ?? 0, 1.0 + approachProx * 0.35, 7, dt);
+      bird.wingPhase += dt * (8.5 + approachProx * 3.5);
       if (Math.abs(dx) > 2) bird.dir = dx >= 0 ? 1 : -1;
-      bird.tilt = damp(bird.tilt || 0, clamp(dy / 110, -0.32, 0.32), 9, dt);
+      bird.tilt = damp(bird.tilt || 0, clamp(dy / 120, -0.28, 0.28), 7, dt);
 
       if (dist > 18) {
-        const step = Math.min(dist, 170 * dt);
+        const steadySpeed = 128;
+        const step = Math.min(dist, steadySpeed * dt);
         bird.x += (dx / dist) * step;
-        bird.y += (dy / dist) * step;
-        recordBirdTrail(bird, 14);
-        if (Math.random() < dt * 7) {
+        bird.y += (dy / dist) * step + Math.sin(av.clock * 6.5) * 14 * dt;
+        recordBirdTrail(bird, 16);
+        if (Math.random() < dt * 11) {
           const spec = EGG_SPECS[bird.type] || EGG_SPECS.silver;
+          const isFeather = Math.random() < 0.35;
           pushMote(
             av,
-            bird.x - bird.dir * 8,
-            bird.y + (Math.random() - 0.5) * 6,
-            -bird.dir * 14,
-            (Math.random() - 0.5) * 12,
-            spec.accent || spec.glow,
-            1.7 + Math.random() * 0.7,
-            0.55,
-            "spark"
+            bird.x - bird.dir * 10,
+            bird.y + (Math.random() - 0.5) * 8,
+            -bird.dir * 18 + (Math.random() - 0.5) * 8,
+            (Math.random() - 0.5) * 14 - 4,
+            isFeather ? "#fffbeb" : (spec.accent || spec.glow),
+            isFeather ? 2.2 : 1.7 + Math.random() * 0.7,
+            0.65,
+            isFeather ? "feather" : "spark"
           );
         }
       } else if (bird.attackCd <= 0) {
-        bird.attackCd = 2.4;
-        applyBirdStrike(bird, target);
+        if (target.isOwl || target.isPhoenix) {
+          const tObj = target.ref;
+          bird.wrapJob = {
+            kind: target.isPhoenix ? "phoenix" : "owl",
+            dur: target.isPhoenix ? 3.0 : 4.0,
+            elapsed: 0,
+            startHp: Math.max(1, (tObj && (tObj.maxHp || tObj.hp)) || 1),
+          };
+          bird.status = "wrapping";
+        } else {
+          bird.attackCd = 2.4;
+          applyBirdStrike(bird, target);
+        }
       }
     });
   }
@@ -2138,6 +2137,98 @@
       drawFusionOverlay(av);
     } else {
       av.birds.forEach((bird) => {
+        if (bird.status === "wrapping" && bird.wrapJob) {
+          const prog = clamp(bird.wrapJob.elapsed / Math.max(0.1, bird.wrapJob.dur), 0, 1);
+          const breathe = 0.92 + 0.08 * Math.sin(av.clock * 7.5);
+          const tighten = 1 - prog * 0.16;
+          ctx.save();
+          ctx.translate(bird.x, bird.y);
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+
+          // Radiant weakening aura around the enveloped target
+          const auraR = (28 + prog * 10) * breathe;
+          const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, auraR);
+          aura.addColorStop(0, "rgba(255, 255, 255, 0.45)");
+          aura.addColorStop(0.5, `rgba(253, 224, 71, ${0.24 + prog * 0.25})`);
+          aura.addColorStop(0.85, "rgba(249, 115, 22, 0.18)");
+          aura.addColorStop(1, "rgba(239, 68, 68, 0)");
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Left & right wings sweeping forward to wrap and bind the target
+          [-1, 1].forEach((side) => {
+            const outerX = side * (34 * tighten + Math.sin(av.clock * 6 + side) * 2);
+            const topY = -23 * breathe;
+            const botY = 21 * breathe;
+
+            const wg = ctx.createLinearGradient(0, topY, outerX, botY);
+            wg.addColorStop(0, "#ffffff");
+            wg.addColorStop(0.35, "#fef08a");
+            wg.addColorStop(0.72, "#f97316");
+            wg.addColorStop(1, "#dc2626");
+
+            ctx.globalAlpha = 0.84;
+            ctx.fillStyle = wg;
+            ctx.strokeStyle = "#fef9c3";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(0, -11 * breathe);
+            ctx.bezierCurveTo(side * 16, topY - 4, outerX, topY + 6, outerX * 0.92, 1);
+            ctx.bezierCurveTo(outerX, botY - 6, side * 16, botY + 4, 0, 11 * breathe);
+            ctx.quadraticCurveTo(side * 11, 0, 0, -11 * breathe);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Individual glowing feather barbs along each wrapping wing
+            ctx.strokeStyle = "rgba(255, 251, 235, 0.72)";
+            ctx.lineWidth = 1.0;
+            [-0.55, -0.18, 0.18, 0.55].forEach((fFrac, idx) => {
+              const fy = fFrac * 15 * breathe;
+              const tipX = side * (22 + idx * 2.5) * tighten;
+              const tipY = fy + Math.sin(av.clock * 8 + idx) * 2.5;
+              ctx.beginPath();
+              ctx.moveTo(side * 4, fy);
+              ctx.quadraticCurveTo(side * 14, fy - 3, tipX, tipY);
+              ctx.stroke();
+            });
+          });
+
+          // Spiraling golden-cyan energy threads binding the target as elimination nears
+          ctx.globalAlpha = 0.45 + prog * 0.45;
+          ctx.strokeStyle = "#67e8f9";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          for (let s = 0; s <= 24; s++) {
+            const u = s / 24;
+            const a = u * Math.PI * 4 + av.clock * 6;
+            const r = (22 - prog * 5) * (1 - u * 0.25);
+            const sx = Math.cos(a) * r;
+            const sy = Math.sin(a) * (r * 0.65);
+            if (s === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.stroke();
+
+          // Weakening countdown ring
+          ctx.globalAlpha = 0.95;
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.6)";
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+          ctx.stroke();
+          ctx.restore();
+        }
+
         if (bird.status !== "roosting" || (bird.wingSpread ?? 0) > 0.35) {
           drawBirdTrailRibbon(bird, 0.85);
         }
