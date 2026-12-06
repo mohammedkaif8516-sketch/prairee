@@ -8,6 +8,7 @@
   const FUSION_WRAP_SEC = 12.0;
   const MAX_MOTES = 96;
   const OWL_HITS_TO_DEFEAT = 3;
+  const ROOST_TREE_COST_DIAMONDS = 100;
 
   const EGG_SPECS = {
     silver: {
@@ -77,7 +78,8 @@
     if (!state.avianSystem) {
       state.avianSystem = {
         clock: 0,
-        roostCol: 2,
+        roostCol: null,
+        idleTile: null,
         incubators: [],
         birds: [],
         fusion: null,
@@ -95,6 +97,73 @@
     if (!Array.isArray(av.strikeFlashes)) av.strikeFlashes = [];
     if (!av.selectedEggType) av.selectedEggType = "silver";
     return av;
+  }
+
+  function isRoostTreePlanted(av) {
+    const a = av || ensureAvianState();
+    return !!(a && typeof a.roostCol === "number" && a.roostCol >= 0 && a.roostCol < COLS);
+  }
+
+  function findUndergroundIdleTile(av) {
+    if (!state || !Array.isArray(state.grid)) return { r: 2, c: 6 };
+    if (
+      av &&
+      av.idleTile &&
+      state.grid[av.idleTile.r]?.[av.idleTile.c] === 1 &&
+      !state.rooms?.[av.idleTile.r]?.[av.idleTile.c]
+    ) {
+      return av.idleTile;
+    }
+    for (let r = ROWS - 1; r >= 1; r--) {
+      for (let c = 0; c < COLS; c++) {
+        if (state.grid[r][c] === 1 && !state.rooms?.[r]?.[c]) {
+          if (av) av.idleTile = { r, c };
+          return { r, c };
+        }
+      }
+    }
+    return { r: 2, c: 6 };
+  }
+
+  function plantRoostTreeAt(col) {
+    const av = ensureAvianState();
+    if (!av || !state || !state.running || state.paused) return false;
+    if (isRoostTreePlanted(av)) {
+      addPopup(
+        "🌳 Roost Tree already planted! Drag to move it",
+        layout.width * 0.5,
+        layout.surfaceHeight - 36,
+        "#fde68a"
+      );
+      return false;
+    }
+    const err = roostValidCol(col);
+    const px = layout.gridLeft + (col + 0.5) * layout.tileW;
+    const py = layout.surfaceHeight - 36;
+    if (err) {
+      addPopup(err, px, py, "#fca5a5");
+      return false;
+    }
+    if ((state.diamonds || 0) < ROOST_TREE_COST_DIAMONDS) {
+      addPopup(`Need ${ROOST_TREE_COST_DIAMONDS}💎 to plant Roost Tree!`, px, py, "#fca5a5");
+      return false;
+    }
+    state.diamonds -= ROOST_TREE_COST_DIAMONDS;
+    av.roostCol = col;
+    av.birds.forEach((b) => {
+      if (b) b.ascendTimer = 1.6;
+    });
+    saveAvianState();
+    if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
+    if (typeof spawnParticles === "function") {
+      spawnParticles(px, layout.surfaceHeight - 10, ["#fde047", "#6ee7b7", "#c4b5fd", "#ffffff"], 26, 1.05);
+    }
+    addPopup(`🌳 Mythic Roost Tree planted! (-${ROOST_TREE_COST_DIAMONDS}💎)`, px, py, "#6ee7b7");
+    if (typeof toast === "function") {
+      toast("🌳 Mythic Roost Tree planted! Hatched birds will now roost on its 4 branches and defend the colony.", 4200);
+    }
+    if (typeof updateHUD === "function") updateHUD();
+    return true;
   }
 
   function pushMote(av, x, y, vx, vy, color, size, life, kind = "spark") {
@@ -116,17 +185,18 @@
 
   function getRoostBounds() {
     const av = ensureAvianState();
-    const col = clamp(av ? av.roostCol : 2, 0, COLS - 1);
+    const planted = isRoostTreePlanted(av);
+    const col = planted ? clamp(av.roostCol, 0, COLS - 1) : 2;
     const draggingPx = av && av.roostDrag ? av.roostDrag.px : null;
     const x =
       typeof draggingPx === "number"
         ? draggingPx
         : layout.gridLeft + (col + 0.5) * layout.tileW;
     const baseY = layout.surfaceHeight - 2;
-    const floorH = Math.max(16, Math.min(22, layout.tileH * 0.48));
-    const totalH = floorH * 4;
-    const width = Math.max(48, layout.tileW * 1.56);
-    return { x, baseY, floorH, totalH, width, col };
+    const floorH = Math.max(17, Math.min(23, layout.tileH * 0.5));
+    const totalH = floorH * 4 + 14;
+    const width = Math.max(66, layout.tileW * 2.1);
+    return { x, baseY, floorH, totalH, width, col, planted };
   }
 
   function roostValidCol(col) {
@@ -154,10 +224,40 @@
   }
 
   function getFloorAnchor(floorIndex) {
-    const rb = getRoostBounds();
+    const av = ensureAvianState();
     const idx = clamp(floorIndex, 0, 3);
-    const y = rb.baseY - (idx + 0.46) * rb.floorH;
-    return { x: rb.x, y, floorH: rb.floorH, width: rb.width };
+    if (!isRoostTreePlanted(av)) {
+      const tile = findUndergroundIdleTile(av);
+      const offsets = [
+        [-0.18, 0.14],
+        [0.18, 0.14],
+        [-0.18, -0.14],
+        [0.18, -0.14],
+      ];
+      const [ox, oy] = offsets[idx];
+      return {
+        x: layout.gridLeft + (tile.c + 0.5 + ox) * layout.tileW,
+        y: layout.gridTop + (tile.r + 0.5 + oy) * layout.tileH,
+        floorH: layout.tileH,
+        width: layout.tileW,
+        underground: true,
+      };
+    }
+    const rb = getRoostBounds();
+    const branchOffsets = [
+      { dx: -rb.width * 0.28, dy: rb.floorH * 0.95 },
+      { dx: rb.width * 0.28, dy: rb.floorH * 1.75 },
+      { dx: -rb.width * 0.25, dy: rb.floorH * 2.55 },
+      { dx: rb.width * 0.25, dy: rb.floorH * 3.35 },
+    ];
+    const b = branchOffsets[idx];
+    return {
+      x: rb.x + b.dx,
+      y: rb.baseY - b.dy - 4,
+      floorH: rb.floorH,
+      width: rb.width,
+      underground: false,
+    };
   }
 
   // True when ALL attacking structures (Trees & Spires) are drained or locked (witch/owl)
@@ -184,8 +284,6 @@
     return ["silver", "gold", "diamond", "mythic"].every((k) => present.has(k));
   }
 
-   
-
   function spawnBirdFromEgg(av, eggType, fromX, fromY) {
     const spec = EGG_SPECS[eggType];
     if (!spec) return;
@@ -209,6 +307,7 @@
       wingSpread: 1,
       attackCd: 0,
       phoenixCd: 0,
+      wrapJob: null,
       status: "roosting",
       ascendTimer: 1.5,
       targetObj: null,
@@ -249,7 +348,12 @@
       addPopup(`${spec.badge} ${spec.birdName} hatched!`, anchor.x, anchor.y - 16, spec.glow);
     }
     if (typeof toast === "function") {
-      toast(`${spec.badge} ${spec.birdName} hatched and took its floor in the 4-floor Bird Roost!`, 4000);
+      toast(
+        isRoostTreePlanted(av)
+          ? `${spec.badge} ${spec.birdName} hatched and took its branch on the Roost Tree!`
+          : `${spec.badge} ${spec.birdName} hatched and rests underground until you plant the 100💎 Roost Tree.`,
+        4000
+      );
     }
     if (typeof updateHUD === "function") updateHUD();
   }
@@ -362,7 +466,15 @@
         return { kind: "owl", isOwl: true, x: oc.owl.x, y: oc.owl.y, ref: oc.owl, owl: oc.owl, dur: 4.0 };
       }
       if (state.phoenix && state.phoenix.hp > 0) {
-        return { kind: "phoenix", isPhoenix: true, x: state.phoenix.x, y: state.phoenix.y, ref: state.phoenix, phoenix: state.phoenix, dur: 3.0 };
+        return {
+          kind: "phoenix",
+          isPhoenix: true,
+          x: state.phoenix.x,
+          y: state.phoenix.y,
+          ref: state.phoenix,
+          phoenix: state.phoenix,
+          dur: 3.0,
+        };
       }
       return null;
     }
@@ -385,8 +497,6 @@
     return { foodGain, dirtGain };
   }
 
-   
-
   function applyBirdStrike(bird, target) {
     if (!bird || !target) return;
     const av = ensureAvianState();
@@ -407,8 +517,6 @@
         dur: 0.45,
       });
     }
-
-     
 
     target.scared = true;
     target.alarmed = true;
@@ -554,7 +662,7 @@
       return;
     }
 
-    if (!hasAllFourBirds()) return;
+    if (!isRoostTreePlanted(av) || !hasAllFourBirds()) return;
 
     const wx = wc.witch.x;
     const wy = wc.witch.y;
@@ -741,16 +849,22 @@
   function updateBirds(dt, av) {
     if (av.fusion && av.fusion.active) return;
 
-    const allAttackingUnavailable = areAllAttackingStructuresUnavailable();
+    const treePlanted = isRoostTreePlanted(av);
+    const allAttackingUnavailable = treePlanted && areAllAttackingStructuresUnavailable();
 
     av.birds.forEach((bird) => {
       bird.attackCd = Math.max(0, (bird.attackCd || 0) - dt);
       if (bird.ascendTimer > 0) bird.ascendTimer = Math.max(0, bird.ascendTimer - dt);
 
       const anchor = getFloorAnchor(bird.floor);
-      const restY = bird.type === "diamond" ? anchor.y - 2.2 : anchor.y + 1.4;
+      const restY = anchor.underground
+        ? anchor.y
+        : bird.type === "diamond"
+          ? anchor.y - 2.2
+          : anchor.y + 1.4;
 
-      if (!allAttackingUnavailable) {
+      // Without the planted Roost Tree, birds sit idle in one underground tile and do nothing
+      if (!treePlanted || !allAttackingUnavailable) {
         bird.wrapJob = null;
         bird.status = "roosting";
         bird.targetObj = null;
@@ -770,19 +884,25 @@
           recordBirdTrail(bird, 10);
         } else {
           bird.x = damp(bird.x, anchor.x, 10, dt);
-          const gentleBob =
-            bird.type === "diamond"
+          const gentleBob = anchor.underground
+            ? 0
+            : bird.type === "diamond"
               ? Math.sin(av.clock * 2.1 + bird.floor) * 1.4
               : Math.sin(av.clock * 1.5 + bird.floor * 1.3) * 0.45;
           bird.y = damp(bird.y, restY + gentleBob, 10, dt);
           bird.dir = 1;
           bird.tilt = damp(bird.tilt || 0, 0, 10, dt);
-          bird.wingSpread = damp(bird.wingSpread ?? 0, bird.type === "diamond" ? 0.55 : 0.08, 6, dt);
-          bird.wingPhase += dt * (bird.type === "diamond" ? 4.4 : 2.1);
+          bird.wingSpread = damp(
+            bird.wingSpread ?? 0,
+            anchor.underground ? 0.05 : bird.type === "diamond" ? 0.55 : 0.08,
+            6,
+            dt
+          );
+          bird.wingPhase += dt * (anchor.underground ? 1.2 : bird.type === "diamond" ? 4.4 : 2.1);
           if (bird.trail && bird.trail.length) bird.trail.shift();
         }
 
-        if (Math.random() < dt * 0.9) {
+        if (!anchor.underground && Math.random() < dt * 0.9) {
           const spec = EGG_SPECS[bird.type] || EGG_SPECS.silver;
           pushMote(
             av,
@@ -799,14 +919,17 @@
         return;
       }
 
-      // All attacking structures are drained or locked -> hunt only assigned target
       // Active wing-wrap weakening & elimination against Barn Owl (4s) or Golden Phoenix (3s)
       if (bird.wrapJob) {
         const wj = bird.wrapJob;
         const aliveTarget =
           wj.kind === "owl"
-            ? (state.barnOwlCycle && state.barnOwlCycle.active && state.barnOwlCycle.owl && state.barnOwlCycle.owl.hp > 0 ? state.barnOwlCycle.owl : null)
-            : (state.phoenix && state.phoenix.hp > 0 ? state.phoenix : null);
+            ? state.barnOwlCycle && state.barnOwlCycle.active && state.barnOwlCycle.owl && state.barnOwlCycle.owl.hp > 0
+              ? state.barnOwlCycle.owl
+              : null
+            : state.phoenix && state.phoenix.hp > 0
+              ? state.phoenix
+              : null;
 
         if (!aliveTarget) {
           bird.wrapJob = null;
@@ -814,7 +937,7 @@
           return;
         }
 
-        const hoverOffsetY = wj.kind === "phoenix" ? Math.sin((state.phoenix.phase || 0)) * 4.5 : 0;
+        const hoverOffsetY = wj.kind === "phoenix" ? Math.sin(state.phoenix.phase || 0) * 4.5 : 0;
         const wtx = aliveTarget.x;
         const wty = aliveTarget.y + hoverOffsetY;
         bird.status = "wrapping";
@@ -844,7 +967,7 @@
             wty + Math.sin(ang) * (rad * 0.75),
             Math.cos(ang + Math.PI * 0.5) * 26,
             Math.sin(ang + Math.PI * 0.5) * 20 - 10,
-            isFeather ? "#fff7ed" : (wj.kind === "phoenix" ? "#fde047" : spec.glow),
+            isFeather ? "#fff7ed" : wj.kind === "phoenix" ? "#fde047" : spec.glow,
             isFeather ? 2.4 + Math.random() * 1.1 : 1.8 + Math.random() * 1.1,
             0.65 + Math.random() * 0.3,
             isFeather ? "feather" : "spark"
@@ -936,7 +1059,6 @@
       const dy = ty - bird.y;
       const dist = Math.hypot(dx, dy);
 
-      // Spread wings wider and rhythmically as the bird closes in on its target
       const approachProx = clamp(1 - dist / 240, 0, 1);
       bird.wingSpread = damp(bird.wingSpread ?? 0, 1.0 + approachProx * 0.35, 7, dt);
       bird.wingPhase += dt * (8.5 + approachProx * 3.5);
@@ -958,7 +1080,7 @@
             bird.y + (Math.random() - 0.5) * 8,
             -bird.dir * 18 + (Math.random() - 0.5) * 8,
             (Math.random() - 0.5) * 14 - 4,
-            isFeather ? "#fffbeb" : (spec.accent || spec.glow),
+            isFeather ? "#fffbeb" : spec.accent || spec.glow,
             isFeather ? 2.2 : 1.7 + Math.random() * 0.7,
             0.65,
             isFeather ? "feather" : "spark"
@@ -1021,15 +1143,147 @@
     updateEffects(dt, av);
   }
 
-  // ---------- Drawing: 4-Floor Bird Sanctuary Roost ----------
+  // ---------- Drawing: 4-Branch Magical Roost Tree ----------
+  function drawMagicalRoostTreeArt(x, baseY, width, totalH, t, allFour, showBranches) {
+    const trunkTop = baseY - totalH + 14;
+    const pulse = 0.88 + 0.12 * Math.sin(t * 2.4);
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
+    ctx.beginPath();
+    ctx.ellipse(x, baseY + 1.5, width * 0.44, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const aura = ctx.createRadialGradient(
+      x,
+      baseY - totalH * 0.58,
+      4,
+      x,
+      baseY - totalH * 0.58,
+      width * 0.82 * pulse
+    );
+    aura.addColorStop(0, allFour ? "rgba(254, 240, 138, 0.34)" : "rgba(110, 231, 183, 0.24)");
+    aura.addColorStop(0.55, "rgba(196, 181, 253, 0.16)");
+    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, baseY - totalH * 0.58, width * 0.82 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    const trunkGrad = ctx.createLinearGradient(x - 10, baseY, x + 10, trunkTop);
+    trunkGrad.addColorStop(0, "#451a03");
+    trunkGrad.addColorStop(0.5, "#78350f");
+    trunkGrad.addColorStop(1, "#92400e");
+    ctx.fillStyle = trunkGrad;
+    ctx.strokeStyle = "#fde68a";
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(x - 13, baseY);
+    ctx.quadraticCurveTo(x - 6, baseY - 12, x - 5, trunkTop + 6);
+    ctx.lineTo(x + 5, trunkTop + 6);
+    ctx.quadraticCurveTo(x + 6, baseY - 12, x + 13, baseY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    const floorH = (totalH - 14) / 4;
+    const branches = [
+      { side: -1, reach: width * 0.36, y: baseY - floorH * 0.95 },
+      { side: 1, reach: width * 0.36, y: baseY - floorH * 1.75 },
+      { side: -1, reach: width * 0.33, y: baseY - floorH * 2.55 },
+      { side: 1, reach: width * 0.33, y: baseY - floorH * 3.35 },
+    ];
+
+    if (showBranches) {
+      branches.forEach((br, idx) => {
+        const endX = x + br.side * br.reach;
+        const endY = br.y - 3;
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 4.2 - idx * 0.25;
+        ctx.beginPath();
+        ctx.moveTo(x + br.side * 3, br.y + 4);
+        ctx.quadraticCurveTo(x + br.side * (br.reach * 0.5), br.y - 1, endX, endY);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#fcd34d";
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(x + br.side * 4, br.y + 2.5);
+        ctx.quadraticCurveTo(x + br.side * (br.reach * 0.5), br.y - 2.4, endX, endY - 1.2);
+        ctx.stroke();
+
+        ctx.fillStyle = idx % 2 === 0 ? "#10b981" : "#34d399";
+        ctx.beginPath();
+        ctx.arc(endX + br.side * 3, endY - 1, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = allFour ? "#fef08a" : "#e9d5ff";
+        ctx.beginPath();
+        ctx.arc(endX + br.side * 4, endY - 2, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    const crownY = trunkTop - 2;
+    const puffs = [
+      { dx: -16, dy: 4, r: 15, c0: "#6ee7b7", c1: "#059669" },
+      { dx: 16, dy: 4, r: 15, c0: "#a7f3d0", c1: "#047857" },
+      { dx: 0, dy: -6, r: 18, c0: "#fef08a", c1: "#10b981" },
+    ];
+    puffs.forEach((p) => {
+      const g = ctx.createRadialGradient(x + p.dx - 3, crownY + p.dy - 3, 2, x + p.dx, crownY + p.dy, p.r);
+      g.addColorStop(0, p.c0);
+      g.addColorStop(1, p.c1);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x + p.dx, crownY + p.dy, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    for (let i = 0; i < 6; i++) {
+      const a = t * 1.1 + i * 1.05;
+      const mx = x + Math.cos(a) * (width * 0.34);
+      const my = baseY - totalH * 0.55 + Math.sin(a * 1.4 + i) * (totalH * 0.32);
+      ctx.fillStyle = i % 2 === 0 ? "#fef08a" : "#c4b5fd";
+      ctx.beginPath();
+      ctx.arc(mx, my, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   function drawFourFloorRoost(av) {
     const t = av ? av.clock : 0;
     const dragging = !!(av && av.roostDrag);
+    const planted = isRoostTreePlanted(av);
+
+    if (!planted) {
+      if (
+        state &&
+        (state.tool === "roostTree" || state.mode === "roostTree") &&
+        state.hoverPos &&
+        state.hoverPos.y < layout.surfaceHeight + 12
+      ) {
+        const col = Math.floor((state.hoverPos.x - layout.gridLeft) / layout.tileW);
+        if (col >= 0 && col < COLS) {
+          const valid = !roostValidCol(col);
+          const px = layout.gridLeft + (col + 0.5) * layout.tileW;
+          ctx.save();
+          ctx.globalAlpha = valid ? 0.55 : 0.22;
+          drawMagicalRoostTreeArt(px, layout.surfaceHeight - 2, 76, 86, t, false, false);
+          ctx.restore();
+        }
+      }
+      return;
+    }
+
     const allFour = hasAllFourBirds();
     const rb = getRoostBounds();
-    const { x, baseY, floorH, totalH, width } = rb;
-    const left = x - width * 0.5;
-    const right = x + width * 0.5;
+    const { x, baseY, totalH, width } = rb;
     const top = baseY - totalH;
 
     ctx.save();
@@ -1038,8 +1292,6 @@
       const hoverCol = clamp(Math.floor((x - layout.gridLeft) / layout.tileW), 0, COLS - 1);
       const valid = !roostValidCol(hoverCol);
       const snapX = layout.gridLeft + (hoverCol + 0.5) * layout.tileW;
-      ctx.fillStyle = valid ? "rgba(110, 231, 183, 0.14)" : "rgba(248, 113, 113, 0.14)";
-      ctx.fillRect(snapX - width * 0.5, top, width, totalH);
       ctx.strokeStyle = valid ? "rgba(110, 231, 183, 0.9)" : "rgba(248, 113, 113, 0.9)";
       ctx.setLineDash([5, 4]);
       ctx.lineWidth = 2;
@@ -1047,177 +1299,7 @@
       ctx.setLineDash([]);
     }
 
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
-    ctx.beginPath();
-    ctx.ellipse(x, baseY + 1.5, width * 0.56, 3.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const plinthGrad = ctx.createLinearGradient(left - 3, baseY - 5, right + 3, baseY + 1);
-    plinthGrad.addColorStop(0, "#57534e");
-    plinthGrad.addColorStop(0.5, "#78716c");
-    plinthGrad.addColorStop(1, "#44403c");
-    ctx.fillStyle = plinthGrad;
-    ctx.strokeStyle = "#d6d3d1";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(left - 3.5, baseY - 4.5, width + 7, 5.5, 2);
-    ctx.fill();
-    ctx.stroke();
-
-    const wallGrad = ctx.createLinearGradient(left, top, right, baseY);
-    wallGrad.addColorStop(0, "#292524");
-    wallGrad.addColorStop(0.5, "#3f3833");
-    wallGrad.addColorStop(1, "#1c1917");
-    ctx.fillStyle = wallGrad;
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(left, top, width, totalH - 2, 4);
-    ctx.fill();
-    ctx.stroke();
-
-    const pillarW = 4.2;
-    const pilGrad = ctx.createLinearGradient(left, top, left + pillarW, top);
-    pilGrad.addColorStop(0, "#78350f");
-    pilGrad.addColorStop(0.5, "#b45309");
-    pilGrad.addColorStop(1, "#451a03");
-    ctx.fillStyle = pilGrad;
-    ctx.fillRect(left + 1, top + 2, pillarW, totalH - 6);
-    ctx.fillRect(right - pillarW - 1, top + 2, pillarW, totalH - 6);
-
-    const floorTints = [
-      "rgba(226, 232, 240, 0.22)",
-      "rgba(254, 249, 195, 0.24)",
-      "rgba(103, 232, 249, 0.22)",
-      "rgba(251, 146, 60, 0.26)",
-    ];
-
-    for (let f = 0; f < 4; f++) {
-      const fBottom = baseY - 2 - f * floorH;
-      const fTop = fBottom - floorH;
-      const alcoveL = left + pillarW + 2.5;
-      const alcoveW = width - (pillarW + 2.5) * 2;
-      const occupied = av && av.birds.some((b) => b.floor === f);
-
-      const chGrad = ctx.createLinearGradient(x, fTop + 1, x, fBottom - 1);
-      chGrad.addColorStop(0, "#0f172a");
-      chGrad.addColorStop(1, "#1e1b18");
-      ctx.fillStyle = chGrad;
-      ctx.beginPath();
-      ctx.roundRect(alcoveL, fTop + 2, alcoveW, floorH - 3.5, [6, 6, 1, 1]);
-      ctx.fill();
-
-      const glowAlpha = occupied ? 0.85 + 0.15 * Math.sin(t * 2.2 + f) : 0.35;
-      const rad = ctx.createRadialGradient(
-        x,
-        fTop + floorH * 0.52,
-        1,
-        x,
-        fTop + floorH * 0.52,
-        alcoveW * 0.55
-      );
-      rad.addColorStop(0, occupied ? floorTints[f] : "rgba(253, 230, 138, 0.12)");
-      rad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.save();
-      ctx.globalAlpha = glowAlpha;
-      ctx.fillStyle = rad;
-      ctx.fillRect(alcoveL, fTop + 2, alcoveW, floorH - 3.5);
-      ctx.restore();
-
-      ctx.strokeStyle = occupied ? "rgba(253, 224, 71, 0.55)" : "rgba(253, 230, 138, 0.24)";
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.roundRect(alcoveL, fTop + 2, alcoveW, floorH - 3.5, [6, 6, 1, 1]);
-      ctx.stroke();
-
-      if (f > 0) {
-        ctx.fillStyle = "#92400e";
-        ctx.fillRect(left - 1.5, fBottom - 1.5, width + 3, 2.4);
-        ctx.fillStyle = "rgba(253, 230, 138, 0.55)";
-        ctx.fillRect(left - 1, fBottom - 1.5, width + 2, 0.8);
-      }
-
-      const perchY = fBottom - floorH * 0.22;
-      ctx.strokeStyle = "#b45309";
-      ctx.lineWidth = 2.1;
-      ctx.beginPath();
-      ctx.moveTo(alcoveL + 3, perchY);
-      ctx.lineTo(alcoveL + alcoveW - 3, perchY);
-      ctx.stroke();
-
-      ctx.fillStyle = "#fde047";
-      ctx.beginPath();
-      ctx.arc(alcoveL + 3, perchY, 1.3, 0, Math.PI * 2);
-      ctx.arc(alcoveL + alcoveW - 3, perchY, 1.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    const roofGrad = ctx.createLinearGradient(x, top - 15, x, top + 2);
-    roofGrad.addColorStop(0, "#ea580c");
-    roofGrad.addColorStop(0.5, "#b45309");
-    roofGrad.addColorStop(1, "#78350f");
-    ctx.fillStyle = roofGrad;
-    ctx.strokeStyle = "#fde68a";
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(left - 7, top + 1);
-    ctx.quadraticCurveTo(left + width * 0.22, top - 4, x, top - 14);
-    ctx.quadraticCurveTo(right - width * 0.22, top - 4, right + 7, top + 1);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(254, 240, 138, 0.55)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x - 10, top - 4);
-    ctx.lineTo(x, top - 12);
-    ctx.lineTo(x + 10, top - 4);
-    ctx.stroke();
-
-    const sway = Math.sin(t * 1.6) * 1.1;
-    [left - 4.5, right + 4.5].forEach((lx) => {
-      ctx.strokeStyle = "#fde68a";
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(lx, top + 1);
-      ctx.lineTo(lx + sway, top + 5.5);
-      ctx.stroke();
-
-      ctx.fillStyle = "#fde047";
-      ctx.beginPath();
-      ctx.arc(lx + sway, top + 6.5, 1.8, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    ctx.strokeStyle = "#fde68a";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(x, top - 14);
-    ctx.lineTo(x, top - 20);
-    ctx.stroke();
-
-    if (allFour) {
-      const pulse = 0.7 + 0.3 * Math.sin(t * 3.2);
-      const beacon = ctx.createRadialGradient(x, top - 21, 0.5, x, top - 21, 10 * pulse);
-      beacon.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-      beacon.addColorStop(0.4, "rgba(253, 224, 71, 0.55)");
-      beacon.addColorStop(0.75, "rgba(103, 232, 249, 0.25)");
-      beacon.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = beacon;
-      ctx.beginPath();
-      ctx.arc(x, top - 21, 10 * pulse, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.fillStyle = allFour ? "#ffffff" : "#fbbf24";
-    ctx.beginPath();
-    ctx.arc(x, top - 20.5, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-
+    drawMagicalRoostTreeArt(x, baseY, width, totalH, t, allFour, true);
     ctx.restore();
   }
 
@@ -1384,7 +1466,6 @@
     });
   }
 
-  // Helper to draw multi-feather barbs & plumes cleanly for any bird
   function drawFeatherPlume(x0, y0, x1, y1, color, width = 1.2) {
     ctx.save();
     ctx.strokeStyle = color;
@@ -1421,7 +1502,6 @@
     ctx.lineJoin = "round";
 
     if (bird.type === "silver") {
-      // ALICANTO (Floor 0): Layered metallic feathers, fan tail, wide wings, no shadow
       const shift = (Math.sin(t * 0.9) + 1) * 0.5;
       const sheenCol = shift > 0.65 ? "#fde047" : shift < 0.3 ? "#67e8f9" : "#f1f5f9";
 
@@ -1438,16 +1518,18 @@
       ctx.lineWidth = 1.25;
       const legY = isRoosting ? 8.2 : 6.4;
       ctx.beginPath();
-      ctx.moveTo(-1.5, 3.8); ctx.lineTo(-2.8, legY); ctx.lineTo(-4.4, legY + 1.1);
-      ctx.moveTo(1.8, 3.8); ctx.lineTo(2.4, legY); ctx.lineTo(4.2, legY + 1.1);
+      ctx.moveTo(-1.5, 3.8);
+      ctx.lineTo(-2.8, legY);
+      ctx.lineTo(-4.4, legY + 1.1);
+      ctx.moveTo(1.8, 3.8);
+      ctx.lineTo(2.4, legY);
+      ctx.lineTo(4.2, legY + 1.1);
       ctx.stroke();
 
-      // Multi-feather metallic tail fan
       [-1.5, 0, 1.6].forEach((tyOff, idx) => {
         drawFeatherPlume(-5.5, 1.2, -15.5, 2.2 + tyOff * 1.4, idx === 1 ? "#fde047" : "#cbd5e1", 1.35);
       });
 
-      // Far wing with extra feather tips
       const farW = ctx.createLinearGradient(1, -9 * activeWing, -20 * activeWing, 2);
       farW.addColorStop(0, "#ffffff");
       farW.addColorStop(0.5, "#fde047");
@@ -1474,7 +1556,6 @@
       ctx.ellipse(0, 0.8, 7.8, 4.6, -0.08, 0, Math.PI * 2);
       ctx.fill();
 
-      // Near layered wing + individual feather barbs
       const wg = ctx.createLinearGradient(1.5, -8 * activeWing, -23 * activeWing, 5.5 * activeWing);
       wg.addColorStop(0, "#ffffff");
       wg.addColorStop(0.4, sheenCol);
@@ -1507,7 +1588,9 @@
 
       ctx.fillStyle = "#f59e0b";
       ctx.beginPath();
-      ctx.moveTo(9.5, -3.5); ctx.quadraticCurveTo(13.4, -3.2, 13.0, -0.4); ctx.lineTo(9.6, -1.2);
+      ctx.moveTo(9.5, -3.5);
+      ctx.quadraticCurveTo(13.4, -3.2, 13.0, -0.4);
+      ctx.lineTo(9.6, -1.2);
       ctx.closePath();
       ctx.fill();
 
@@ -1520,7 +1603,6 @@
       ctx.arc(7.9, -3.3, 0.55, 0, Math.PI * 2);
       ctx.fill();
     } else if (bird.type === "gold") {
-      // CALADRIUS (Floor 1): Spotless pure white with golden-rimmed wing feathers & crown wisps
       const halo = ctx.createRadialGradient(5.5, -6, 1, 5.5, -6, isRoosting ? 14 : 18);
       halo.addColorStop(0, "rgba(254, 249, 195, 0.62)");
       halo.addColorStop(0.6, "rgba(255, 255, 255, 0.25)");
@@ -1534,12 +1616,13 @@
         ctx.strokeStyle = "#fde68a";
         ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.moveTo(-1, 4.2); ctx.lineTo(-1.2, 7.8);
-        ctx.moveTo(1.6, 4.2); ctx.lineTo(1.8, 7.8);
+        ctx.moveTo(-1, 4.2);
+        ctx.lineTo(-1.2, 7.8);
+        ctx.moveTo(1.6, 4.2);
+        ctx.lineTo(1.8, 7.8);
         ctx.stroke();
       }
 
-      // Feathered white tail plumes
       [-1.2, 0, 1.2].forEach((tyOff) => {
         drawFeatherPlume(-5.2, 1.2, -14.5, 2.5 + tyOff * 1.4, "#ffffff", 1.3);
       });
@@ -1564,7 +1647,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Feather layer lines on Caladrius wing
       [-4.5, -8.5].forEach((fx) => {
         drawFeatherPlume(fx, -1.2, fx - 3.8, 3.2, "#fde047", 0.85);
       });
@@ -1586,12 +1668,13 @@
       ctx.arc(7.1, -8.6, 3.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // Delicate white head plume
       drawFeatherPlume(5.5, -11.2, 1.5, -13.6, "#fef9c3", 1.0);
 
       ctx.fillStyle = "#f59e0b";
       ctx.beginPath();
-      ctx.moveTo(9.8, -9.2); ctx.lineTo(13.4, -8.4); ctx.lineTo(9.8, -7.6);
+      ctx.moveTo(9.8, -9.2);
+      ctx.lineTo(13.4, -8.4);
+      ctx.lineTo(9.8, -7.6);
       ctx.closePath();
       ctx.fill();
 
@@ -1604,7 +1687,6 @@
       ctx.arc(8.2, -9.1, 0.55, 0, Math.PI * 2);
       ctx.fill();
     } else if (bird.type === "diamond") {
-      // HUMA (Floor 2): Kaleidoscopic paradise plumes, dual-tone wings & crest
       const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, isRoosting ? 16 : 20);
       aura.addColorStop(0, "rgba(103, 232, 249, 0.46)");
       aura.addColorStop(0.55, "rgba(245, 158, 11, 0.26)");
@@ -1618,7 +1700,9 @@
       const wave2 = Math.cos(t * 4.0 + bird.wingPhase * 0.4) * 3.2;
 
       const tailG1 = ctx.createLinearGradient(-5, 0, -25, 3);
-      tailG1.addColorStop(0, "#38bdf8"); tailG1.addColorStop(0.5, "#34d399"); tailG1.addColorStop(1, "#fde047");
+      tailG1.addColorStop(0, "#38bdf8");
+      tailG1.addColorStop(0.5, "#34d399");
+      tailG1.addColorStop(1, "#fde047");
       ctx.strokeStyle = tailG1;
       ctx.lineWidth = 2.1;
       ctx.beginPath();
@@ -1627,7 +1711,9 @@
       ctx.stroke();
 
       const tailG2 = ctx.createLinearGradient(-5, 1.5, -23, 5);
-      tailG2.addColorStop(0, "#fb923c"); tailG2.addColorStop(0.55, "#f59e0b"); tailG2.addColorStop(1, "#67e8f9");
+      tailG2.addColorStop(0, "#fb923c");
+      tailG2.addColorStop(0.55, "#f59e0b");
+      tailG2.addColorStop(1, "#67e8f9");
       ctx.strokeStyle = tailG2;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -1636,30 +1722,48 @@
       ctx.stroke();
 
       const farWing = ctx.createLinearGradient(1, -8.5 * activeWing, -20 * activeWing, 1);
-      farWing.addColorStop(0, "#fde047"); farWing.addColorStop(0.55, "#fb923c"); farWing.addColorStop(1, "#ef4444");
+      farWing.addColorStop(0, "#fde047");
+      farWing.addColorStop(0.55, "#fb923c");
+      farWing.addColorStop(1, "#ef4444");
       ctx.fillStyle = farWing;
       ctx.beginPath();
       ctx.moveTo(1, -1);
-      ctx.quadraticCurveTo(-7.5 * activeWing, (-12 - flap * 10) * activeWing, -19.5 * activeWing, (-4.5 - flap * 9) * activeWing);
+      ctx.quadraticCurveTo(
+        -7.5 * activeWing,
+        (-12 - flap * 10) * activeWing,
+        -19.5 * activeWing,
+        (-4.5 - flap * 9) * activeWing
+      );
       ctx.quadraticCurveTo(-7 * activeWing, 0.5, 1, 0);
       ctx.closePath();
       ctx.fill();
 
       const bodyG = ctx.createLinearGradient(-6, -5, 7, 5);
-      bodyG.addColorStop(0, "#38bdf8"); bodyG.addColorStop(0.45, "#10b981"); bodyG.addColorStop(0.8, "#f59e0b"); bodyG.addColorStop(1, "#fb923c");
+      bodyG.addColorStop(0, "#38bdf8");
+      bodyG.addColorStop(0.45, "#10b981");
+      bodyG.addColorStop(0.8, "#f59e0b");
+      bodyG.addColorStop(1, "#fb923c");
       ctx.fillStyle = bodyG;
       ctx.beginPath();
       ctx.ellipse(0, 0.2, 7.6, 4.3, -0.08, 0, Math.PI * 2);
       ctx.fill();
 
       const nearWing = ctx.createLinearGradient(2, -7.5 * activeWing, -22.5 * activeWing, 5.5 * activeWing);
-      nearWing.addColorStop(0, "#ffffff"); nearWing.addColorStop(0.35, "#38bdf8"); nearWing.addColorStop(0.75, "#10b981"); nearWing.addColorStop(1, "#fde047");
+      nearWing.addColorStop(0, "#ffffff");
+      nearWing.addColorStop(0.35, "#38bdf8");
+      nearWing.addColorStop(0.75, "#10b981");
+      nearWing.addColorStop(1, "#fde047");
       ctx.fillStyle = nearWing;
       ctx.strokeStyle = "#a5f3fc";
       ctx.lineWidth = 0.95;
       ctx.beginPath();
       ctx.moveTo(1.2, -0.2);
-      ctx.quadraticCurveTo(-8.5 * activeWing, (-10.5 - flap * 11) * activeWing, -21.5 * activeWing, (-1.5 - flap * 10) * activeWing);
+      ctx.quadraticCurveTo(
+        -8.5 * activeWing,
+        (-10.5 - flap * 11) * activeWing,
+        -21.5 * activeWing,
+        (-1.5 - flap * 10) * activeWing
+      );
       ctx.quadraticCurveTo(-9.5 * activeWing, 6.4 * activeWing, 1, 2);
       ctx.closePath();
       ctx.fill();
@@ -1678,7 +1782,9 @@
 
       ctx.fillStyle = "#fde047";
       ctx.beginPath();
-      ctx.moveTo(9.5, -3.2); ctx.lineTo(12.8, -2.2); ctx.lineTo(9.5, -1.4);
+      ctx.moveTo(9.5, -3.2);
+      ctx.lineTo(12.8, -2.2);
+      ctx.lineTo(9.5, -1.4);
       ctx.closePath();
       ctx.fill();
 
@@ -1691,7 +1797,6 @@
       ctx.arc(7.7, -3.2, 0.45, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // ZHAR-PTITSA / FIREBIRD (Floor 3): Fiery plumage, peacock crest & eye-spot plumes
       const glowPulse = 0.9 + 0.1 * Math.sin(t * 4.2);
       const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, (isRoosting ? 18 : 22) * glowPulse);
       aura.addColorStop(0, "rgba(254, 240, 138, 0.72)");
@@ -1709,7 +1814,9 @@
       ];
       tailCoords.forEach((tc, i) => {
         const tg = ctx.createLinearGradient(-5, 1, tc.ex, tc.ey);
-        tg.addColorStop(0, "#ef4444"); tg.addColorStop(0.55, "#f97316"); tg.addColorStop(1, "#fde047");
+        tg.addColorStop(0, "#ef4444");
+        tg.addColorStop(0.55, "#f97316");
+        tg.addColorStop(1, "#fde047");
         ctx.strokeStyle = tg;
         ctx.lineWidth = i === 0 ? 2.2 : 1.7;
         ctx.beginPath();
@@ -1732,20 +1839,30 @@
       });
 
       const fg = ctx.createLinearGradient(0, -6, 0, 6);
-      fg.addColorStop(0, "#fef08a"); fg.addColorStop(0.5, "#f97316"); fg.addColorStop(1, "#dc2626");
+      fg.addColorStop(0, "#fef08a");
+      fg.addColorStop(0.5, "#f97316");
+      fg.addColorStop(1, "#dc2626");
       ctx.fillStyle = fg;
       ctx.beginPath();
       ctx.ellipse(0, 0.4, 7.8, 4.9, -0.06, 0, Math.PI * 2);
       ctx.fill();
 
       const wingG = ctx.createLinearGradient(2, -7.5 * activeWing, -22.5 * activeWing, 5.5 * activeWing);
-      wingG.addColorStop(0, "#ffffff"); wingG.addColorStop(0.32, "#fde047"); wingG.addColorStop(0.7, "#f97316"); wingG.addColorStop(1, "#ef4444");
+      wingG.addColorStop(0, "#ffffff");
+      wingG.addColorStop(0.32, "#fde047");
+      wingG.addColorStop(0.7, "#f97316");
+      wingG.addColorStop(1, "#ef4444");
       ctx.fillStyle = wingG;
       ctx.strokeStyle = "#fef08a";
       ctx.lineWidth = 1.05;
       ctx.beginPath();
       ctx.moveTo(1.5, -0.4);
-      ctx.quadraticCurveTo(-9 * activeWing, (-11 - flap * 11.5) * activeWing, -21 * activeWing, (-2.5 - flap * 10) * activeWing);
+      ctx.quadraticCurveTo(
+        -9 * activeWing,
+        (-11 - flap * 11.5) * activeWing,
+        -21 * activeWing,
+        (-2.5 - flap * 10) * activeWing
+      );
       ctx.quadraticCurveTo(-9.5 * activeWing, 6.8 * activeWing, 1.2, 2.2);
       ctx.closePath();
       ctx.fill();
@@ -1771,7 +1888,9 @@
 
       ctx.fillStyle = "#facc15";
       ctx.beginPath();
-      ctx.moveTo(9.8, -3.2); ctx.lineTo(13.2, -2.0); ctx.lineTo(9.8, -1.2);
+      ctx.moveTo(9.8, -3.2);
+      ctx.lineTo(13.2, -2.0);
+      ctx.lineTo(9.8, -1.2);
       ctx.closePath();
       ctx.fill();
 
@@ -1907,7 +2026,9 @@
     ];
     tailSpecs.forEach((ts) => {
       const tg = ctx.createLinearGradient(-5, 0, ts.ex, ts.ey);
-      tg.addColorStop(0, ts.c0); tg.addColorStop(0.5, ts.c1); tg.addColorStop(1, ts.c2);
+      tg.addColorStop(0, ts.c0);
+      tg.addColorStop(0.5, ts.c1);
+      tg.addColorStop(1, ts.c2);
       ctx.strokeStyle = tg;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
@@ -1932,7 +2053,10 @@
     });
 
     const farG = ctx.createLinearGradient(1, -7, -21, 3);
-    farG.addColorStop(0, "#ffffff"); farG.addColorStop(0.35, "#fde047"); farG.addColorStop(0.7, "#f97316"); farG.addColorStop(1, "#dc2626");
+    farG.addColorStop(0, "#ffffff");
+    farG.addColorStop(0.35, "#fde047");
+    farG.addColorStop(0.7, "#f97316");
+    farG.addColorStop(1, "#dc2626");
     ctx.fillStyle = farG;
     ctx.strokeStyle = "#fde047";
     ctx.lineWidth = 0.85;
@@ -1945,14 +2069,21 @@
     ctx.stroke();
 
     const bodyG = ctx.createLinearGradient(-8, -5, 8, 5);
-    bodyG.addColorStop(0, "#06b6d4"); bodyG.addColorStop(0.35, shift > 0.5 ? "#fde047" : "#e2e8f0"); bodyG.addColorStop(0.7, "#ffffff"); bodyG.addColorStop(1, "#f97316");
+    bodyG.addColorStop(0, "#06b6d4");
+    bodyG.addColorStop(0.35, shift > 0.5 ? "#fde047" : "#e2e8f0");
+    bodyG.addColorStop(0.7, "#ffffff");
+    bodyG.addColorStop(1, "#f97316");
     ctx.fillStyle = bodyG;
     ctx.beginPath();
     ctx.ellipse(0, 0.4, 8.8, 4.9, -0.08, 0, Math.PI * 2);
     ctx.fill();
 
     const nearG = ctx.createLinearGradient(2, -7, -22, 5);
-    nearG.addColorStop(0, "#ffffff"); nearG.addColorStop(0.28, "#67e8f9"); nearG.addColorStop(0.58, "#10b981"); nearG.addColorStop(0.84, "#f59e0b"); nearG.addColorStop(1, "#ef4444");
+    nearG.addColorStop(0, "#ffffff");
+    nearG.addColorStop(0.28, "#67e8f9");
+    nearG.addColorStop(0.58, "#10b981");
+    nearG.addColorStop(0.84, "#f59e0b");
+    nearG.addColorStop(1, "#ef4444");
     ctx.fillStyle = nearG;
     ctx.strokeStyle = "#fef9c3";
     ctx.lineWidth = 1.05;
@@ -1994,7 +2125,9 @@
 
     ctx.fillStyle = "#f59e0b";
     ctx.beginPath();
-    ctx.moveTo(10.8, -9.6); ctx.quadraticCurveTo(15.2, -9.2, 14.5, -6.2); ctx.lineTo(10.8, -7.4);
+    ctx.moveTo(10.8, -9.6);
+    ctx.quadraticCurveTo(15.2, -9.2, 14.5, -6.2);
+    ctx.lineTo(10.8, -7.4);
     ctx.closePath();
     ctx.fill();
 
@@ -2146,7 +2279,6 @@
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
 
-          // Radiant weakening aura around the enveloped target
           const auraR = (28 + prog * 10) * breathe;
           const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, auraR);
           aura.addColorStop(0, "rgba(255, 255, 255, 0.45)");
@@ -2158,7 +2290,6 @@
           ctx.arc(0, 0, auraR, 0, Math.PI * 2);
           ctx.fill();
 
-          // Left & right wings sweeping forward to wrap and bind the target
           [-1, 1].forEach((side) => {
             const outerX = side * (34 * tighten + Math.sin(av.clock * 6 + side) * 2);
             const topY = -23 * breathe;
@@ -2183,7 +2314,6 @@
             ctx.fill();
             ctx.stroke();
 
-            // Individual glowing feather barbs along each wrapping wing
             ctx.strokeStyle = "rgba(255, 251, 235, 0.72)";
             ctx.lineWidth = 1.0;
             [-0.55, -0.18, 0.18, 0.55].forEach((fFrac, idx) => {
@@ -2197,7 +2327,6 @@
             });
           });
 
-          // Spiraling golden-cyan energy threads binding the target as elimination nears
           ctx.globalAlpha = 0.45 + prog * 0.45;
           ctx.strokeStyle = "#67e8f9";
           ctx.lineWidth = 1.2;
@@ -2213,7 +2342,6 @@
           }
           ctx.stroke();
 
-          // Weakening countdown ring
           ctx.globalAlpha = 0.95;
           ctx.strokeStyle = "rgba(15, 23, 42, 0.6)";
           ctx.lineWidth = 2.8;
@@ -2266,7 +2394,8 @@
     if (!av) return null;
     return {
       clock: av.clock || 0,
-      roostCol: av.roostCol ?? 2,
+      roostCol: typeof av.roostCol === "number" ? av.roostCol : null,
+      idleTile: av.idleTile || null,
       selectedEggType: av.selectedEggType || "silver",
       incubators: (av.incubators || []).map((inc) => ({
         id: inc.id,
@@ -2312,7 +2441,8 @@
       if (!parsed || typeof parsed !== "object") return;
       const av = ensureAvianState();
       av.clock = typeof parsed.clock === "number" ? parsed.clock : 0;
-      av.roostCol = typeof parsed.roostCol === "number" ? parsed.roostCol : 2;
+      av.roostCol = typeof parsed.roostCol === "number" ? parsed.roostCol : null;
+      av.idleTile = parsed.idleTile || null;
       av.selectedEggType = EGG_SPECS[parsed.selectedEggType] ? parsed.selectedEggType : "silver";
       av.incubators = Array.isArray(parsed.incubators) ? parsed.incubators : [];
       const seenTypes = new Set();
@@ -2323,6 +2453,7 @@
         b.name = EGG_SPECS[b.type].birdName;
         b.floor = EGG_SPECS[b.type].floor;
         b.phoenixCd = typeof b.phoenixCd === "number" ? b.phoenixCd : 0;
+        b.wrapJob = null;
         b.trail = [];
         b.tilt = 0;
         b.wingSpread = b.type === "diamond" ? 0.55 : 0.08;
@@ -2461,7 +2592,16 @@
   }
 
   function roostFloorAtClient(clientX, clientY) {
-    if (!state || state.view !== "burrow" || typeof canvas === "undefined" || !canvas) return null;
+    const av = ensureAvianState();
+    if (
+      !isRoostTreePlanted(av) ||
+      !state ||
+      state.view !== "burrow" ||
+      typeof canvas === "undefined" ||
+      !canvas
+    ) {
+      return null;
+    }
     const rect = canvas.getBoundingClientRect();
     const mx = clientX - rect.left;
     const my = clientY - rect.top;
@@ -2505,7 +2645,7 @@
       spawnParticles(anchor.x, anchor.y, ["#fde68a", "#94a3b8", "#ffffff"], 14, 0.8);
     }
     if (typeof addPopup === "function") {
-      addPopup(`Removed ${bird.name} (Floor ${floorIndex + 1})`, anchor.x, anchor.y - 12, "#fde68a");
+      addPopup(`Removed ${bird.name} (Branch ${floorIndex + 1})`, anchor.x, anchor.y - 12, "#fde68a");
     }
     if (typeof updateHUD === "function") updateHUD();
     return true;
@@ -2523,10 +2663,10 @@
     const floorNum = floorIndex + 1;
 
     const subText = bird
-      ? `Floor ${floorNum} · <b>${bird.name}</b> (${spec ? spec.badge + " " + spec.name : bird.type}) · Targets <b>${bird.targetSpecies}s</b> when attacking structures are down${bird.type === "mythic" ? " (also targets Phoenix)" : ""}.`
-      : `Floor ${floorNum} of the 4-Floor Bird Roost is empty.`;
+      ? `Branch ${floorNum} · <b>${bird.name}</b> (${spec ? spec.badge + " " + spec.name : bird.type}) · Targets <b>${bird.targetSpecies}s</b> when attacking structures are down${bird.type === "mythic" ? " (also targets Phoenix)" : ""}.`
+      : `Branch ${floorNum} of the Magical Roost Tree is empty.`;
 
-    menu.innerHTML = `<div class="rm-title">🪶 Roost Floor ${floorNum}</div>
+    menu.innerHTML = `<div class="rm-title">🌳 Roost Branch ${floorNum}</div>
       <div class="rm-sub">${subText}</div>
       ${bird ? `<button type="button" class="rm-cancel" id="rm-remove-bird">🗑️ Remove ${bird.name}</button>` : ""}
       <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
@@ -2674,7 +2814,7 @@
           canvas.style.cursor = "grabbing";
           const rect = canvas.getBoundingClientRect();
           addPopup(
-            "Drag along surface to move 4-Floor Roost",
+            "Drag along surface to move Roost Tree",
             e.clientX - rect.left,
             Math.max(28, e.clientY - rect.top - 24),
             "#fde68a"
@@ -2725,9 +2865,11 @@
 
       if (targetCol !== av.roostCol) {
         av.roostCol = targetCol;
-        av.birds.forEach((b) => {
+        av.birds.forEach((b, idx) => {
           if (b && b.status === "roosting") {
-            b.x = dropX;
+            const anchor = getFloorAnchor(idx);
+            b.x = anchor.x;
+            b.y = anchor.y;
           }
         });
         saveAvianState();
@@ -2735,12 +2877,35 @@
         if (typeof spawnParticles === "function") {
           spawnParticles(dropX, layout.surfaceHeight - 12, ["#fde68a", "#fbbf24", "#ffffff"], 14, 0.85);
         }
-        addPopup("🪶 4-Floor Bird Roost moved", dropX, dropY, "#6ee7b7");
+        addPopup("🌳 Mythic Roost Tree moved", dropX, dropY, "#6ee7b7");
       }
     };
 
     document.addEventListener("pointerup", (e) => endRoostDrag(e, false), true);
     document.addEventListener("pointercancel", (e) => endRoostDrag(e, true), true);
+
+    window.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (!state || !state.running || state.paused || state.view !== "burrow") return;
+        if (typeof canvas === "undefined" || e.target !== canvas || e.button > 0) return;
+        if (state.tool !== "roostTree" && state.mode !== "roostTree") return;
+
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        if (my > layout.surfaceHeight + 12) return;
+
+        const col = Math.floor((mx - layout.gridLeft) / layout.tileW);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (plantRoostTreeAt(col)) {
+          state.tool = "dig";
+          state.mode = "dig";
+        }
+      },
+      true
+    );
   })();
 
   window.addEventListener("DOMContentLoaded", () => {
@@ -2761,6 +2926,7 @@
   window.updateMythicAvians = updateMythicAvians;
   window.drawMythicAvians = drawMythicAvians;
   window.placeIncubatorAndEgg = placeIncubatorAndEgg;
+  window.plantRoostTreeAt = plantRoostTreeAt;
   window.saveAvianState = saveAvianState;
   window.restoreAvianState = restoreAvianState;
   window.syncEggButtonsUI = syncEggButtonsUI;
