@@ -4,8 +4,12 @@
 // ============================================================================
 (function installMythicAvians() {
   const MAX_INCUBATORS = 4;
-  const FUSION_WRAP_SEC = 9.0;
+  const FUSION_MERGE_SEC = 2.3;
+  const FUSION_WRAP_SEC = 12.0;
   const MAX_MOTES = 96;
+  const WRAP_SPIN = 1.85;      // rad/sec -> ~3.5 slow loops in 12s
+const TRAIL_STEP = 0.03;     // seconds between serpent-body samples
+const TRAIL_MAX = 190;       // ~5.7s of body, about 1.7 coils visible
 
   const EGG_SPECS = {
     silver: {
@@ -420,6 +424,7 @@
     if (typeof updateHUD === "function") updateHUD();
   }
 
+  // 2. Replace finishWitchSkyByFusion() with this:
   function finishWitchSkyByFusion() {
     const wc = state && state.witchCycle;
     if (!wc || !wc.active) return;
@@ -435,12 +440,12 @@
         color: "#fde047",
         accent: "#67e8f9",
         timer: 0,
-        dur: 0.9,
+        dur: 1.0,
         big: true,
       });
-      for (let i = 0; i < 28; i++) {
-        const a = (i / 28) * Math.PI * 2;
-        const spd = 45 + Math.random() * 75;
+      for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        const spd = 50 + Math.random() * 85;
         const cols = ["#f8fafc", "#fef08a", "#67e8f9", "#fb923c"];
         pushMote(
           av,
@@ -449,11 +454,20 @@
           Math.cos(a) * spd,
           Math.sin(a) * spd,
           cols[i % cols.length],
-          2.6 + Math.random() * 2,
-          1.1 + Math.random() * 0.5,
+          2.8 + Math.random() * 2.2,
+          1.2 + Math.random() * 0.5,
           "feather"
         );
       }
+      // Release the 4 birds cleanly from the Witch's position to glide home
+      av.birds.forEach((b, idx) => {
+        const ang = (idx * Math.PI) / 2;
+        b.x = wx + Math.cos(ang) * 18;
+        b.y = wy + Math.sin(ang) * 14;
+        b.status = "roosting";
+        b.trail = [];
+        b.fusionZ = 0;
+      });
     }
 
     wc.active = false;
@@ -472,15 +486,15 @@
     if (state.stats) state.stats.witchKills = (state.stats.witchKills || 0) + 1;
     if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
     if (typeof spawnParticles === "function") {
-      spawnParticles(wx, wy, ["#fde047", "#67e8f9", "#fb923c", "#ffffff"], 38, 1.3);
+      spawnParticles(wx, wy, ["#fde047", "#67e8f9", "#fb923c", "#ffffff"], 44, 1.35);
     }
     if (typeof addPopup === "function") {
-      addPopup("✨ 4 Mythical Birds Vanquished the Witch!", wx, wy - 18, "#fde047");
+      addPopup("✨ Colossal Mythic Bird Vanquished the Witch!", wx, wy - 18, "#fde047");
     }
     if (typeof toast === "function") {
       toast(
-        "✨ Alicanto, Caladrius, Huma & Zhar-ptitsa united for 9s, vanquished the Witch, and ended her sky!",
-        5000
+        "✨ All 4 Mythical Birds fused into one colossal bird, coiled around the Witch for 12s, and ended her sky!",
+        5200
       );
     }
     if (typeof updateHUD === "function") updateHUD();
@@ -524,6 +538,7 @@
     if (bird.trail.length > maxLen) bird.trail.shift();
   }
 
+  // 3. Replace updateFusion(dt, av) with this:
   function updateFusion(dt, av) {
     const wc = state && state.witchCycle;
     const witchReadyForFusion = !!(
@@ -542,26 +557,42 @@
 
     if (!hasAllFourBirds()) return;
 
+    const wx = wc.witch.x;
+    const wy = wc.witch.y;
+
     if (!av.fusion) {
       av.fusion = {
         active: true,
-        phase: "approach", // "approach" | "wrapping"
+        phase: "approach", // "approach" | "merging" | "wrapping"
         timer: 0,
+        mergeDur: FUSION_MERGE_SEC,
         wrapDur: FUSION_WRAP_SEC,
         wrapAngle: 0,
+        mergeCx: wx,
+        mergeCy: Math.max(36, wy - 28),
+        sovereign: {
+          x: wx,
+          y: Math.max(36, wy - 28),
+          dir: 1,
+          tilt: 0,
+          wingPhase: 0,
+          z: 1,
+          trail: [],
+        },
       };
       av.birds.forEach((b) => {
         b.trail = [];
         b.fusionZ = 0;
       });
       if (typeof toast === "function") {
-        toast("✨ All 4 Mythical Birds unite to wrap around the Witch for 9s!", 4200);
+        toast("✨ All 4 Mythical Birds are converging to fuse into one colossal bird!", 4000);
       }
     }
 
     const fus = av.fusion;
-    const wx = wc.witch.x;
-    const wy = wc.witch.y;
+    // Keep convergence point smoothly anchored just above the Witch
+    fus.mergeCx = damp(fus.mergeCx, wx, 5, dt);
+    fus.mergeCy = damp(fus.mergeCy, Math.max(34, wy - 24), 5, dt);
 
     if (fus.phase === "approach") {
       let allArrived = true;
@@ -569,16 +600,14 @@
         b.status = "fusing";
         b.wingSpread = damp(b.wingSpread ?? 0, 1, 7, dt);
         const ang = (idx * Math.PI) / 2;
-        const tx = wx + Math.cos(ang) * 30;
-        const ty = wy + Math.sin(ang) * 18;
+        const tx = fus.mergeCx + Math.cos(ang) * 38;
+        const ty = fus.mergeCy + Math.sin(ang) * 22;
         const dx = tx - b.x;
         const dy = ty - b.y;
         const dist = Math.hypot(dx, dy);
         if (dist > 6) {
           allArrived = false;
-          const spd = Math.min(dist, 155 * dt);
-          b.vx = (dx / dist) * (spd / Math.max(dt, 0.001));
-          b.vy = (dy / dist) * (spd / Math.max(dt, 0.001));
+          const spd = Math.min(dist, 165 * dt);
           b.x += (dx / dist) * spd;
           b.y += (dy / dist) * spd;
           if (Math.abs(dx) > 1.5) b.dir = dx >= 0 ? 1 : -1;
@@ -593,74 +622,132 @@
       });
 
       if (allArrived) {
-        fus.phase = "wrapping";
+        fus.phase = "merging";
         fus.timer = 0;
+        fus.wrapAngle = 0;
       }
-    } else if (fus.phase === "wrapping") {
+    } else if (fus.phase === "merging") {
+      // 2.3-second animated spiral transformation into the single colossal bird
       fus.timer += dt;
-      const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
-      // Serpentine wrap speeds up slightly & tightens smoothly toward the finale
-      const coilTighten = 1 - prog * 0.28;
-      const angularSpd = 3.8 + prog * 2.4;
-      fus.wrapAngle += dt * angularSpd;
+      const p = clamp(fus.timer / fus.mergeDur, 0, 1);
+      const easeIn = p * p;
+      fus.wrapAngle += dt * (4.2 + p * 9.5);
+
+      const rx = lerp(38, 2, easeIn);
+      const ry = lerp(22, 1.5, easeIn);
 
       av.birds.forEach((b, idx) => {
         b.status = "fusing";
-        b.wingSpread = damp(b.wingSpread ?? 1, 1, 8, dt);
-        const phase = fus.wrapAngle + (idx * Math.PI) / 2;
-        // 3D serpentine coil (helical figure-8 wrap around the Witch)
-        const rx = (34 + Math.sin(fus.timer * 2.6 + idx * 1.4) * 4) * coilTighten;
-        const ry = (19 + Math.cos(fus.timer * 2.1 + idx) * 3) * coilTighten;
-        const nx = wx + Math.cos(phase) * rx;
-        const ny = wy + Math.sin(phase * 2) * ry * 0.62 + Math.sin(phase) * 7 * coilTighten;
-        const dx = nx - b.x;
-        const dy = ny - b.y;
-        b.dir = dx >= 0 ? 1 : -1;
-        b.tilt = damp(b.tilt || 0, clamp(dy * 0.08, -0.4, 0.4), 10, dt);
+        b.wingSpread = 1;
+        const a = fus.wrapAngle + (idx * Math.PI) / 2;
+        const nx = fus.mergeCx + Math.cos(a) * rx;
+        const ny = fus.mergeCy + Math.sin(a) * ry;
+        b.dir = nx - b.x >= 0 ? 1 : -1;
         b.x = nx;
         b.y = ny;
-        b.fusionZ = Math.sin(phase); // > 0 in front of Witch, < 0 behind Witch
-        b.wingPhase += dt * (12 + prog * 4);
+        b.fusionZ = Math.sin(a);
+        b.wingPhase += dt * (12 + p * 10);
         recordBirdTrail(b, 20);
 
-        if (Math.random() < dt * 7) {
+        if (Math.random() < dt * (8 + p * 16)) {
           const spec = EGG_SPECS[b.type] || EGG_SPECS.silver;
           pushMote(
             av,
             b.x,
             b.y,
-            (Math.random() - 0.5) * 18,
-            (Math.random() - 0.5) * 18,
+            (fus.mergeCx - b.x) * 2.2,
+            (fus.mergeCy - b.y) * 2.2,
             spec.glow,
-            1.8 + Math.random() * 1.2,
-            0.55,
+            1.8 + p * 1.4,
+            0.45,
             "spark"
           );
         }
       });
 
-      if (Math.random() < dt * 10) {
+      fus.sovereign.x = fus.mergeCx;
+      fus.sovereign.y = fus.mergeCy;
+      fus.sovereign.wingPhase += dt * 11;
+
+      if (fus.timer >= fus.mergeDur) {
+        fus.phase = "wrapping";
+        fus.timer = 0;
+        fus.wrapAngle = 0;
+        fus.sovereign.trail = [];fus.trailAcc = 0;
+        av.strikeFlashes.push({
+          x: fus.mergeCx,
+          y: fus.mergeCy,
+          color: "#fde047",
+          accent: "#67e8f9",
+          timer: 0,
+          dur: 0.65,
+          big: true,
+        });
+        if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
         if (typeof spawnParticles === "function") {
-          spawnParticles(
-            wx + (Math.random() - 0.5) * 30,
-            wy + (Math.random() - 0.5) * 20,
-            ["#fde047", "#67e8f9", "#f97316", "#ffffff"],
-            2,
-            0.65
-          );
+          spawnParticles(fus.mergeCx, fus.mergeCy, ["#ffffff", "#fde047", "#67e8f9", "#f97316"], 30, 1.1);
         }
       }
+    } else if (fus.phase === "wrapping") {
+  fus.timer += dt;
+  const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
+  const sov = fus.sovereign;
 
-      if (fus.timer >= fus.wrapDur) {
-        av.fusion = null;
-        av.birds.forEach((b) => {
-          b.status = "roosting";
-          b.trail = [];
-          b.fusionZ = 0;
-        });
-        finishWitchSkyByFusion();
-      }
-    }
+  // Smooth entry from the merge point into the coil
+  const e = clamp(fus.timer / 1.4, 0, 1);
+  const ease = e * e * (3 - 2 * e);
+
+  // Slow, steady spin around the Witch
+  fus.wrapAngle += dt * WRAP_SPIN;
+  const th = fus.wrapAngle;
+
+  const tighten = 1 - prog * 0.3;          // coil slowly squeezes tighter
+  const rx = 34 * tighten * ease;          // horizontal radius of the coil
+  const ry = 9 * tighten * ease;           // depth (front passes lower, back higher)
+
+  // Helix: climb up and down her body while circling
+  const yOff = -24 * (1 - ease) + Math.sin(fus.timer * 0.8) * 22 * ease;
+
+  const nx = wx + Math.cos(th) * rx;
+  const ny = wy + yOff + Math.sin(th) * ry;
+  const dx = nx - sov.x;
+  const dy = ny - sov.y;
+
+  if (Math.abs(dx) > 0.05) sov.dir = dx >= 0 ? 1 : -1;
+  sov.tilt = damp(sov.tilt || 0, clamp(dy * 0.35, -0.38, 0.38), 8, dt);
+  sov.x = nx;
+  sov.y = ny;
+  sov.z = Math.sin(th);                    // > 0 in front of Witch, < 0 behind
+  sov.wingPhase += dt * (8 + prog * 3);
+
+  // Long serpent body, sampled by time so it's frame-rate independent
+  fus.trailAcc = (fus.trailAcc || 0) + dt;
+  while (fus.trailAcc >= TRAIL_STEP) {
+    fus.trailAcc -= TRAIL_STEP;
+    sov.trail.push({ x: sov.x, y: sov.y, z: sov.z });
+    if (sov.trail.length > TRAIL_MAX) sov.trail.shift();
+  }
+
+  if (Math.random() < dt * 16) {
+    const cols = ["#f8fafc", "#fef08a", "#67e8f9", "#fb923c"];
+    pushMote(
+      av,
+      sov.x + (Math.random() - 0.5) * 16,
+      sov.y + (Math.random() - 0.5) * 12,
+      (Math.random() - 0.5) * 22,
+      (Math.random() - 0.5) * 22,
+      cols[Math.floor(Math.random() * cols.length)],
+      2.0 + Math.random() * 1.4,
+      0.6,
+      "spark"
+    );
+  }
+
+  if (fus.timer >= fus.wrapDur) {
+    av.fusion = null;
+    finishWitchSkyByFusion();
+  }
+}
   }
 
   function updateBirds(dt, av) {
@@ -1811,6 +1898,184 @@
     ctx.restore();
   }
 
+  // 4. Add drawColossalFusionBird() and replace drawFusionOverlay(av):
+  function drawColossalFusionBird(sov, t, scaleMult = 1) {
+    const flap = Math.sin(sov.wingPhase || t * 8) * 0.58;
+    const dir = sov.dir || 1;
+    const scale = 2.35 * scaleMult;
+    const shift = (Math.sin(t * 2.2) + 1) * 0.5;
+
+    ctx.save();
+    ctx.translate(sov.x, sov.y);
+    ctx.scale(dir * scale, scale);
+    ctx.rotate((sov.tilt || 0) * dir);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Radiant living-light + phosphorescent aura (Zhar-ptitsa + Alicanto, no shadow)
+    const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+    aura.addColorStop(0, "rgba(255, 255, 255, 0.55)");
+    aura.addColorStop(0.35, "rgba(253, 224, 71, 0.36)");
+    aura.addColorStop(0.7, "rgba(103, 232, 249, 0.2)");
+    aura.addColorStop(1, "rgba(249, 115, 22, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sweeping combined tail: Huma paradise ribbons + Zhar-ptitsa glowing eye-spots
+    const w1 = Math.sin(t * 5.2) * 3.2;
+    const w2 = Math.cos(t * 4.6) * 3.0;
+    const tailSpecs = [
+      { ex: -26, ey: -3.5 + w1, c0: "#38bdf8", c1: "#34d399", c2: "#fde047", eye: true },
+      { ex: -28, ey: 0.8 - w2 * 0.7, c0: "#ef4444", c1: "#f97316", c2: "#fde047", eye: true },
+      { ex: -24, ey: 4.8 + w2, c0: "#e2e8f0", c1: "#fbbf24", c2: "#67e8f9", eye: false },
+    ];
+    tailSpecs.forEach((ts) => {
+      const tg = ctx.createLinearGradient(-5, 0, ts.ex, ts.ey);
+      tg.addColorStop(0, ts.c0);
+      tg.addColorStop(0.55, ts.c1);
+      tg.addColorStop(1, ts.c2);
+      ctx.strokeStyle = tg;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(-5.5, 0.5);
+      ctx.bezierCurveTo(-13, ts.ey * 0.4 + w1 * 0.4, -20, ts.ey * 0.9 - w2 * 0.3, ts.ex, ts.ey);
+      ctx.stroke();
+
+      if (ts.eye) {
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.ellipse(ts.ex, ts.ey, 2.7, 1.9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(ts.ex, ts.ey, 1.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#67e8f9";
+        ctx.beginPath();
+        ctx.arc(ts.ex + 0.2, ts.ey - 0.2, 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    // Far colossal wing (Zhar-ptitsa living ember + Alicanto metallic gold)
+    const farG = ctx.createLinearGradient(1, -6, -18, 2);
+    farG.addColorStop(0, "#fef08a");
+    farG.addColorStop(0.5, "#f97316");
+    farG.addColorStop(1, "#dc2626");
+    ctx.fillStyle = farG;
+    ctx.beginPath();
+    ctx.moveTo(1.5, -1);
+    ctx.quadraticCurveTo(-8, -12 - flap * 11, -20, -5 - flap * 10);
+    ctx.quadraticCurveTo(-9, 1.5, 1, 0.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Legless airborne sovereign body (Huma + Caladrius snow-white chest + Alicanto sheen)
+    const bodyG = ctx.createLinearGradient(-8, -5, 8, 5);
+    bodyG.addColorStop(0, "#38bdf8");
+    bodyG.addColorStop(0.35, shift > 0.5 ? "#fde047" : "#e2e8f0");
+    bodyG.addColorStop(0.7, "#ffffff");
+    bodyG.addColorStop(1, "#fb923c");
+    ctx.fillStyle = bodyG;
+    ctx.beginPath();
+    ctx.ellipse(0, 0.4, 8.6, 4.8, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Near colossal wing (Alicanto metallic sheen + Huma kaleidoscopic teal/emerald)
+    const nearG = ctx.createLinearGradient(2, -6, -20, 4);
+    nearG.addColorStop(0, "#ffffff");
+    nearG.addColorStop(0.3, "#a5f3fc");
+    nearG.addColorStop(0.65, "#10b981");
+    nearG.addColorStop(1, "#f59e0b");
+    ctx.fillStyle = nearG;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(2, -0.4);
+    ctx.quadraticCurveTo(-9, -11.5 - flap * 12.5, -21, -2 - flap * 11);
+    ctx.quadraticCurveTo(-10, 6.2, 1.6, 2.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Caladrius spotless snow-white regal S-curved neck
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3.3;
+    ctx.beginPath();
+    ctx.moveTo(4.8, -0.6);
+    ctx.bezierCurveTo(7.4, -3.4, 5.8, -6.4, 7.6, -8.4);
+    ctx.stroke();
+
+    // Zhar-ptitsa 3-plume peacock crown crest
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 1.25;
+    [
+      [4.2, -13.0],
+      [7.0, -14.2],
+      [9.6, -12.8],
+    ].forEach(([cx, cy]) => {
+      ctx.beginPath();
+      ctx.moveTo(7.2, -10.4);
+      ctx.lineTo(cx, cy);
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 1.05, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Head (snow-white + pearlescent glow)
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(7.8, -8.8, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Alicanto hooked golden eagle beak
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.moveTo(10.8, -9.6);
+    ctx.quadraticCurveTo(15.2, -9.2, 14.5, -6.2);
+    ctx.lineTo(10.8, -7.4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Caladrius + Zhar-ptitsa piercing crystal-bright eye
+    ctx.fillStyle = "#0ea5e9";
+    ctx.beginPath();
+    ctx.arc(8.8, -9.1, 1.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(9.0, -9.3, 0.65, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawSovereignSerpentTrail(trail, frontSide) {
+    if (!Array.isArray(trail) || trail.length < 2) return;
+    const cols = ["#f8fafc", "#fde047", "#67e8f9", "#fb923c"];
+    ctx.save();
+    ctx.lineCap = "round";
+    for (let i = 1; i < trail.length; i++) {
+      const p0 = trail[i - 1];
+      const p1 = trail[i];
+      const isFront = (p1.z ?? 0) >= 0;
+      if (isFront !== frontSide) continue;
+      const ratio = i / trail.length;
+      ctx.strokeStyle = cols[i % cols.length];
+      ctx.globalAlpha = ratio * (frontSide ? 0.72 : 0.36);
+      ctx.lineWidth = 2.5 + ratio * 7.5;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawFusionOverlay(av) {
     const fus = av.fusion;
     const wc = state && state.witchCycle;
@@ -1818,52 +2083,92 @@
 
     const wx = wc.witch.x;
     const wy = wc.witch.y;
-    const prog = fus.phase === "wrapping" ? clamp(fus.timer / fus.wrapDur, 0, 1) : 0;
 
-    // 1. Birds & trails on the FAR side of the Witch (z < 0)
-    av.birds.forEach((b) => {
-      if ((b.fusionZ ?? 0) < 0) {
-        drawBirdTrailRibbon(b, 0.65);
-        drawSingleMythicalBird(b, av.clock, 0.96);
+    if (fus.phase === "approach") {
+      av.birds.forEach((b) => {
+        drawBirdTrailRibbon(b, 0.9);
+        drawSingleMythicalBird(b, av.clock, 1.15);
+      });
+      return;
+    }
+
+    if (fus.phase === "merging") {
+      const p = clamp(fus.timer / fus.mergeDur, 0, 1);
+      const cx = fus.mergeCx;
+      const cy = fus.mergeCy;
+
+      // Converging 4 birds shrinking smoothly into the fusion core
+      const birdScale = lerp(1.18, 0.35, p * p);
+      av.birds.forEach((b) => {
+        drawBirdTrailRibbon(b, 1.0);
+        drawSingleMythicalBird(b, av.clock, birdScale);
+      });
+
+      // Growing prismatic transformation sphere
+      ctx.save();
+      const coreR = 8 + p * 34;
+      const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, coreR);
+      g.addColorStop(0, `rgba(255, 255, 255, ${0.35 + p * 0.65})`);
+      g.addColorStop(0.45, `rgba(253, 224, 71, ${0.2 + p * 0.5})`);
+      g.addColorStop(0.75, `rgba(103, 232, 249, ${0.15 + p * 0.35})`);
+      g.addColorStop(1, "rgba(249, 115, 22, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Silhouette of the colossal bird materializing in the last 35% of the 2.3s merge
+      if (p > 0.65) {
+        const emerge = (p - 0.65) / 0.35;
+        ctx.globalAlpha = emerge;
+        drawColossalFusionBird(fus.sovereign, av.clock, 0.55 + emerge * 0.45);
       }
-    });
+      ctx.restore();
+      return;
+    }
 
-    // 2. Serpentine binding halo & 9s progress ring around Witch
     if (fus.phase === "wrapping") {
+      const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
+      const sov = fus.sovereign;
+
+      // 1. Far-side serpentine coil & bird (behind the Witch)
+      drawSovereignSerpentTrail(sov.trail, false);
+      if ((sov.z ?? 0) < 0) {
+        drawColossalFusionBird(sov, av.clock, 0.92);
+      }
+
+      // 2. Binding aura & 12s countdown ring around the Witch
       ctx.save();
       const pulse = 0.9 + 0.1 * Math.sin(av.clock * 8);
-      const haloR = (34 - prog * 6) * pulse;
+      const haloR = (42 - prog * 8) * pulse;
       const g = ctx.createRadialGradient(wx, wy, 4, wx, wy, haloR);
-      g.addColorStop(0, `rgba(254, 240, 138, ${0.16 + prog * 0.34})`);
-      g.addColorStop(0.65, `rgba(103, 232, 249, ${0.12 + prog * 0.2})`);
+      g.addColorStop(0, `rgba(254, 240, 138, ${0.18 + prog * 0.36})`);
+      g.addColorStop(0.6, `rgba(103, 232, 249, ${0.14 + prog * 0.22})`);
       g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(wx, wy, haloR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle binding countdown ring
       ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(wx, wy, 26, 0, Math.PI * 2);
+      ctx.arc(wx, wy, 28, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 3.0;
       ctx.beginPath();
-      ctx.arc(wx, wy, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+      ctx.arc(wx, wy, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
       ctx.stroke();
       ctx.restore();
-    }
 
-    // 3. Birds & trails on the FRONT side of the Witch (z >= 0)
-    av.birds.forEach((b) => {
-      if ((b.fusionZ ?? 0) >= 0) {
-        drawBirdTrailRibbon(b, 1.0);
-        drawSingleMythicalBird(b, av.clock, 1.18);
+      // 3. Front-side serpentine coil & bird (in front of the Witch)
+      drawSovereignSerpentTrail(sov.trail, true);
+      if ((sov.z ?? 0) >= 0) {
+        drawColossalFusionBird(sov, av.clock, 1.08);
       }
-    });
+    }
   }
 
   function drawMythicAvians() {
