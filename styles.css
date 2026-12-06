@@ -713,3 +713,47 @@
   flex-shrink: 0 !important;
   white-space: nowrap !important;
 }
+/* Pure-CSS compact, top-attached, collapsed-by-default Colony Goals */
+#objectives-card,
+#objectives-card[style] {
+  position: absolute !important;
+  top: 0 !important;
+  left: 10px !important;
+  width: auto !important;
+  min-width: 128px;
+  max-width: 170px !important;
+  padding: 3px 8px !important;
+  border-top: none !important;
+  border-radius: 0 0 10px 10px !important;
+  font-size: 9.5px !important;
+  line-height: 1.25 !important;
+}
+
+#objectives-card > div:first-child {
+  margin-bottom: 0 !important;
+  gap: 6px !important;
+}
+
+#objectives-card > div:first-child span {
+  font-size: 11px !important;
+  letter-spacing: 0.03em !important;
+}
+
+#objectives-card #btn-toggle-goals {
+  padding: 0 5px !important;
+  min-height: 16px !important;
+  font-size: 9.5px !important;
+  line-height: 1.15 !important;
+}
+
+/* Collapsed by default until focused/hovered or toggled open */
+#objectives-card #objectives-list {
+  display: none;
+  margin-top: 4px !important;
+  max-height: 36dvh;
+  overflow-y: auto;
+}
+
+#objectives-card:focus-within #objectives-list {
+  display: block;
+}
