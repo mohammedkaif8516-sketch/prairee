@@ -1,8 +1,8 @@
 // ============================================================================
 // FAIRY BROTHER SKY  (every 280s for 48s)
 //   Wrath Sky  : sister is a statue -> brother hurls wand, it becomes a serpent
-//   Grace Sky  : sister is free     -> brother conjures 4 gift boxes
-// Slow, steady, spring-smoothed motion + fully distinct visual themes.
+//   Grace Sky  : sister is free     -> brother conjures 4 gift boxes, then
+//                slowly & steadily purifies owl-locked structures
 // ============================================================================
 (function installFairyBrotherSky() {
   const BROTHER_INTERVAL = 280;
@@ -28,7 +28,6 @@
     { kind: "food",     label: "+224🌾", amount: 224, fill: "#fb923c", stroke: "#fed7aa", glow: "#fdba74", ribbon: "#7c2d12", textCol: "#431407" },
   ];
 
-  // ---------- small helpers ----------
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
   const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -36,7 +35,6 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-  // critically-damped spring glide with a speed cap -> slow, steady, no snapping
   function glide(o, target, dt, maxV) {
     const stiff = 1.5, damp = 2.45;
     o.vx = (o.vx || 0) + ((target - o.x) * stiff - (o.vx || 0) * damp) * dt;
@@ -84,7 +82,6 @@
     return { x: w + 50, y: baseY, baseY, vx: 0, dir: -1, face: -1, phase: 0, castAnim: 0, departing: false, arrived: false, mode };
   }
 
-  // ---------- particles ----------
   function pushFx(bs, p) {
     if (bs.fx.length >= MAX_FX) bs.fx.shift();
     p.max = p.life; p.seed = Math.random() * 6.28;
@@ -138,7 +135,7 @@
       } else if (p.type === "ember") {
         ctx.globalAlpha = a * 0.85; ctx.fillStyle = p.col;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
-      } else { // sparkle / burst : soft four-point star
+      } else {
         const tw = 0.7 + 0.3 * Math.sin(bs.clock * 4 + p.seed);
         ctx.globalAlpha = (p.type === "burst" ? k : a) * 0.9;
         ctx.fillStyle = p.col;
@@ -160,7 +157,6 @@
     ctx.closePath(); ctx.fill(); ctx.restore();
   }
 
-  // ---------- wand tip (world coords) ----------
   function wandTip(br, mode) {
     const lift = smooth(br.castAnim || 0) * -8;
     const L = mode === "deadly" ? 24 : 19;
@@ -169,7 +165,6 @@
     return { x: br.x + f * lx * BRO_SCALE, y: br.y + ly * BRO_SCALE };
   }
 
-  // ---------- game logic helpers (unchanged behaviour) ----------
   function findEntryHoleCenter(nearX) {
     const groundY = layout.surfaceHeight - 6;
     const list = Array.isArray(state.entrances) && state.entrances.length > 0
@@ -234,7 +229,6 @@
     const px = layout.gridLeft + pup.x * layout.tileW;
     const py = layout.gridTop + pup.y * layout.tileH;
 
-    // Remove immediately from active colony dogs and spawn fading ghost-pup + red dust
     if (Array.isArray(state.dogs)) {
       state.dogs = state.dogs.filter((d) => d !== pup && d.id !== pup.id);
     }
@@ -262,7 +256,6 @@
     if (typeof addPopup === "function") addPopup("🐍 Eliminated by Serpent!", px, py - 12, "#f87171");
   }
 
-  // ---------- start ----------
   function startBrotherSky() {
     const bs = ensureCycleState();
     if (!bs || !state) return;
@@ -286,7 +279,6 @@
     if (typeof updateHUD === "function") updateHUD();
   }
 
-  // ---------- gifts ----------
   function spawnGiftBox(bs) {
     const spec = GIFT_BOXES[bs.giftRun.dropIndex];
     if (!spec) return;
@@ -295,7 +287,7 @@
     const tip = br ? wandTip(br, "beneficial") : { x: layout.width * 0.5, y: 60 };
     const left = layout.gridLeft + 36, right = layout.gridLeft + COLS * layout.tileW - 36;
     let bx = clamp(tip.x + rand(-16, 16), left, right);
-    for (let tries = 0; tries < 5; tries++) {          // keep boxes from stacking
+    for (let tries = 0; tries < 5; tries++) {
       if (bs.gifts.some((g) => !g.collected && Math.abs(g.baseX - bx) < 34)) bx = clamp(bx + (bx < (left + right) / 2 ? 42 : -42), left, right);
       else break;
     }
@@ -306,7 +298,6 @@
       age: 0, maxAge: GIFT_LIFETIME_SEC, collected: false, landed: false, swayPh: Math.random() * 6.28,
     });
     if (br) br.castAnim = 1;
-    // magic: ring at the wand tip + sparkle trail pouring down toward the box
     pushFx(bs, { type: "ring", x: tip.x, y: tip.y, vx: 0, vy: 0, life: 1.6, size: 34, col: spec.glow });
     for (let i = 0; i < 18; i++) {
       pushFx(bs, { type: "burst", x: tip.x + rand(-4, 4), y: tip.y + rand(-4, 4), vx: rand(-26, 26) + (bx - tip.x) * 0.15, vy: rand(6, 40), life: rand(1.3, 2.2), size: rand(1.6, 3), col: pick([spec.glow, "#ffffff", spec.fill]) });
@@ -321,7 +312,7 @@
       g.age += dt;
       if (g.age >= g.maxAge) return false;
       if (!g.landed) {
-        g.vy = Math.min(62, g.vy + 38 * dt);                       // gentle, floaty fall
+        g.vy = Math.min(62, g.vy + 38 * dt);
         g.y += g.vy * dt;
         g.x = g.baseX + Math.sin(g.age * 1.6 + g.swayPh) * 7 * (1 - clamp((g.y - 40) / (g.groundY - 40), 0, 1) * 0.6);
         if (g.y >= g.groundY) {
@@ -333,12 +324,10 @@
     });
   }
 
-  // ---------- sequences ----------
   function updateDeadlySequence(dt, bs) {
     const sr = bs.snakeRun, br = bs.brother;
     const groundY = layout.surfaceHeight - 8;
 
-    // brother, after scanning, hurls the wand
     if (!br.departing && !sr.triggered && bs.scanT >= SCAN_SEC && bs.active) {
       const tip = wandTip(br, "deadly");
       sr.triggered = true; sr.phase = "wand_out"; sr.timer = 0;
@@ -354,7 +343,6 @@
       if (sr.timer < WAND_THROW_SEC) {
         const u = smooth(sr.timer / WAND_THROW_SEC);
         sr.wandX = lerp(sr.startX, sr.endX, u);
-        // Rises into the air first, then falls smoothly to the ground
         const arcLift = Math.sin(u * Math.PI) * 44;
         sr.wandY = lerp(sr.startY, groundY, Math.pow(u, 1.25)) - arcLift;
         sr.wandAng = lerp(-0.6, 0.35, u);
@@ -401,7 +389,7 @@
 
       if (sr.eliminated >= MAX_ELIMINATED_BY_SNAKE || !sr.targetPup) {
         retreat = true; goalX = hole.x; goalY = groundY; speed = SNAKE_RETREAT;
-      } else if (!sr.entered) {                               // slither along the ground to the hole, then dive
+      } else if (!sr.entered) {
         goalX = hole.x; goalY = groundY;
         if (Math.abs(sr.snakeX - hole.x) < 10) sr.entered = true;
       } else {
@@ -411,7 +399,6 @@
 
       const dx = goalX - sr.snakeX, dy = goalY - sr.snakeY;
       const dist = Math.hypot(dx, dy);
-      // Tighten steering when close so the serpent never orbits its target or hole
       const want = Math.atan2(dy, dx);
       const diff = Math.atan2(Math.sin(want - sr.ang), Math.cos(want - sr.ang));
       const turnRate = dist < 48 ? 14.0 : 5.2;
@@ -454,7 +441,6 @@
         });
       }
 
-      // eat talismans without slowing
       if (sr.snakeY > layout.surfaceHeight + 4) {
         const c = clamp(Math.floor((sr.snakeX - layout.gridLeft) / layout.tileW), 0, COLS - 1);
         const r = clamp(Math.floor((sr.snakeY - layout.gridTop) / layout.tileH), 0, ROWS - 1);
@@ -498,11 +484,29 @@
     }
   }
 
-  // ---------- brother motion (shared) ----------
   function updateBrotherMotion(dt, bs) {
     const br = bs.brother;
     if (!br) return;
-    let target, maxV = 70;
+
+    // When unlocking owl feathers after gifts, barn-owl.js guides him slowly over the target structure
+    const unlockingOwl =
+      bs.mode === "beneficial" &&
+      !br.departing &&
+      bs.giftRun &&
+      bs.giftRun.dropIndex >= GIFT_BOXES.length &&
+      state &&
+      state.barnOwlCycle &&
+      state.barnOwlCycle.activeUnlock;
+
+    if (unlockingOwl) {
+      if (Math.abs(br.vx) > 4) br.dir = br.vx > 0 ? 1 : -1;
+      br.face += (br.dir - br.face) * Math.min(1, dt * 2.2);
+      br.phase += dt * 1.85;
+      br.castAnim = Math.max(0, (br.castAnim || 0) - dt * 0.45);
+      return;
+    }
+
+    let target, maxV = 68;
     const span = Math.max(120, COLS * layout.tileW * 0.68);
     const cx = layout.gridLeft + COLS * layout.tileW * 0.5;
     const readyToRoam = bs.mode === "deadly"
@@ -511,21 +515,21 @@
 
     if (br.departing) {
       target = layout.width + 100;
-      maxV = 95;
+      maxV = 92;
     } else if (readyToRoam) {
       bs.patrolClock += dt;
-      target = cx + Math.sin(bs.patrolClock * 0.36) * span * 0.44;
-      maxV = 62;
+      target = cx + Math.sin(bs.patrolClock * 0.34) * span * 0.44;
+      maxV = 58;
     } else if (bs.mode === "deadly") {
       target = layout.gridLeft + COLS * layout.tileW * 0.72;
     } else {
       if (bs.scanT >= SCAN_SEC) bs.patrolClock += dt;
-      target = cx + Math.sin(bs.patrolClock * 0.33) * span * 0.42;
-      maxV = 55;
+      target = cx + Math.sin(bs.patrolClock * 0.32) * span * 0.42;
+      maxV = 54;
     }
     glide(br, target, dt, maxV);
     if (Math.abs(br.vx) > 5) br.dir = br.vx > 0 ? 1 : -1;
-    br.face += (br.dir - br.face) * Math.min(1, dt * 2.5);      // smooth turn-around
+    br.face += (br.dir - br.face) * Math.min(1, dt * 2.5);
     if (!br.arrived && Math.abs(br.x - target) < 40) br.arrived = true;
     if (br.arrived && !br.departing && bs.scanT < SCAN_SEC) bs.scanT += dt;
 
@@ -534,14 +538,13 @@
     br.y = br.baseY + Math.sin(br.phase * 0.5) * 4;
   }
 
-  // ---------- main update ----------
   function updateFairyBrotherSky(dt) {
     if (!state || !state.running || state.paused) return;
     const bs = ensureCycleState();
     if (!bs) return;
     dt = Math.min(dt, 0.1);
     bs.clock += dt;
-    bs.skyAlpha = clamp(bs.skyAlpha + (bs.active ? dt * 0.6 : -dt * 0.6), 0, 1);   // slow sky fade in/out
+    bs.skyAlpha = clamp(bs.skyAlpha + (bs.active ? dt * 0.6 : -dt * 0.6), 0, 1);
 
     const now = state.time || 0;
     if (!bs.active && !bs.brother && now >= bs.nextTriggerAt) {
@@ -557,10 +560,10 @@
       }
       if (bs.timeLeft <= 0) {
         bs.timeLeft = 0;
-        // never freeze a serpent mid-hunt: let it finish and return the wand
         const sr = bs.snakeRun;
         const serpentBusy = bs.mode === "deadly" && ["wand_out", "hunting", "wand_back", "wand_return"].includes(sr.phase);
-        if (!serpentBusy) {
+        const unlockingBusy = !!(state.barnOwlCycle && state.barnOwlCycle.activeUnlock && !state.barnOwlCycle.activeUnlock.completed);
+        if (!serpentBusy && !unlockingBusy) {
           bs.active = false;
           if (bs.brother) bs.brother.departing = true;
         }
@@ -583,7 +586,6 @@
     updateGifts(dt, bs);
   }
 
-  // ======================= DRAWING =======================
   function drawClouds(bs, w, sh, color, alpha, speed) {
     ctx.save();
     ctx.fillStyle = color;
@@ -618,7 +620,6 @@
       grad.addColorStop(1, "rgba(24, 24, 27, 0.18)");
       ctx.fillStyle = grad; ctx.fillRect(0, 0, w, sh);
 
-      // blood eclipse
       const ex = w * 0.2, ey = sh * 0.3, pulse = 0.35 + Math.sin(t * 0.8) * 0.08;
       const cor = ctx.createRadialGradient(ex, ey, 18, ex, ey, 72);
       cor.addColorStop(0, `rgba(239,68,68,${pulse})`); cor.addColorStop(1, "rgba(239,68,68,0)");
@@ -628,11 +629,9 @@
 
       drawClouds(bs, w, sh, "#12040a", 0.55, 7);
 
-      // soft, slow distant lightning
       const flash = Math.pow(Math.max(0, Math.sin(t * 0.45)), 24) * 0.2;
       if (flash > 0.004) { ctx.fillStyle = `rgba(255,190,190,${flash})`; ctx.fillRect(0, 0, w, sh); }
 
-      // horizon glow
       const hz = ctx.createLinearGradient(0, sh, 0, sh * 0.55);
       hz.addColorStop(0, `rgba(239,68,68,${0.3 + Math.sin(t * 0.9) * 0.06})`); hz.addColorStop(1, "rgba(239,68,68,0)");
       ctx.fillStyle = hz; ctx.fillRect(0, sh * 0.55, w, sh * 0.45);
@@ -643,7 +642,6 @@
       grad.addColorStop(1, "rgba(254, 215, 170, 0.14)");
       ctx.fillStyle = grad; ctx.fillRect(0, 0, w, sh);
 
-      // golden sun + slowly turning rays
       const sx = w * 0.82, sy = sh * 0.2;
       ctx.save(); ctx.translate(sx, sy); ctx.rotate(t * 0.04);
       for (let k = 0; k < 9; k++) {
@@ -667,7 +665,59 @@
     ctx.restore();
   }
 
-  // the brother's searching gaze
+  function drawOwlPurificationBeam(bs) {
+    const oc = state && state.barnOwlCycle;
+    const au = oc && oc.activeUnlock;
+    const br = bs && bs.brother;
+    if (!au || !br) return;
+
+    const sf = typeof treeScale === "function" ? treeScale() : 1;
+    const tx = layout.gridLeft + au.obj.x * layout.tileW;
+    const ty = layout.surfaceHeight - au.yOff * sf;
+    const tip = wandTip(br, "beneficial");
+    const prog = clamp(au.timer / Math.max(0.1, au.dur), 0, 1);
+    const t = bs.clock;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    // Soft golden-emerald beam from wand tip to the feathered structure
+    const beam = ctx.createLinearGradient(tip.x, tip.y, tx, ty);
+    beam.addColorStop(0, "rgba(254, 240, 138, 0.72)");
+    beam.addColorStop(0.55, "rgba(110, 231, 183, 0.45)");
+    beam.addColorStop(1, "rgba(255, 255, 255, 0.12)");
+
+    ctx.strokeStyle = beam;
+    ctx.lineWidth = (2.2 + Math.sin(t * 4) * 0.6) * sf;
+    ctx.beginPath();
+    ctx.moveTo(tip.x, tip.y);
+    ctx.quadraticCurveTo((tip.x + tx) * 0.5, Math.min(tip.y, ty) - 14 * sf, tx, ty - 6 * sf);
+    ctx.stroke();
+
+    // Orbiting light motes along the purification arc
+    for (let k = 0; k < 4; k++) {
+      const u = (t * 0.65 + k * 0.25) % 1;
+      const iu = 1 - u;
+      const cx = (tip.x + tx) * 0.5;
+      const cy = Math.min(tip.y, ty) - 14 * sf;
+      const mx = iu * iu * tip.x + 2 * iu * u * cx + u * u * tx;
+      const my = iu * iu * tip.y + 2 * iu * u * cy + u * u * (ty - 6 * sf);
+      ctx.fillStyle = k % 2 === 0 ? "#fef08a" : "#6ee7b7";
+      ctx.beginPath();
+      ctx.arc(mx, my, 2.2 * sf, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Purification ring around the structure
+    ctx.strokeStyle = "rgba(110, 231, 183, 0.75)";
+    ctx.lineWidth = 1.6 * sf;
+    ctx.beginPath();
+    ctx.arc(tx, ty, (18 + Math.sin(t * 3) * 2) * sf, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   function drawScan(bs) {
     const br = bs.brother;
     if (!br || br.departing || !br.arrived || bs.scanT >= SCAN_SEC) return;
@@ -691,7 +741,6 @@
     ctx.restore();
   }
 
-  // ---- wand ----
   function drawWandRod(len, curl, t, deadly) {
     ctx.save();
     ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -727,7 +776,6 @@
     const t = bs.clock;
     const groundY = layout.surfaceHeight - 8;
 
-    // dark rune circle while the wand awakens (and returns)
     if ((sr.phase === "wand_out" && sr.timer > WAND_THROW_SEC) || sr.phase === "wand_back") {
       const m = sr.phase === "wand_out"
         ? clamp((sr.timer - WAND_THROW_SEC) / (WAND_TRANSFORM_SEC - WAND_THROW_SEC), 0, 1)
@@ -744,7 +792,6 @@
       ctx.restore();
     }
 
-    // Dirt-crack trail left through underground soil
     if (Array.isArray(sr.cracks) && sr.cracks.length > 0) {
       ctx.save();
       ctx.lineCap = "round";
@@ -754,7 +801,6 @@
         const fade = Math.max(0, 1 - c.age / c.maxAge);
         ctx.globalAlpha = fade * 0.85;
 
-        // Dark fracture line
         ctx.strokeStyle = "#180509";
         ctx.lineWidth = 2.0;
         ctx.beginPath();
@@ -771,7 +817,6 @@
         }
         ctx.stroke();
 
-        // Crimson-ember crack highlight
         ctx.strokeStyle = "rgba(239, 68, 68, 0.65)";
         ctx.lineWidth = 0.9;
         ctx.beginPath();
@@ -808,7 +853,6 @@
       ctx.translate(-16, 0);
       drawWandRod(32, morph, t, true);
 
-      // Steady snake body & head emerging along the wand over the 3s transform
       if (morph > 0.02) {
         ctx.save();
         ctx.globalAlpha = morph;
@@ -856,20 +900,17 @@
         ctx.stroke();
       }
       ctx.shadowBlur = 0;
-      // glowing spine
       ctx.strokeStyle = "rgba(248,113,113,0.55)"; ctx.lineWidth = 1;
       ctx.beginPath();
       tr.forEach((p, i) => { const wob = Math.sin(t * 5 - i * 0.7) * 1.6; if (i) ctx.lineTo(p.x, p.y + wob); else ctx.moveTo(p.x, p.y + wob); });
       ctx.stroke();
 
-      // head
       ctx.translate(sr.snakeX, sr.snakeY);
       ctx.rotate(sr.ang);
       ctx.shadowColor = "#ef4444"; ctx.shadowBlur = 8;
       ctx.fillStyle = "#1c0508"; ctx.strokeStyle = "#f87171"; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.ellipse(1, 0, 8, 5.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.shadowBlur = 0;
-      // forked tongue flicker
       const tg = Math.max(0, Math.sin(t * 7));
       if (tg > 0.3) {
         ctx.strokeStyle = "#fb7185"; ctx.lineWidth = 1;
@@ -881,7 +922,6 @@
     }
   }
 
-  // ---- gifts ----
   function drawGifts(bs) {
     if (!bs || !Array.isArray(bs.gifts) || bs.gifts.length === 0) return;
     const t = bs.clock;
@@ -896,7 +936,6 @@
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      // light pillar
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       const pg = ctx.createLinearGradient(0, g.y - 70, 0, g.groundY + 8);
@@ -908,12 +947,10 @@
       ctx.translate(g.x, g.y + bob);
       ctx.scale(sc, sc);
 
-      // soft glow halo
       const hg = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
       hg.addColorStop(0, g.glow + "99"); hg.addColorStop(1, g.glow + "00");
       ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
 
-      // box
       ctx.shadowColor = g.glow; ctx.shadowBlur = 10;
       const bg = ctx.createLinearGradient(0, -bh / 2, 0, bh / 2);
       bg.addColorStop(0, g.fill); bg.addColorStop(1, g.stroke);
@@ -921,49 +958,35 @@
       ctx.beginPath(); ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 4); ctx.fill(); ctx.stroke();
       ctx.shadowBlur = 0;
 
-      // lid line + ribbon + bow
       ctx.fillStyle = "rgba(255,255,255,0.22)"; ctx.fillRect(-bw / 2 + 1, -bh / 2 + 1, bw - 2, 5);
       ctx.fillStyle = g.ribbon;
       ctx.fillRect(-1.8, -bh / 2, 3.6, bh);
       ctx.fillRect(-bw / 2, -1.5, bw, 3);
       ctx.beginPath(); ctx.ellipse(-3.6, -bh / 2 - 1.5, 3.6, 2.4, -0.5, 0, Math.PI * 2); ctx.ellipse(3.6, -bh / 2 - 1.5, 3.6, 2.4, 0.5, 0, Math.PI * 2); ctx.fill();
 
-      // label
       ctx.fillStyle = "rgba(15,23,42,0.72)";
       ctx.beginPath(); ctx.roundRect(-17, bh / 2 + 3, 34, 11, 5); ctx.fill();
       ctx.fillStyle = "#f8fafc"; ctx.font = "800 7.5px Nunito, sans-serif"; ctx.textAlign = "center";
       ctx.fillText(g.label, 0, bh / 2 + 11);
 
-      // countdown ring
       ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 1.6; ctx.lineCap = "round";
       ctx.beginPath(); ctx.arc(0, 0, 17, -Math.PI / 2, -Math.PI / 2 + (rem / g.maxAge) * Math.PI * 2); ctx.stroke();
       ctx.restore();
     });
   }
 
-  
-  // ---- brother : ethereal angel boy (Grace) / fallen angel (Wrath) ----
   function drawBrotherCharacter(br, bs) {
     if (!br) return;
     if ((br.mode || bs.mode) === "deadly") { drawDevilBrother(br, bs); return; }
-    const deadly = (br.mode || bs.mode) === "deadly";
     const t = bs.clock;
-    const sr = bs.snakeRun;
-    const holdingWand = !(deadly && sr.phase !== "idle" && sr.phase !== "done");
-    const flap = Math.sin(br.phase * 1.1);            // slow, majestic wing beat
+    const flap = Math.sin(br.phase * 1.1);
     const sway = Math.sin(br.phase * 0.8);
     const sway2 = Math.sin(br.phase * 0.8 - 0.9);
     const pulse = 0.85 + 0.15 * Math.sin(t * 2.6);
     const lift = smooth(br.castAnim || 0) * -8;
     const rgba = (c, a) => `rgba(${c},${a})`;
 
-    // palette (rgb triplets so alpha can vary freely)
-    const P = deadly ? {
-      glow: "239,68,68", featherCore: "46,22,34", featherTip: "10,5,9", edge: "239,68,68",
-      robeTop: "36,27,42", robeBot: "130,22,38", trim: "239,68,68",
-      hairA: "104,104,128", hairB: "16,14,24", hairHi: "190,190,215",
-      skin: "236,224,228", skinShade: "196,170,182", iris: "255,70,70",
-    } : {
+    const P = {
       glow: "255,244,200", featherCore: "255,255,255", featherTip: "196,226,255", edge: "253,224,140",
       robeTop: "255,254,248", robeBot: "208,228,255", trim: "250,204,70",
       hairA: "255,248,218", hairB: "250,214,128", hairHi: "255,255,255",
@@ -976,29 +999,25 @@
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    // ---------- soft radiance + slow god-rays ----------
     const aura = ctx.createRadialGradient(0, -16, 3, 0, -16, 58);
-    aura.addColorStop(0, rgba(P.glow, (deadly ? 0.34 : 0.5) * pulse));
-    aura.addColorStop(0.5, rgba(P.glow, deadly ? 0.12 : 0.18));
+    aura.addColorStop(0, rgba(P.glow, 0.5 * pulse));
+    aura.addColorStop(0.5, rgba(P.glow, 0.18));
     aura.addColorStop(1, rgba(P.glow, 0));
     ctx.fillStyle = aura;
     ctx.beginPath(); ctx.arc(0, -16, 58, 0, Math.PI * 2); ctx.fill();
 
-    if (!deadly) {
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.translate(0, -22); ctx.rotate(t * 0.05);
-      for (let k = 0; k < 8; k++) {
-        ctx.rotate(Math.PI / 4);
-        const rg = ctx.createLinearGradient(0, 0, 52, 0);
-        rg.addColorStop(0, "rgba(255,246,205,0.16)"); rg.addColorStop(1, "rgba(255,246,205,0)");
-        ctx.fillStyle = rg;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(52, -3.2); ctx.lineTo(52, 3.2); ctx.closePath(); ctx.fill();
-      }
-      ctx.restore();
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.translate(0, -22); ctx.rotate(t * 0.05);
+    for (let k = 0; k < 8; k++) {
+      ctx.rotate(Math.PI / 4);
+      const rg = ctx.createLinearGradient(0, 0, 52, 0);
+      rg.addColorStop(0, "rgba(255,246,205,0.16)"); rg.addColorStop(1, "rgba(255,246,205,0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(52, -3.2); ctx.lineTo(52, 3.2); ctx.closePath(); ctx.fill();
     }
+    ctx.restore();
 
-    // ---------- feathered wings ----------
     const featherPath = (len, w) => {
       ctx.beginPath();
       ctx.moveTo(0, 0);
@@ -1012,9 +1031,9 @@
       ctx.rotate(rotOff + flap * 0.1 * flapMul);
       ctx.scale(scale, scale);
       const layers = [
-        { n: 10, len: 38, var: 10, w: 6.4, a: 0.62, s0: -1.95, span: 1.85 },   // primaries
-        { n: 10, len: 26, var: 7,  w: 5.4, a: 0.80, s0: -2.0,  span: 1.75 },   // secondaries
-        { n: 8,  len: 14, var: 4,  w: 4.0, a: 0.95, s0: -2.05, span: 1.6 },    // coverts
+        { n: 10, len: 38, var: 10, w: 6.4, a: 0.62, s0: -1.95, span: 1.85 },
+        { n: 10, len: 26, var: 7,  w: 5.4, a: 0.80, s0: -2.0,  span: 1.75 },
+        { n: 8,  len: 14, var: 4,  w: 4.0, a: 0.95, s0: -2.05, span: 1.6 },
       ];
       layers.forEach((L, li) => {
         for (let i = 0; i < L.n; i++) {
@@ -1026,15 +1045,15 @@
           ctx.rotate(ang);
           const g = ctx.createLinearGradient(0, 0, len, 0);
           g.addColorStop(0, rgba(P.featherCore, a));
-          g.addColorStop(0.7, rgba(deadly ? P.featherCore : P.featherTip, a * 0.7));
+          g.addColorStop(0.7, rgba(P.featherTip, a * 0.7));
           g.addColorStop(1, rgba(P.featherTip, a * 0.25));
           ctx.fillStyle = g;
           featherPath(len, L.w);
           ctx.fill();
-          ctx.strokeStyle = rgba(P.edge, (deadly ? 0.55 : 0.32) * a);
+          ctx.strokeStyle = rgba(P.edge, 0.32 * a);
           ctx.lineWidth = 0.45;
           ctx.stroke();
-          if (li === 0) { // delicate quill
+          if (li === 0) {
             ctx.strokeStyle = rgba(P.edge, 0.22 * a);
             ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len * 0.88, 0); ctx.stroke();
           }
@@ -1043,10 +1062,9 @@
       });
       ctx.restore();
     };
-    drawWing(0.82, 0.55, -0.18, 0.7);   // far wing, dimmer & smaller
-    drawWing(1.0, 1.0, 0.0, 1.0);       // near wing
+    drawWing(0.82, 0.55, -0.18, 0.7);
+    drawWing(1.0, 1.0, 0.0, 1.0);
 
-    // ---------- flowing hair (back mass) ----------
     ctx.save();
     const hg = ctx.createLinearGradient(-12, -12, 3, -30);
     hg.addColorStop(0, rgba(P.hairB, 0.95)); hg.addColorStop(1, rgba(P.hairA, 1));
@@ -1065,9 +1083,7 @@
     ctx.stroke();
     ctx.restore();
 
-    // ---------- long, flowing robe (fades into mist) ----------
     const hemY = 22;
-    // sheer outer layer
     ctx.save();
     const sg = ctx.createLinearGradient(0, -18, 0, hemY + 4);
     sg.addColorStop(0, rgba(P.robeTop, 0.0)); sg.addColorStop(0.4, rgba(P.robeTop, 0.28)); sg.addColorStop(1, rgba(P.robeBot, 0));
@@ -1080,7 +1096,6 @@
     ctx.closePath(); ctx.fill();
     ctx.restore();
 
-    // main gown
     const rg = ctx.createLinearGradient(0, -18, 0, hemY + 3);
     rg.addColorStop(0, rgba(P.robeTop, 0.98));
     rg.addColorStop(0.55, rgba(P.robeTop, 0.88));
@@ -1094,19 +1109,16 @@
     ctx.bezierCurveTo(-7 + sway * 0.8, 6, -5.5, -8, -4.6, -18);
     ctx.closePath(); ctx.fill();
 
-    // soft folds
-    ctx.strokeStyle = rgba(deadly ? P.trim : P.skinShade, deadly ? 0.25 : 0.22); ctx.lineWidth = 0.5;
+    ctx.strokeStyle = rgba(P.skinShade, 0.22); ctx.lineWidth = 0.5;
     ctx.beginPath();
     for (let i = -1; i <= 1; i++) { ctx.moveTo(i * 1.6, -2); ctx.quadraticCurveTo(i * 5 + sway * 1.2, 10, i * 8 + sway * 2.4, hemY - 2); }
     ctx.stroke();
 
-    // collar & center trim
     ctx.strokeStyle = rgba(P.trim, 0.9); ctx.lineWidth = 0.9;
     ctx.beginPath(); ctx.moveTo(-4.6, -18); ctx.quadraticCurveTo(0, -15.4, 4.6, -18); ctx.stroke();
     ctx.strokeStyle = rgba(P.trim, 0.45); ctx.lineWidth = 0.6;
     ctx.beginPath(); ctx.moveTo(0, -15.8); ctx.lineTo(0, -4); ctx.stroke();
 
-    // sash + trailing ribbons
     ctx.fillStyle = rgba(P.trim, 0.85);
     ctx.beginPath(); ctx.moveTo(-5.2, -5); ctx.quadraticCurveTo(0, -3, 5.2, -5); ctx.lineTo(5.0, -2.6); ctx.quadraticCurveTo(0, -0.6, -5, -2.6); ctx.closePath(); ctx.fill();
     ctx.lineWidth = 1.3;
@@ -1118,15 +1130,13 @@
       ctx.beginPath(); ctx.moveTo(-4, -3); ctx.bezierCurveTo(a + sw * 2, b, c + sw * 4, d, e + sw * 6, f); ctx.stroke();
     });
 
-    // mist beneath the hem (he floats)
     ctx.save();
     ctx.translate(0, hemY + 3); ctx.scale(1, 0.3);
     const mg = ctx.createRadialGradient(0, 0, 0, 0, 0, 20);
-    mg.addColorStop(0, rgba(deadly ? "127,29,29" : "255,255,255", 0.42)); mg.addColorStop(1, rgba(deadly ? "127,29,29" : "255,255,255", 0));
+    mg.addColorStop(0, rgba("255,255,255", 0.42)); mg.addColorStop(1, rgba("255,255,255", 0));
     ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // ---------- neck & head ----------
     const ng = ctx.createLinearGradient(0, -21, 0, -17);
     ng.addColorStop(0, rgba(P.skinShade, 1)); ng.addColorStop(1, rgba(P.skin, 1));
     ctx.fillStyle = ng;
@@ -1135,43 +1145,33 @@
     const fg = ctx.createRadialGradient(1.6, -26, 0.5, 0, -24, 7);
     fg.addColorStop(0, rgba(P.skin, 1)); fg.addColorStop(1, rgba(P.skinShade, 1));
     ctx.fillStyle = fg;
-    ctx.beginPath();                                   // refined face with a gentle chin
+    ctx.beginPath();
     ctx.moveTo(-4.2, -24);
     ctx.bezierCurveTo(-4.4, -28.8, 4.6, -29.2, 4.7, -24.5);
     ctx.bezierCurveTo(4.6, -21.6, 2.2, -19.2, -0.5, -19.2);
     ctx.bezierCurveTo(-3, -19.4, -4.2, -21.5, -4.2, -24);
     ctx.closePath(); ctx.fill();
 
-    // nose
     ctx.strokeStyle = rgba(P.skinShade, 0.85); ctx.lineWidth = 0.5;
     ctx.beginPath(); ctx.moveTo(4.6, -24.8); ctx.lineTo(5.5, -23.2); ctx.lineTo(4.4, -23); ctx.stroke();
 
-    // eye: calm almond with luminous iris
-    ctx.fillStyle = deadly ? "#f1e4e8" : "#fffdf8";
+    ctx.fillStyle = "#fffdf8";
     ctx.beginPath(); ctx.moveTo(0.3, -24.2); ctx.quadraticCurveTo(2.2, -25.9, 4.1, -24.3); ctx.quadraticCurveTo(2.2, -23.1, 0.3, -24.2); ctx.fill();
-    ctx.save();
-    if (deadly) { ctx.shadowColor = "#ef4444"; ctx.shadowBlur = 6; }
     const ig = ctx.createRadialGradient(2.5, -24.5, 0.1, 2.5, -24.3, 1.5);
-    ig.addColorStop(0, "#ffffff"); ig.addColorStop(0.35, rgba(P.iris, 1)); ig.addColorStop(1, deadly ? "rgba(120,10,20,1)" : "rgba(70,120,200,1)");
+    ig.addColorStop(0, "#ffffff"); ig.addColorStop(0.35, rgba(P.iris, 1)); ig.addColorStop(1, "rgba(70,120,200,1)");
     ctx.fillStyle = ig; ctx.beginPath(); ctx.arc(2.5, -24.4, 1.3, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
     ctx.fillStyle = "#1e1b2e"; ctx.beginPath(); ctx.arc(2.6, -24.4, 0.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.beginPath(); ctx.arc(3.0, -24.9, 0.32, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = deadly ? "#3b0a12" : "#7c5a48"; ctx.lineWidth = 0.65;                // upper lid & lash flick
+    ctx.strokeStyle = "#7c5a48"; ctx.lineWidth = 0.65;
     ctx.beginPath(); ctx.moveTo(0.2, -24.1); ctx.quadraticCurveTo(2.2, -26.2, 4.2, -24.4); ctx.lineTo(4.7, -24.9); ctx.stroke();
-    // brow
-    ctx.strokeStyle = rgba(deadly ? "30,28,40" : "214,170,96", 0.75); ctx.lineWidth = 0.6;
-    ctx.beginPath(); ctx.moveTo(0.4, -26.6); ctx.quadraticCurveTo(2.6, -27.6 + (deadly ? 0.9 : 0), 4.3, -26.7 + (deadly ? 0.5 : 0)); ctx.stroke();
-    // mouth & blush
-    ctx.strokeStyle = rgba(deadly ? "150,60,70" : "226,130,130", 0.9); ctx.lineWidth = 0.55;
-    ctx.beginPath(); ctx.moveTo(2.2, -21.4); ctx.quadraticCurveTo(3.1, deadly ? -21.4 : -20.8, 3.9, -21.5); ctx.stroke();
-    if (!deadly) {
-      const bl = ctx.createRadialGradient(1.6, -22.4, 0, 1.6, -22.4, 2.4);
-      bl.addColorStop(0, "rgba(255,170,170,0.28)"); bl.addColorStop(1, "rgba(255,170,170,0)");
-      ctx.fillStyle = bl; ctx.beginPath(); ctx.arc(1.6, -22.4, 2.4, 0, Math.PI * 2); ctx.fill();
-    }
+    ctx.strokeStyle = rgba("214,170,96", 0.75); ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(0.4, -26.6); ctx.quadraticCurveTo(2.6, -27.6, 4.3, -26.7); ctx.stroke();
+    ctx.strokeStyle = rgba("226,130,130", 0.9); ctx.lineWidth = 0.55;
+    ctx.beginPath(); ctx.moveTo(2.2, -21.4); ctx.quadraticCurveTo(3.1, -20.8, 3.9, -21.5); ctx.stroke();
+    const bl = ctx.createRadialGradient(1.6, -22.4, 0, 1.6, -22.4, 2.4);
+    bl.addColorStop(0, "rgba(255,170,170,0.28)"); bl.addColorStop(1, "rgba(255,170,170,0)");
+    ctx.fillStyle = bl; ctx.beginPath(); ctx.arc(1.6, -22.4, 2.4, 0, Math.PI * 2); ctx.fill();
 
-    // ---------- fringe (soft swept locks) ----------
     ctx.fillStyle = hg;
     ctx.beginPath();
     ctx.moveTo(-4.9, -25);
@@ -1182,17 +1182,6 @@
     ctx.strokeStyle = rgba(P.hairHi, 0.45); ctx.lineWidth = 0.5;
     ctx.beginPath(); ctx.moveTo(-3, -29.6); ctx.quadraticCurveTo(0.5, -31, 3.6, -29); ctx.stroke();
 
-    // thorn circlet for the fallen angel
-    if (deadly) {
-      ctx.strokeStyle = rgba(P.trim, 0.9); ctx.lineWidth = 0.8;
-      ctx.beginPath(); ctx.moveTo(-5, -27.8); ctx.quadraticCurveTo(0, -30.4, 5, -28); ctx.stroke();
-      for (let i = 0; i < 5; i++) {
-        const u = i / 4, x = lerp(-4.4, 4.4, u), y = -28.4 - Math.sin(u * Math.PI) * 1.6;
-        ctx.beginPath(); ctx.moveTo(x - 0.5, y); ctx.lineTo(x, y - 2.8 - (i % 2) * 1.2); ctx.lineTo(x + 0.5, y); ctx.fillStyle = rgba(P.trim, 0.95); ctx.fill();
-      }
-    }
-
-    // ---------- sleeve, hand, wand ----------
     const sl = ctx.createLinearGradient(3, -16, 12, -8);
     sl.addColorStop(0, rgba(P.robeTop, 0.98)); sl.addColorStop(1, rgba(P.robeTop, 0.55));
     ctx.fillStyle = sl;
@@ -1207,52 +1196,39 @@
     ctx.fillStyle = rgba(P.skin, 1);
     ctx.beginPath(); ctx.ellipse(9, -10 + lift, 1.7, 1.4, -0.5, 0, Math.PI * 2); ctx.fill();
 
-    if (holdingWand) {
-      ctx.save();
-      ctx.translate(9, -10 + lift);
-      ctx.rotate(-0.8);
-      drawWandRod(deadly ? 24 : 19, 0, t, deadly);
-      ctx.restore();
+    ctx.save();
+    ctx.translate(9, -10 + lift);
+    ctx.rotate(-0.8);
+    drawWandRod(19, 0, t, false);
+    ctx.restore();
 
-      const tipx = 9 + Math.cos(-0.8) * (deadly ? 24 : 19);
-      const tipy = -10 + lift + Math.sin(-0.8) * (deadly ? 24 : 19);
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.fillStyle = deadly ? "#fecaca" : "#fffbeb";
-      for (let i = 0; i < 4; i++) {
-        const an = t * 1.3 + i * (Math.PI / 2);
-        drawStar4(tipx + Math.cos(an) * 8.5, tipy + Math.sin(an) * 6.5, 1.3, an);
-      }
-      ctx.restore();
-    }
-
-    // ---------- halo ----------
+    const tipx = 9 + Math.cos(-0.8) * 19;
+    const tipy = -10 + lift + Math.sin(-0.8) * 19;
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.translate(0, -36); ctx.rotate(-0.12);
-    if (deadly) {
-      ctx.strokeStyle = rgba("239,68,68", 0.9); ctx.lineWidth = 1.3;
-      ctx.setLineDash([5, 4]); ctx.lineDashOffset = -t * 3;               // broken, slowly turning ring
-      ctx.beginPath(); ctx.ellipse(0, 0, 8.2, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.strokeStyle = rgba("239,68,68", 0.2); ctx.lineWidth = 3.2;
-      ctx.beginPath(); ctx.ellipse(0, 0, 8.2, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
-    } else {
-      ctx.strokeStyle = rgba("255,240,170", 0.22 * pulse); ctx.lineWidth = 3.6;
-      ctx.beginPath(); ctx.ellipse(0, 0, 8.2, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = rgba("255,250,215", 0.95); ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.ellipse(0, 0, 8.2, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = rgba("253,224,130", 0.6); ctx.lineWidth = 0.6;
-      ctx.beginPath(); ctx.ellipse(0, 0, 6.6, 1.7, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = "#fffbe0";
-      for (let i = 0; i < 3; i++) { const an = t * 0.8 + i * 2.09; drawStar4(Math.cos(an) * 8.2, Math.sin(an) * 2.2, 0.9, an); }
+    ctx.fillStyle = "#fffbeb";
+    for (let i = 0; i < 4; i++) {
+      const an = t * 1.3 + i * (Math.PI / 2);
+      drawStar4(tipx + Math.cos(an) * 8.5, tipy + Math.sin(an) * 6.5, 1.3, an);
     }
     ctx.restore();
 
-    // ---------- drifting motes of light ----------
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = deadly ? "#fca5a5" : "#fff7cc";
+    ctx.translate(0, -36); ctx.rotate(-0.12);
+    ctx.strokeStyle = rgba("255,240,170", 0.22 * pulse); ctx.lineWidth = 3.6;
+    ctx.beginPath(); ctx.ellipse(0, 0, 8.2, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = rgba("255,250,215", 0.95); ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.ellipse(0, 0, 8.2, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = rgba("253,224,130", 0.6); ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.ellipse(0, 0, 6.6, 1.7, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#fffbe0";
+    for (let i = 0; i < 3; i++) { const an = t * 0.8 + i * 2.09; drawStar4(Math.cos(an) * 8.2, Math.sin(an) * 2.2, 0.9, an); }
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = "#fff7cc";
     for (let i = 0; i < 7; i++) {
       const mx = Math.cos(t * 0.6 + i * 0.9) * (20 + (i % 3) * 5);
       const my = -12 + Math.sin(t * 0.8 + i * 1.7) * 22;
@@ -1264,23 +1240,15 @@
     ctx.restore();
   }
 
-  // ============================================================================
-  // WRATH BROTHER : a horned, winged demon lord wreathed in hellfire.
-  // Paste this function next to drawBrotherCharacter, then add this as the
-  // FIRST line inside drawBrotherCharacter (right after `if (!br) return;`):
-  //
-  //     if ((br.mode || bs.mode) === "deadly") { drawDevilBrother(br, bs); return; }
-  //
-  // ============================================================================
   function drawDevilBrother(br, bs) {
     const t = bs.clock;
     const sr = bs.snakeRun;
     const holdingWand = !(sr.phase !== "idle" && sr.phase !== "done");
-    const flap = Math.sin(br.phase * 1.0);              // slow, heavy wing beat
+    const flap = Math.sin(br.phase * 1.0);
     const sway = Math.sin(br.phase * 0.8);
     const sway2 = Math.sin(br.phase * 0.8 - 0.9);
     const pulse = 0.8 + 0.2 * Math.sin(t * 4.2);
-    const flick = 0.7 + 0.3 * Math.sin(t * 9.0 + Math.sin(t * 3.1) * 2);   // eye / ember flicker
+    const flick = 0.7 + 0.3 * Math.sin(t * 9.0 + Math.sin(t * 3.1) * 2);
     const lift = smooth(br.castAnim || 0) * -8;
     const rgba = (c, a) => `rgba(${c},${a})`;
     const hemY = 18;
@@ -1291,7 +1259,6 @@
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    // ---------- hellish aura ----------
     const aura = ctx.createRadialGradient(0, -14, 4, 0, -14, 66);
     aura.addColorStop(0, rgba("239,68,68", 0.42 * pulse));
     aura.addColorStop(0.45, rgba("127,29,29", 0.2));
@@ -1299,7 +1266,6 @@
     ctx.fillStyle = aura;
     ctx.beginPath(); ctx.arc(0, -14, 66, 0, Math.PI * 2); ctx.fill();
 
-    // smoke tendrils rising off his shoulders
     ctx.lineWidth = 2.2;
     for (let i = 0; i < 3; i++) {
       const o = i * 1.7;
@@ -1310,7 +1276,6 @@
       ctx.stroke();
     }
 
-    // ---------- tattered demon wings ----------
     const drawDemonWing = (s, a, rot) => {
       ctx.save();
       ctx.translate(-3, -16);
@@ -1335,7 +1300,6 @@
       ctx.quadraticCurveTo(-12, 8, 0, 3);
       ctx.closePath(); ctx.fill(); ctx.stroke();
 
-      // glowing veins in the membrane
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       ctx.strokeStyle = rgba("255,90,70", (0.22 + 0.12 * pulse) * a); ctx.lineWidth = 0.6;
@@ -1347,7 +1311,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // bone arm + finger struts + claws
       ctx.strokeStyle = rgba("34,12,18", a); ctx.lineWidth = 2.1;
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(E[0], E[1]); ctx.lineTo(W[0], W[1]); ctx.stroke();
       ctx.lineWidth = 1.2;
@@ -1359,14 +1322,12 @@
     drawDemonWing(0.8, 0.6, -0.2);
     drawDemonWing(1.0, 1.0, 0.0);
 
-    // ---------- spaded tail ----------
     const tx = -22 + sway * 3, ty = 12 + sway2 * 3;
     ctx.strokeStyle = rgba("26,8,14", 1); ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.moveTo(-4, 6); ctx.bezierCurveTo(-14, 14, -20 + sway * 2, 0, tx, ty); ctx.stroke();
     ctx.fillStyle = rgba("180,24,40", 1);
     ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx - 1.5, ty - 5); ctx.lineTo(tx - 7, ty + 1); ctx.lineTo(tx - 1, ty + 4); ctx.closePath(); ctx.fill();
 
-    // ---------- ragged cloak trailing behind ----------
     const cg = ctx.createLinearGradient(0, -17, -14, 24);
     cg.addColorStop(0, rgba("14,6,12", 0.98)); cg.addColorStop(0.7, rgba("92,12,26", 0.85)); cg.addColorStop(1, rgba("120,20,30", 0));
     ctx.fillStyle = cg;
@@ -1378,7 +1339,6 @@
     ctx.lineTo(-12 + sway * 2, 25); ctx.lineTo(-8, 15); ctx.lineTo(-4, 18);
     ctx.closePath(); ctx.fill(); ctx.stroke();
 
-    // ---------- far horn, then swept-back flame hair ----------
     const drawHorn = (ox, oy, s, a) => {
       ctx.save(); ctx.translate(ox, oy); ctx.scale(s, s);
       const hg = ctx.createLinearGradient(0, 0, -15, -12);
@@ -1416,7 +1376,6 @@
     ctx.bezierCurveTo(-2, -24, -2, -27, 3.8, -28.8);
     ctx.closePath(); ctx.fill();
 
-    // ---------- hellfire licking up from the torn hem ----------
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     const fg = ctx.createLinearGradient(0, hemY + 7, 0, hemY - 12);
@@ -1434,7 +1393,6 @@
     }
     ctx.restore();
 
-    // ---------- torn skirt of the robe ----------
     const sg = ctx.createLinearGradient(0, -2, 0, hemY + 7);
     sg.addColorStop(0, rgba("18,10,22", 1)); sg.addColorStop(1, rgba("90,12,26", 0.7));
     ctx.fillStyle = sg;
@@ -1450,7 +1408,6 @@
     ctx.bezierCurveTo(-9, 10, -7.5, 4, -6.5, -4);
     ctx.closePath(); ctx.fill(); ctx.stroke();
 
-    // ---------- armored torso with cracked, glowing sigil ----------
     const tg = ctx.createLinearGradient(-7, -17, 7, 0);
     tg.addColorStop(0, rgba("34,28,42", 1)); tg.addColorStop(1, rgba("12,8,16", 1));
     ctx.fillStyle = tg;
@@ -1458,7 +1415,7 @@
     ctx.beginPath();
     ctx.moveTo(-6.8, -17); ctx.lineTo(6.8, -17); ctx.lineTo(7.8, -3); ctx.lineTo(0, 1); ctx.lineTo(-7.8, -3);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = rgba("120,20,32", 0.8); ctx.lineWidth = 0.6;       // rib plates
+    ctx.strokeStyle = rgba("120,20,32", 0.8); ctx.lineWidth = 0.6;
     ctx.beginPath();
     for (let i = 0; i < 3; i++) { ctx.moveTo(-5.4 + i * 0.4, -5.5 - i * 2.4); ctx.lineTo(5.4 - i * 0.4, -5.5 - i * 2.4); }
     ctx.stroke();
@@ -1467,21 +1424,20 @@
     ctx.strokeStyle = rgba("255,90,60", 0.55 + 0.35 * pulse); ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.arc(0, -10.5, 2.6, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(0, -14); ctx.lineTo(-1.2, -10.5); ctx.lineTo(1.1, -9.4); ctx.lineTo(0, -6.5);       // jagged rune crack
+    ctx.moveTo(0, -14); ctx.lineTo(-1.2, -10.5); ctx.lineTo(1.1, -9.4); ctx.lineTo(0, -6.5);
     ctx.moveTo(-2.4, -10.5); ctx.lineTo(-5, -8); ctx.moveTo(2.4, -10.5); ctx.lineTo(5, -12.5);
     ctx.stroke();
     ctx.restore();
 
-    // ---------- neck, pointed ear & gaunt face ----------
     ctx.fillStyle = rgba("70,40,52", 1);
     ctx.beginPath(); ctx.roundRect(-2.6, -21, 3.8, 4.6, 1.2); ctx.fill();
 
     const skinG = ctx.createRadialGradient(1.8, -26, 0.5, 0, -24, 8);
     skinG.addColorStop(0, rgba("214,190,196", 1)); skinG.addColorStop(1, rgba("118,66,80", 1));
     ctx.fillStyle = skinG;
-    ctx.beginPath();                                    // pointed ear
+    ctx.beginPath();
     ctx.moveTo(-3.8, -25.8); ctx.lineTo(-10, -28.5); ctx.lineTo(-4, -22.2); ctx.closePath(); ctx.fill();
-    ctx.beginPath();                                    // angular, hollow-cheeked face
+    ctx.beginPath();
     ctx.moveTo(-4.4, -24);
     ctx.bezierCurveTo(-4.6, -29, 4.8, -29.4, 5, -24.8);
     ctx.lineTo(4.3, -22.2);
@@ -1490,13 +1446,11 @@
     ctx.bezierCurveTo(-3.4, -19.6, -4.4, -21.8, -4.4, -24);
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = rgba("60,10,25", 0.35);
-    ctx.beginPath(); ctx.ellipse(1.2, -22.2, 2.1, 1.0, 0.5, 0, Math.PI * 2); ctx.fill();   // cheek hollow
+    ctx.beginPath(); ctx.ellipse(1.2, -22.2, 2.1, 1.0, 0.5, 0, Math.PI * 2); ctx.fill();
 
-    // sharp nose
     ctx.strokeStyle = rgba("86,40,52", 0.9); ctx.lineWidth = 0.55;
     ctx.beginPath(); ctx.moveTo(4.9, -24.2); ctx.lineTo(6.1, -22.6); ctx.lineTo(4.5, -22.4); ctx.stroke();
 
-    // glowing cracks in the skin
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.strokeStyle = rgba("255,80,60", 0.35 + 0.3 * pulse); ctx.lineWidth = 0.5;
@@ -1506,7 +1460,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // ---------- burning eye (slit pupil) + brutal brow ----------
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     const eg = ctx.createRadialGradient(2.6, -24.2, 0, 2.6, -24.2, 7.5);
@@ -1521,12 +1474,11 @@
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = "#12030a";
     ctx.beginPath(); ctx.ellipse(2.8, -24.1, 0.35, 0.95, 0.25, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#0c0208"; ctx.lineWidth = 1.5;                 // heavy, furious brow
+    ctx.strokeStyle = "#0c0208"; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(-0.6, -26.7); ctx.lineTo(5.1, -24.6); ctx.stroke();
     ctx.lineWidth = 0.8;
-    ctx.beginPath(); ctx.moveTo(1.5, -27.4); ctx.lineTo(3.6, -26.4); ctx.stroke();   // scowl crease
+    ctx.beginPath(); ctx.moveTo(1.5, -27.4); ctx.lineTo(3.6, -26.4); ctx.stroke();
 
-    // ---------- wicked, fanged grin ----------
     ctx.fillStyle = "#12030a";
     ctx.beginPath();
     ctx.moveTo(0.3, -21.7); ctx.quadraticCurveTo(2.6, -18.6, 4.8, -22);
@@ -1537,7 +1489,6 @@
       ctx.beginPath(); ctx.moveTo(x - 0.36, y); ctx.lineTo(x + 0.36, y - 0.05); ctx.lineTo(x + 0.02, y + (i === 1 || i === 3 ? 1.35 : 0.85)); ctx.closePath(); ctx.fill();
     }
 
-    // ---------- jagged fringe over the brow ----------
     ctx.fillStyle = hairG;
     ctx.beginPath();
     ctx.moveTo(-4.7, -25);
@@ -1546,17 +1497,15 @@
     ctx.lineTo(-1.5, -28.9); ctx.lineTo(-2.2, -27.4);
     ctx.closePath(); ctx.fill();
 
-    // ---------- near horn ----------
     drawHorn(-1, -29.4, 1.0, 1.0);
 
-    // ---------- clawed arm, spiked pauldron, wand ----------
     ctx.strokeStyle = rgba("22,10,18", 1); ctx.lineWidth = 3.4;
     ctx.beginPath(); ctx.moveTo(4, -14.5); ctx.lineTo(9, -10 + lift); ctx.stroke();
     ctx.strokeStyle = rgba("239,68,68", 0.7); ctx.lineWidth = 0.6;
     ctx.beginPath(); ctx.moveTo(4.6, -16); ctx.lineTo(9.6, -11.6 + lift); ctx.stroke();
     ctx.fillStyle = rgba("38,18,26", 1);
     ctx.beginPath(); ctx.ellipse(9, -10 + lift, 2.1, 1.7, -0.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = rgba("232,208,208", 0.95);                       // claws
+    ctx.fillStyle = rgba("232,208,208", 0.95);
     for (let i = -1; i <= 1; i++) {
       const bx = 10.4 + i * 0.5, by = -9.6 + lift + i * 1.5;
       ctx.beginPath(); ctx.moveTo(bx, by - 0.5); ctx.lineTo(bx + 3.1, by + 1.4); ctx.lineTo(bx, by + 0.7); ctx.closePath(); ctx.fill();
@@ -1580,7 +1529,7 @@
       const tipx = 9 + Math.cos(-0.8) * 24, tipy = -10 + lift + Math.sin(-0.8) * 24;
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      for (let i = 0; i < 3; i++) {                                  // black-red flame at the tip
+      for (let i = 0; i < 3; i++) {
         const h = 7 + Math.sin(t * 7 + i * 2) * 2.5, off = (i - 1) * 2.4;
         const fg2 = ctx.createLinearGradient(0, tipy, 0, tipy - h);
         fg2.addColorStop(0, "rgba(255,150,60,0.8)"); fg2.addColorStop(1, "rgba(239,68,68,0)");
@@ -1599,7 +1548,6 @@
       ctx.restore();
     }
 
-    // ---------- corrupted halo: a ring of broken shards ----------
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.translate(0, -37); ctx.rotate(-0.1);
@@ -1616,7 +1564,6 @@
     }
     ctx.restore();
 
-    // ---------- rising embers ----------
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     for (let i = 0; i < 10; i++) {
@@ -1642,7 +1589,6 @@
       ctx.translate(fp.x, fp.y);
       ctx.scale(1 - k * 0.25, 1 - k * 0.25);
 
-      // Crimson dust halo
       const rg = ctx.createRadialGradient(0, 0, 1, 0, 0, 16 + k * 8);
       rg.addColorStop(0, "rgba(239, 68, 68, 0.75)");
       rg.addColorStop(1, "rgba(127, 29, 29, 0)");
@@ -1651,7 +1597,6 @@
       ctx.arc(0, 0, 16 + k * 8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Fading pup silhouette dissolving into red dust
       ctx.fillStyle = "#fca5a5";
       ctx.beginPath();
       ctx.ellipse(0, 0, 8, 5.5, 0, 0, Math.PI * 2);
@@ -1673,40 +1618,44 @@
     drawGifts(bs);
     drawScan(bs);
     drawSnakeAndWand(bs);
+    drawOwlPurificationBeam(bs);
     if (bs.brother) drawBrotherCharacter(bs.brother, bs);
   }
 
-  // ---------- click to collect gift boxes ----------
-  window.addEventListener("pointerdown", (e) => {
-    if (!state || !state.running || state.paused || state.view !== "burrow") return;
-    if (typeof canvas === "undefined" || e.target !== canvas) return;
-    const bs = state.brotherSky;
-    if (!bs || !Array.isArray(bs.gifts) || bs.gifts.length === 0) return;
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!state || !state.running || state.paused || state.view !== "burrow") return;
+      if (typeof canvas === "undefined" || e.target !== canvas) return;
+      const bs = state.brotherSky;
+      if (!bs || !Array.isArray(bs.gifts) || bs.gifts.length === 0) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
 
-    for (const g of bs.gifts) {
-      if (g.collected) continue;
-      if (Math.abs(mx - g.x) <= 20 && Math.abs(my - g.y) <= 22) {
-        g.collected = true;
-        e.preventDefault(); e.stopImmediatePropagation();
-        if (g.kind === "diamonds") state.diamonds = (state.diamonds || 0) + g.amount;
-        else if (g.kind === "gold") state.gold = (state.gold || 0) + g.amount;
-        else if (g.kind === "dirt") state.dirt = (state.dirt || 0) + g.amount;
-        else if (g.kind === "food") state.food = (state.food || 0) + g.amount;
+      for (const g of bs.gifts) {
+        if (g.collected) continue;
+        if (Math.abs(mx - g.x) <= 20 && Math.abs(my - g.y) <= 22) {
+          g.collected = true;
+          e.preventDefault(); e.stopImmediatePropagation();
+          if (g.kind === "diamonds") state.diamonds = (state.diamonds || 0) + g.amount;
+          else if (g.kind === "gold") state.gold = (state.gold || 0) + g.amount;
+          else if (g.kind === "dirt") state.dirt = (state.dirt || 0) + g.amount;
+          else if (g.kind === "food") state.food = (state.food || 0) + g.amount;
 
-        for (let i = 0; i < 14; i++) pushFx(bs, { type: "burst", x: g.x, y: g.y, vx: rand(-40, 40), vy: rand(-50, 10), life: rand(0.9, 1.6), size: rand(1.5, 3), col: pick([g.glow, "#ffffff", g.fill]) });
-        pushFx(bs, { type: "ring", x: g.x, y: g.y, vx: 0, vy: 0, life: 1, size: 26, col: g.glow });
-        if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
-        if (typeof spawnParticles === "function") spawnParticles(g.x, g.y, [g.fill, g.glow, "#ffffff"], 16, 0.8);
-        if (typeof addPopup === "function") addPopup(`Collected ${g.label}!`, g.x, g.y - 14, g.glow);
-        if (typeof updateHUD === "function") updateHUD();
-        break;
+          for (let i = 0; i < 14; i++) pushFx(bs, { type: "burst", x: g.x, y: g.y, vx: rand(-40, 40), vy: rand(-50, 10), life: rand(0.9, 1.6), size: rand(1.5, 3), col: pick([g.glow, "#ffffff", g.fill]) });
+          pushFx(bs, { type: "ring", x: g.x, y: g.y, vx: 0, vy: 0, life: 1, size: 26, col: g.glow });
+          if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
+          if (typeof spawnParticles === "function") spawnParticles(g.x, g.y, [g.fill, g.glow, "#ffffff"], 16, 0.8);
+          if (typeof addPopup === "function") addPopup(`Collected ${g.label}!`, g.x, g.y - 14, g.glow);
+          if (typeof updateHUD === "function") updateHUD();
+          break;
+        }
       }
-    }
-  }, true);
+    },
+    true
+  );
 
   window.updateFairyBrotherSky = updateFairyBrotherSky;
   window.drawFairyBrotherSky = drawFairyBrotherSky;
