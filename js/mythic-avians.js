@@ -1,18 +1,12 @@
 // ============================================================================
 // 4-FLOOR BIRD ROOST, GLOWING NEST INCUBATORS, 4 MYTHICAL BIRDS & FUSION
 // Enhanced Visuals, Steady Motion & Mythological Detail Edition
-// + Serpent-coil fusion wrap (helical, slow, ~3.5 loops over 12s)
 // ============================================================================
 (function installMythicAvians() {
   const MAX_INCUBATORS = 4;
   const FUSION_MERGE_SEC = 2.3;
   const FUSION_WRAP_SEC = 12.0;
   const MAX_MOTES = 96;
-
-  // Serpent-coil tuning
-  const WRAP_SPIN = 1.85;   // rad/sec -> ~3.5 slow loops in 12s
-  const TRAIL_STEP = 0.03;  // seconds between serpent-body samples
-  const TRAIL_MAX = 190;    // ~5.7s of body, about 1.7 coils visible
 
   const EGG_SPECS = {
     silver: {
@@ -427,6 +421,7 @@
     if (typeof updateHUD === "function") updateHUD();
   }
 
+  // 2. Replace finishWitchSkyByFusion() with this:
   function finishWitchSkyByFusion() {
     const wc = state && state.witchCycle;
     if (!wc || !wc.active) return;
@@ -540,6 +535,7 @@
     if (bird.trail.length > maxLen) bird.trail.shift();
   }
 
+  // 3. Replace updateFusion(dt, av) with this:
   function updateFusion(dt, av) {
     const wc = state && state.witchCycle;
     const witchReadyForFusion = !!(
@@ -569,7 +565,6 @@
         mergeDur: FUSION_MERGE_SEC,
         wrapDur: FUSION_WRAP_SEC,
         wrapAngle: 0,
-        trailAcc: 0,
         mergeCx: wx,
         mergeCy: Math.max(36, wy - 28),
         sovereign: {
@@ -676,7 +671,6 @@
         fus.timer = 0;
         fus.wrapAngle = 0;
         fus.sovereign.trail = [];
-        fus.trailAcc = 0;
         av.strikeFlashes.push({
           x: fus.mergeCx,
           y: fus.mergeCy,
@@ -692,45 +686,31 @@
         }
       }
     } else if (fus.phase === "wrapping") {
-      // 12-second helical serpent coil of the colossal bird around the Witch
+      // 12-second serpentine wrap of the single colossal 4-in-1 bird around the Witch
       fus.timer += dt;
       const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
+      const coilTighten = 1 - prog * 0.26;
+      const angularSpd = 3.2 + prog * 2.2;
+      fus.wrapAngle += dt * angularSpd;
+
       const sov = fus.sovereign;
+      const rx = (46 + Math.sin(fus.timer * 2.2) * 5) * coilTighten;
+      const ry = (24 + Math.cos(fus.timer * 1.9) * 3.5) * coilTighten;
 
-      // Smooth entry from the merge point into the coil
-      const e = clamp(fus.timer / 1.4, 0, 1);
-      const ease = e * e * (3 - 2 * e);
-
-      // Slow, steady spin around the Witch
-      fus.wrapAngle += dt * WRAP_SPIN;
-      const th = fus.wrapAngle;
-
-      const tighten = 1 - prog * 0.3;   // coil slowly squeezes tighter
-      const rx = 34 * tighten * ease;   // horizontal radius of the coil
-      const ry = 9 * tighten * ease;    // depth (front passes lower, back higher)
-
-      // Helix: climb up and down her body while circling
-      const yOff = -24 * (1 - ease) + Math.sin(fus.timer * 0.8) * 22 * ease;
-
-      const nx = wx + Math.cos(th) * rx;
-      const ny = wy + yOff + Math.sin(th) * ry;
+      const nx = wx + Math.cos(fus.wrapAngle) * rx;
+      const ny = wy + Math.sin(fus.wrapAngle * 2) * ry * 0.6 + Math.sin(fus.wrapAngle) * 9 * coilTighten;
       const dx = nx - sov.x;
       const dy = ny - sov.y;
 
-      if (Math.abs(dx) > 0.05) sov.dir = dx >= 0 ? 1 : -1;
-      sov.tilt = damp(sov.tilt || 0, clamp(dy * 0.35, -0.38, 0.38), 8, dt);
+      sov.dir = dx >= 0 ? 1 : -1;
+      sov.tilt = damp(sov.tilt || 0, clamp(dy * 0.06, -0.38, 0.38), 10, dt);
       sov.x = nx;
       sov.y = ny;
-      sov.z = Math.sin(th); // > 0 in front of Witch, < 0 behind
-      sov.wingPhase += dt * (8 + prog * 3);
+      sov.z = Math.sin(fus.wrapAngle); // > 0 in front of Witch, < 0 behind Witch
+      sov.wingPhase += dt * (10 + prog * 4);
 
-      // Long serpent body, sampled by time so it's frame-rate independent
-      fus.trailAcc = (fus.trailAcc || 0) + dt;
-      while (fus.trailAcc >= TRAIL_STEP) {
-        fus.trailAcc -= TRAIL_STEP;
-        sov.trail.push({ x: sov.x, y: sov.y, z: sov.z });
-        if (sov.trail.length > TRAIL_MAX) sov.trail.shift();
-      }
+      sov.trail.push({ x: sov.x, y: sov.y, z: sov.z });
+      if (sov.trail.length > 36) sov.trail.shift();
 
       if (Math.random() < dt * 16) {
         const cols = ["#f8fafc", "#fef08a", "#67e8f9", "#fb923c"];
@@ -1902,6 +1882,7 @@
     ctx.restore();
   }
 
+  // 4. Add drawColossalFusionBird() and replace drawFusionOverlay(av):
   function drawColossalFusionBird(sov, t, scaleMult = 1) {
     const flap = Math.sin(sov.wingPhase || t * 8) * 0.58;
     const dir = sov.dir || 1;
@@ -2057,91 +2038,33 @@
     ctx.restore();
   }
 
-  // ---------- Serpent body (long tapered coil trail) ----------
-  const SERPENT_COLS = [
-    [248, 250, 252],
-    [253, 224, 71],
-    [103, 232, 249],
-    [251, 146, 60],
-  ];
-  function serpentColor(u, shade) {
-    const n = SERPENT_COLS.length;
-    const f = (((u % 1) + 1) % 1) * n;
-    const i = Math.floor(f);
-    const k = f - i;
-    const a = SERPENT_COLS[i];
-    const b = SERPENT_COLS[(i + 1) % n];
-    const c = [0, 1, 2].map((j) => Math.round(lerp(a[j], b[j], k) * shade));
-    return `rgb(${c[0]},${c[1]},${c[2]})`;
-  }
-
-  function drawSovereignSerpentTrail(trail, frontSide, t = 0) {
+  function drawSovereignSerpentTrail(trail, frontSide) {
     if (!Array.isArray(trail) || trail.length < 2) return;
+    const cols = ["#f8fafc", "#fde047", "#67e8f9", "#fb923c"];
     ctx.save();
     ctx.lineCap = "round";
-    ctx.lineJoin = "round";
     for (let i = 1; i < trail.length; i++) {
       const p0 = trail[i - 1];
       const p1 = trail[i];
-      if (((p1.z ?? 0) >= 0) !== frontSide) continue;
+      const isFront = (p1.z ?? 0) >= 0;
+      if (isFront !== frontSide) continue;
       const ratio = i / trail.length;
-      const w = 2 + Math.pow(ratio, 0.7) * 9; // thin tail -> thick body near head
-      ctx.globalAlpha = clamp(ratio * 3, 0, 1);
-      ctx.strokeStyle = serpentColor(i * 0.028 - t * 0.35, frontSide ? 1 : 0.5);
-      ctx.lineWidth = w;
+      ctx.strokeStyle = cols[i % cols.length];
+      ctx.globalAlpha = ratio * (frontSide ? 0.72 : 0.36);
+      ctx.lineWidth = 2.5 + ratio * 7.5;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
       ctx.lineTo(p1.x, p1.y);
       ctx.stroke();
-
-      if (frontSide) {
-        // bright scale highlight
-        ctx.globalAlpha *= 0.5;
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = w * 0.28;
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y - w * 0.2);
-        ctx.lineTo(p1.x, p1.y - w * 0.2);
-        ctx.stroke();
-      }
     }
     ctx.restore();
   }
 
-  // Everything that should sit BEHIND the Witch
-  function drawFusionBack(av) {
-    const fus = av.fusion;
-    const wc = state && state.witchCycle;
-    if (!fus || !fus.active || fus.phase !== "wrapping" || !wc || !wc.witch) return;
-    const wx = wc.witch.x;
-    const wy = wc.witch.y;
-    const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
-    const sov = fus.sovereign;
-
-    ctx.save();
-    const pulse = 0.9 + 0.1 * Math.sin(av.clock * 8);
-    const haloR = (42 - prog * 8) * pulse;
-    const g = ctx.createRadialGradient(wx, wy, 4, wx, wy, haloR);
-    g.addColorStop(0, `rgba(254, 240, 138, ${0.18 + prog * 0.36})`);
-    g.addColorStop(0.6, `rgba(103, 232, 249, ${0.14 + prog * 0.22})`);
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(wx, wy, haloR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    drawSovereignSerpentTrail(sov.trail, false, av.clock);
-    if ((sov.z ?? 0) < 0) {
-      drawColossalFusionBird(sov, av.clock, 0.9 + 0.18 * ((sov.z ?? 0) * 0.5 + 0.5));
-    }
-  }
-
-  // Everything that sits IN FRONT of the Witch
-  function drawFusionFront(av) {
+  function drawFusionOverlay(av) {
     const fus = av.fusion;
     const wc = state && state.witchCycle;
     if (!fus || !fus.active || !wc || !wc.witch) return;
+
     const wx = wc.witch.x;
     const wy = wc.witch.y;
 
@@ -2157,6 +2080,8 @@
       const p = clamp(fus.timer / fus.mergeDur, 0, 1);
       const cx = fus.mergeCx;
       const cy = fus.mergeCy;
+
+      // Converging 4 birds shrinking smoothly into the fusion core
       const birdScale = lerp(1.18, 0.35, p * p);
       av.birds.forEach((b) => {
         drawBirdTrailRibbon(b, 1.0);
@@ -2190,15 +2115,31 @@
       const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
       const sov = fus.sovereign;
 
-      drawSovereignSerpentTrail(sov.trail, true, av.clock);
+      // 1. Far-side serpentine coil & bird (behind the Witch)
+      drawSovereignSerpentTrail(sov.trail, false);
+      if ((sov.z ?? 0) < 0) {
+        drawColossalFusionBird(sov, av.clock, 0.92);
+      }
 
-      // 12s countdown ring around the Witch
+      // 2. Binding aura & 12s countdown ring around the Witch
       ctx.save();
+      const pulse = 0.9 + 0.1 * Math.sin(av.clock * 8);
+      const haloR = (42 - prog * 8) * pulse;
+      const g = ctx.createRadialGradient(wx, wy, 4, wx, wy, haloR);
+      g.addColorStop(0, `rgba(254, 240, 138, ${0.18 + prog * 0.36})`);
+      g.addColorStop(0.6, `rgba(103, 232, 249, ${0.14 + prog * 0.22})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(wx, wy, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.arc(wx, wy, 28, 0, Math.PI * 2);
       ctx.stroke();
+
       ctx.strokeStyle = "#fde047";
       ctx.lineWidth = 3.0;
       ctx.beginPath();
@@ -2206,15 +2147,12 @@
       ctx.stroke();
       ctx.restore();
 
+      // 3. Front-side serpentine coil & bird (in front of the Witch)
+      drawSovereignSerpentTrail(sov.trail, true);
       if ((sov.z ?? 0) >= 0) {
-        drawColossalFusionBird(sov, av.clock, 0.9 + 0.18 * ((sov.z ?? 0) * 0.5 + 0.5));
+        drawColossalFusionBird(sov, av.clock, 1.08);
       }
     }
-  }
-
-  function drawFusionOverlay(av) {
-    drawFusionBack(av);
-    drawFusionFront(av);
   }
 
   function drawMythicAvians() {
@@ -2228,8 +2166,7 @@
     drawMotes(av);
 
     if (av.fusion && av.fusion.active) {
-      if (!av._backDone) drawFusionBack(av);
-      drawFusionFront(av);
+      drawFusionOverlay(av);
     } else {
       av.birds.forEach((bird) => {
         if (bird.status !== "roosting" || (bird.wingSpread ?? 0) > 0.35) {
@@ -2240,18 +2177,7 @@
     }
 
     drawStrikeFlashes(av);
-    av._backDone = false;
   }
-
-  // Optional: call this BEFORE you draw the Witch so the coil passes behind her
-  window.drawMythicAviansBack = function () {
-    if (!state || state.view !== "burrow") return;
-    const av = ensureAvianState();
-    if (av && av.fusion && av.fusion.active) {
-      drawFusionBack(av);
-      av._backDone = true;
-    }
-  };
 
   // Click on an empty dug tunnel while holding 'incubator' tool to place nest + selected egg
   window.addEventListener(
