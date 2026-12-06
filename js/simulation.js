@@ -899,14 +899,15 @@ function update(dt) {
         ),
     );
 
-  // 6. Predators (increased spawn rate)
+  // 6. Predators (spawn rate reduced by 15%)
   state.predatorSpawnTimer -= sanctuaryProtecting() ? dt * 1.8 : hdt;
   if (state.predatorSpawnTimer <= 0) {
     spawnPredator();
-    state.predatorSpawnTimer = sanctuaryProtecting()
+    const rateScale = 1 / 0.85;
+    state.predatorSpawnTimer = (sanctuaryProtecting()
       ? 5.5
       : Math.max(5.0, 13.5 - state.dogs.length * 0.25) *
-        Math.max(0.55, 1 - (state.day - 1) * 0.01);
+        Math.max(0.55, 1 - (state.day - 1) * 0.01)) * rateScale;
   }
 
   state.predators.forEach((p) => {
