@@ -1403,6 +1403,94 @@ const COLONY_LEVELS = [
       },
     ],
   },
+  {
+    title: "Nocturnal Talon",
+    diamonds: 20,
+    goals: [
+      {
+        label: "Build a Glowing Nest Incubator in a dug tunnel",
+        test: (s) =>
+          (s.avianSystem && Array.isArray(s.avianSystem.incubators)
+            ? s.avianSystem.incubators.length
+            : 0) >= 1,
+        prog: (s) =>
+          `${Math.min(1, s.avianSystem && Array.isArray(s.avianSystem.incubators) ? s.avianSystem.incubators.length : 0)}/1`,
+      },
+      {
+        label: "Hatch your first Mythical Bird in the 4-Floor Roost",
+        test: (s) =>
+          (s.avianSystem && Array.isArray(s.avianSystem.birds)
+            ? s.avianSystem.birds.length
+            : 0) >= 1,
+        prog: (s) =>
+          `${Math.min(1, s.avianSystem && Array.isArray(s.avianSystem.birds) ? s.avianSystem.birds.length : 0)}/1`,
+      },
+      {
+        label: "Drive off or survive a Barn Owl sky cycle",
+        test: (s) => !!(s.barnOwlCycle && s.barnOwlCycle.clock > 0 && !s.barnOwlCycle.active),
+      },
+    ],
+  },
+  {
+    title: "Mythic Flock",
+    diamonds: 25,
+    goals: [
+      {
+        label: "Build 3 Glowing Nest Incubators",
+        test: (s) =>
+          (s.avianSystem && Array.isArray(s.avianSystem.incubators)
+            ? s.avianSystem.incubators.length
+            : 0) >= 3,
+        prog: (s) =>
+          `${Math.min(3, s.avianSystem && Array.isArray(s.avianSystem.incubators) ? s.avianSystem.incubators.length : 0)}/3`,
+      },
+      {
+        label: "Gather 3 distinct Mythical Birds on the 4-Floor Roost",
+        test: (s) =>
+          new Set(
+            (s.avianSystem && Array.isArray(s.avianSystem.birds) ? s.avianSystem.birds : [])
+              .map((b) => b && b.type)
+              .filter(Boolean)
+          ).size >= 3,
+        prog: (s) =>
+          `${Math.min(3, new Set((s.avianSystem && Array.isArray(s.avianSystem.birds) ? s.avianSystem.birds : []).map((b) => b && b.type).filter(Boolean)).size)}/3`,
+      },
+      {
+        label: "Reach 9,000 town population",
+        test: (s) => s.townPopulation >= 9000,
+        prog: (s) =>
+          `${Math.min(9000, s.townPopulation).toLocaleString()}/9,000`,
+      },
+    ],
+  },
+  {
+    title: "Four-Wing Ascension",
+    diamonds: 35,
+    goals: [
+      {
+        label: "Unite all 4 distinct Mythical Birds on the 4-Floor Roost",
+        test: (s) =>
+          new Set(
+            (s.avianSystem && Array.isArray(s.avianSystem.birds) ? s.avianSystem.birds : [])
+              .map((b) => b && b.type)
+              .filter(Boolean)
+          ).size >= 4,
+        prog: (s) =>
+          `${Math.min(4, new Set((s.avianSystem && Array.isArray(s.avianSystem.birds) ? s.avianSystem.birds : []).map((b) => b && b.type).filter(Boolean)).size)}/4`,
+      },
+      {
+        label: "Defeat the Dark Witch (2 total Witch kills)",
+        test: (s) => (s.stats.witchKills || 0) >= 2,
+        prog: (s) => `${Math.min(2, s.stats.witchKills || 0)}/2`,
+      },
+      {
+        label: "Reach 10,000 town population",
+        test: (s) => s.townPopulation >= 10000,
+        prog: (s) =>
+          `${Math.min(10000, s.townPopulation).toLocaleString()}/10,000`,
+      },
+    ],
+  },
 ];
 function goalsForLevel(n) {
   if (n <= COLONY_LEVELS.length) return COLONY_LEVELS[n - 1];
