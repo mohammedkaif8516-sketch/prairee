@@ -9,7 +9,6 @@ const ROWS = 8; // 0 = 0m surface crust, 7 = 3m deep earth
 const TILE_PUP_CAP = 10; // max sheltering pups per empty dry tunnel tile
 const TOILET_PUP_CAP = 18; // max pups serviced cleanly per Toilet room
 const HOSPITAL_BED_CAP = 4; // max sick pups treated concurrently per Hospital
-const LISTENER_RANGE_COLS = 6; // acoustic detection radius in columns
 const WITCH_TRIGGER_DEATHS = 10;
 const WITCH_SUMMON_DELAY = 25;
 const WITCH_WARN_BEFORE = 10;

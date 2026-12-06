@@ -1598,7 +1598,7 @@ const CODEX = [
   [
     "⌨️ Keyboard shortcuts",
     `<ul><li><b>A</b> Dig · <b>S</b> Flat · <b>D</b> Pack</li>
-        <li><b>F</b> Nursery · <b>G</b> Toilet · <b>H</b> Listen · <b>K</b> Hospital · <b>Z</b> Moss · <b>L</b> Larder · <b>J</b> Diggers</li>
+        <li><b>F</b> Nursery · <b>G</b> Toilet  · <b>K</b> Hospital · <b>Z</b> Moss · <b>L</b> Larder · <b>J</b> Diggers</li>
         <li><b>T</b> Tree · <b>R</b> Spire · <b>Y</b> Condenser · <b>X</b> Sun-Dial · <b>U</b> Talisman</li>
         <li><b>1 / 2 / 3</b> Hawk, Coyote, Human alarms · <b>V</b> Heal sick pups</li>
         <li><b>Drag &amp; drop</b> any room or surface structure to move it; <b>right-click</b> (or <b>long-press</b> on mobile) for info &amp; removal.</li>
