@@ -2334,8 +2334,11 @@ function updateWitchCycle(dt) {
     (targetFade - (wc.skyFade || 0)) * Math.min(1, dt * 1.6);
 
   if (wc.pendingTimer > 0 && !wc.active) {
-    wc.pendingTimer = Math.max(0, wc.pendingTimer - dt);
-    if (!wc.warned10s && wc.pendingTimer <= WITCH_WARN_BEFORE) {
+    // Hold countdown while Night is active so Night finishes its full duration first
+    if (!isNightLockedPhase()) {
+      wc.pendingTimer = Math.max(0, wc.pendingTimer - dt);
+    }
+    if (!wc.warned10s && wc.pendingTimer <= WITCH_WARN_BEFORE && !isNightLockedPhase()) {
       wc.warned10s = true;
       toast(
         "⚠️ SHELTER ALL PUPS UNDERGROUND! Dark Witch Sky & Witch arrive in 10s—pups outside will be killed!",
@@ -2349,7 +2352,7 @@ function updateWitchCycle(dt) {
       );
     }
     // Omen: dark wisps creep in from the left during the warning
-    if (wc.warned10s && Math.random() < dt * 6) {
+    if (wc.warned10s && !isNightLockedPhase() && Math.random() < dt * 6) {
       wc.fx.push({
         type: "wisp",
         x: -10,
@@ -2372,7 +2375,7 @@ function updateWitchCycle(dt) {
       });
       wc.fx = wc.fx.filter((f) => f.t < f.dur);
     }
-    if (wc.pendingTimer <= 0) {
+    if (wc.pendingTimer <= 0 && !isNightLockedPhase()) {
       wc.active = true;
       wc.timeLeft = WITCH_SKY_DURATION;
       wc.lockTarget = null;
@@ -2428,7 +2431,7 @@ function updateWitchCycle(dt) {
     return;
   }
 
-    wc.timeLeft = Math.max(0, wc.timeLeft - dt);
+  wc.timeLeft = Math.max(0, wc.timeLeft - dt);
   if (wc.timeLeft <= 0 || !wc.witch || wc.witch.hp <= 0) {
     if (wc.active && (!wc.witch || wc.witch.hp > 0)) {
       wc.cycleDeaths = 0;
@@ -2438,7 +2441,7 @@ function updateWitchCycle(dt) {
       addPopup('🌅 Normal sky · Deaths reset to 0', layout.width * 0.5, 44, '#fde68a');
     }
     wc.active = false;
-    wc.witchEndAt = state.time;          
+    wc.witchEndAt = state.time;
     wc.witch = null;
     wc.lockTarget = null;
     wc.summonDone = false;
@@ -2450,7 +2453,7 @@ function updateWitchCycle(dt) {
 
   const w = wc.witch;
   const wdt = dt * WITCH_ANIM_SPEED;
-w.phase += wdt * 2.6;
+  w.phase += wdt * 2.6;
   w.hitFlash = Math.max(0, (w.hitFlash || 0) - dt);
   w.castAnim = Math.max(0, (w.castAnim || 0) - wdt);
   w.entryT = Math.min(1, (w.entryT || 0) + wdt / WITCH_ENTRY_DUR);
@@ -2726,7 +2729,7 @@ w.phase += wdt * 2.6;
         seed: Math.random() * 100,
       });
       if (typeof sfx !== "undefined" && sfx.playDarkStrike) sfx.playDarkStrike();
-          else if (typeof sfx !== "undefined" && sfx.playWitchHex) sfx.playWitchHex();
+      else if (typeof sfx !== "undefined" && sfx.playWitchHex) sfx.playWitchHex();
       spawnParticles(vx, vy, ["#c084fc", "#ef4444", "#ffffff"], 14, 0.9);
       addPopup("⚡ Witch hexed an exposed pup!", vx, vy - 18, "#f87171");
       state.dogs = state.dogs.filter((d) => d.id !== victim.id);

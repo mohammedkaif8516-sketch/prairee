@@ -266,27 +266,31 @@
   }
 
   function startBrotherSky() {
-    const bs = ensureCycleState();
-    if (!bs || !state) return;
-    const deadly = hasStatuedSister();
-    bs.active = true;
-    bs.timeLeft = BROTHER_DURATION;
-    bs.nextTriggerAt = (state.time || 0) + BROTHER_INTERVAL;
-    bs.mode = deadly ? "deadly" : "beneficial";
-    bs.brother = createBrother(bs.mode);
-    bs.snakeRun = newSnakeRun();
-    bs.giftRun = { dropIndex: 0, dropTimer: 0.8 };
-    bs.scanT = 0; bs.patrolClock = 0; bs.fx = [];
-
-    if (deadly) {
-      if (typeof toast === "function") toast("🐍 Wrath Sky! The Fairy's brother sees his stone sister and hurls his wand as a serpent!", 3800);
-      if (typeof sfx !== "undefined" && (sfx.playDarkStrike || sfx.playWitchHex)) (sfx.playDarkStrike || sfx.playWitchHex)();
-    } else {
-      if (typeof toast === "function") toast("✨ Grace Sky! The Fairy's brother arrives with 4 gift boxes (3💎, 10🪙, 18🧱, 224🌾)!", 3600);
-      if (typeof sfx !== "undefined" && (sfx.playFairyArrive || sfx.playSanctuaryStart)) (sfx.playFairyArrive || sfx.playSanctuaryStart)();
-    }
-    if (typeof updateHUD === "function") updateHUD();
+  const bs = ensureCycleState();
+  if (!bs || !state) return;
+  if (isNightLockedPhase()) {
+    bs.nextTriggerAt = (state.time || 0) + secondsLeftInNight() + 0.1;
+    return;
   }
+  const deadly = hasStatuedSister();
+  bs.active = true;
+  bs.timeLeft = BROTHER_DURATION;
+  bs.nextTriggerAt = (state.time || 0) + BROTHER_INTERVAL;
+  bs.mode = deadly ? "deadly" : "beneficial";
+  bs.brother = createBrother(bs.mode);
+  bs.snakeRun = newSnakeRun();
+  bs.giftRun = { dropIndex: 0, dropTimer: 0.8 };
+  bs.scanT = 0; bs.patrolClock = 0; bs.fx = [];
+
+  if (deadly) {
+    if (typeof toast === "function") toast("🐍 Wrath Sky! The Fairy's brother sees his stone sister and hurls his wand as a serpent!", 3800);
+    if (typeof sfx !== "undefined" && (sfx.playDarkStrike || sfx.playWitchHex)) (sfx.playDarkStrike || sfx.playWitchHex)();
+  } else {
+    if (typeof toast === "function") toast("✨ Grace Sky! The Fairy's brother arrives with 4 gift boxes (3💎, 10🪙, 18🧱, 224🌾)!", 3600);
+    if (typeof sfx !== "undefined" && (sfx.playFairyArrive || sfx.playSanctuaryStart)) (sfx.playFairyArrive || sfx.playSanctuaryStart)();
+  }
+  if (typeof updateHUD === "function") updateHUD();
+}
 
   function spawnGiftBox(bs) {
     const spec = GIFT_BOXES[bs.giftRun.dropIndex];

@@ -5,10 +5,9 @@
 (function installMythicAvians() {
   const MAX_INCUBATORS = 4;
   const FUSION_MERGE_SEC = 2.3;
-  const FUSION_WRAP_SEC = 12.0;
+  const FUSION_WRAP_SEC = 9.0;
   const MAX_MOTES = 96;
-  const OWL_HITS_TO_DEFEAT = 3;
-  const ROOST_TREE_COST_DIAMONDS = 100;
+  const ROOST_TREE_COST_DIAMONDS = 80;
 
   const EGG_SPECS = {
     silver: {

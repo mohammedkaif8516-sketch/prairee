@@ -321,68 +321,77 @@ function sanctuaryFactor() {
       sfx.playPurpleFire();
     }
     function updateSanctuary(dt) {
-      let sc = state.sanctuary;
-      if (!sc) sc = state.sanctuary = { nextAt: (Math.floor(state.time / SANCT_PERIOD) + 1) * SANCT_PERIOD, left: 0 };
-// Witch era cancels any sanctuary and keeps resetting the next one to a full 3 min away.
-// Once the witch is gone and the 5s buffer ends, the countdown runs the full 180s.
-if (witchEraBusy()) {
-  if (sc.left > 0) {
-    sc.left = 0;
-    sc.warnedSec = null;
-    toast('🧙‍♀️ The Witch\'s darkness shatters the purple sky!', 5000);
+  let sc = state.sanctuary;
+  if (!sc) sc = state.sanctuary = { nextAt: (Math.floor(state.time / SANCT_PERIOD) + 1) * SANCT_PERIOD, left: 0 };
+  // Never start or sustain Purple Dome while Night is running its full duration
+  if (isNightLockedPhase()) {
+    if (sc.left > 0) {
+      sc.left = 0;
+      sc.warnedSec = null;
+    }
+    sc.nextAt = Math.max(sc.nextAt || 0, state.time + secondsLeftInNight() + 0.1);
+    return;
   }
-  sc.nextAt = state.time + SANCT_WITCH_DELAY;
-  return;
-}
-      if (sc.left > 0) {
-        sc.warnedSec = null;
-        const protectedNow = sanctuaryProtecting();
-        sc.left = Math.max(0, sc.left - dt);
-        if (protectedNow && state.view === 'burrow') {
-          sc.chimeCd = (sc.chimeCd || 0) - dt;
-          if (sc.chimeCd <= 0) {
-            sc.chimeCd = 3.6 + Math.random() * 1.8;
-            sfx.playSanctuaryAmbient();
-          }
-        }
-        if (sc.left === 0) {
-          if (protectedNow) sfx.playSanctuaryEnd();
-          toast(protectedNow
-            ? '🌙 The purple glow fades. The prairie returns to its normal sky cycle and predators can roam again.'
-            : '🌙 The purple sky fades back to the normal cycle.', 6500);
-        }
-        } else if (state.time >= sc.nextAt) {
+  // Witch era cancels any sanctuary and keeps resetting the next one to a full 3 min away.
+  // Once the witch is gone and the 5s buffer ends, the countdown runs the full 180s.
+  if (witchEraBusy()) {
+    if (sc.left > 0) {
+      sc.left = 0;
+      sc.warnedSec = null;
+      toast('🧙‍♀️ The Witch\'s darkness shatters the purple sky!', 5000);
+    }
+    sc.nextAt = state.time + SANCT_WITCH_DELAY;
+    return;
+  }
+  if (sc.left > 0) {
+    sc.warnedSec = null;
+    const protectedNow = sanctuaryProtecting();
+    sc.left = Math.max(0, sc.left - dt);
+    if (protectedNow && state.view === 'burrow') {
+      sc.chimeCd = (sc.chimeCd || 0) - dt;
+      if (sc.chimeCd <= 0) {
+        sc.chimeCd = 3.6 + Math.random() * 1.8;
+        sfx.playSanctuaryAmbient();
+      }
+    }
+    if (sc.left === 0) {
+      if (protectedNow) sfx.playSanctuaryEnd();
+      toast(protectedNow
+        ? '🌙 The purple glow fades. The prairie returns to its normal sky cycle and predators can roam again.'
+        : '🌙 The purple sky fades back to the normal cycle.', 6500);
+    }
+  } else if (state.time >= sc.nextAt) {
     const wc = state.witchCycle;
     if (wc && (wc.active || wc.pendingTimer > 0)) {
-      sc.nextAt = state.time + SANCT_WITCH_DELAY
+      sc.nextAt = state.time + SANCT_WITCH_DELAY;
       return;
     }
     sc.left = SANCT_DURATION;
     sc.warnedSec = null;
     sc.chimeCd = 3.2;
-        while (sc.nextAt <= state.time) sc.nextAt += SANCT_PERIOD;
-        const activeTrees = (state.trees || []).filter(t => !t.witchLocked && !t.owlLocked);
-        if (activeTrees.length) {
-          sfx.playSanctuaryStart();
-          state.predators.forEach(pr => {
-            if (!pr.scared && sanctuaryZoneHit(pr.x)) banishPredator(pr);
-          });
-          toast('🔮 Magic Sanctuary! The purple dome is active for 50 seconds—predators catch purple fire and slow down when touching the dome!', 10000);
-          addPopup('🔮 Purple dome active!', layout.width * 0.5, 44, '#e9d5ff');
-        } else {
-          sfx.playTone(392, 523.25, 0.35, 'sine', 0.1);
-          toast('🔮 The sky turns purple, but you have no unlocked Magical Tree to channel it, so the land is NOT protected. Unlock or free a tree (3 hospitals or 3 nurseries) and plant it to be safe at the next purple sky in 3 minutes.', 9000);
-          addPopup('🔮 Purple sky: no unlocked tree', layout.width * 0.5, 44, '#fca5a5');
-        }
-      } else {
-        const rem = Math.ceil(sc.nextAt - state.time);
-        if (rem >= 1 && rem <= 3 && sc.warnedSec !== rem) {
-          sc.warnedSec = rem;
-          addPopup(`🔮 Purple sky arriving in ${rem}...`, layout.width * 0.5, 58, '#e9d5ff');
-          sfx.playTone(540 + (4 - rem) * 140, 720 + (4 - rem) * 140, 0.14, 'sine', 0.12);
-        }
-      }
+    while (sc.nextAt <= state.time) sc.nextAt += SANCT_PERIOD;
+    const activeTrees = (state.trees || []).filter(t => !t.witchLocked && !t.owlLocked);
+    if (activeTrees.length) {
+      sfx.playSanctuaryStart();
+      state.predators.forEach(pr => {
+        if (!pr.scared && sanctuaryZoneHit(pr.x)) banishPredator(pr);
+      });
+      toast('🔮 Magic Sanctuary! The purple dome is active for 50 seconds—predators catch purple fire and slow down when touching the dome!', 10000);
+      addPopup('🔮 Purple dome active!', layout.width * 0.5, 44, '#e9d5ff');
+    } else {
+      sfx.playTone(392, 523.25, 0.35, 'sine', 0.1);
+      toast('🔮 The sky turns purple, but you have no unlocked Magical Tree to channel it, so the land is NOT protected. Unlock or free a tree (3 hospitals or 3 nurseries) and plant it to be safe at the next purple sky in 3 minutes.', 9000);
+      addPopup('🔮 Purple sky: no unlocked tree', layout.width * 0.5, 44, '#fca5a5');
     }
+  } else {
+    const rem = Math.ceil(sc.nextAt - state.time);
+    if (rem >= 1 && rem <= 3 && sc.warnedSec !== rem) {
+      sc.warnedSec = rem;
+      addPopup(`🔮 Purple sky arriving in ${rem}...`, layout.width * 0.5, 58, '#e9d5ff');
+      sfx.playTone(540 + (4 - rem) * 140, 720 + (4 - rem) * 140, 0.14, 'sine', 0.12);
+    }
+  }
+}
     function drawSanctuaryDome(x, base, id, f) {
       const rx = layout.tileW * SANCT_RADIUS_COLS;
       const ry = Math.min(rx * 0.64, base - 6);
