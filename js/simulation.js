@@ -49,6 +49,15 @@ function updateParticlesAndAmbient(dt) {
     if (m.x > 1.04) m.x = -0.04;
   });
 }
+function isNightLockedPhase() {
+  if (!state) return false;
+  return ((state.time || 0) % 283) >= 205;
+}
+
+function secondsLeftInNight() {
+  if (!isNightLockedPhase()) return 0;
+  return Math.max(0, 283 - ((state.time || 0) % 283));
+}
 
 function update(dt) {
   if (!state || !state.running || state.paused) return;
@@ -1150,15 +1159,7 @@ function tradeGold() {
   toast("🪙 Traded 25 gold: +20🌾, +10🧱 and every pup is healed.", 3500);
   updateHUD();
 }
-function isNightLockedPhase() {
-  if (!state) return false;
-  return ((state.time || 0) % 283) >= 205;
-}
 
-function secondsLeftInNight() {
-  if (!isNightLockedPhase()) return 0;
-  return Math.max(0, 283 - ((state.time || 0) % 283));
-}
 const COLONY_LEVELS = [
   {
     title: "Settling In",
