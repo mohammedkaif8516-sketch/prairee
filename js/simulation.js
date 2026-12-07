@@ -4257,6 +4257,7 @@ function triggerGameOver(reason) {
   document.getElementById("gameover-overlay")?.classList.remove("hidden");
 }
 
+
 function isDugTileOccupied(row, col) {
   if (!state) return true;
   if (state.rooms?.[row]?.[col]) return true;
@@ -4313,14 +4314,17 @@ function undugTileAt(row, col) {
   closeRoomMenu();
   if (!state || !state.running || state.paused) return false;
   const px = layout.gridLeft + (col + 0.5) * layout.tileW;
-  const py = layout.gridTop + (row + 0.5) * layout.tileH;
+  const py =
+    row === 0
+      ? layout.surfaceHeight - 10
+      : layout.gridTop + (row + 0.5) * layout.tileH;
 
-  if (row === 0) {
-    addPopup("Cannot undug a surface entrance hole!", px, py, "#fca5a5");
-    return false;
-  }
   if (state.grid[row][col] !== 1) {
     addPopup("Tile is already solid dirt!", px, py, "#a8a29e");
+    return false;
+  }
+  if (row === 0 && (!Array.isArray(state.entrances) || state.entrances.length <= 1)) {
+    addPopup("Need at least 1 surface hole!", px, py, "#fca5a5");
     return false;
   }
   if (isDugTileOccupied(row, col)) {
@@ -4328,21 +4332,36 @@ function undugTileAt(row, col) {
     return false;
   }
   if (wouldOrphanTunnels(row, col)) {
-    addPopup("Cannot cut off deeper tunnels!", px, py, "#fca5a5");
+    addPopup("Cannot cut off connected tunnels!", px, py, "#fca5a5");
     return false;
   }
 
   state.grid[row][col] = 0;
   if (state.tileLoad?.[row]) state.tileLoad[row][col] = 0;
+
+  if (row === 0) {
+    if (typeof syncEntrances === "function") syncEntrances();
+    else recalculateAirflow();
+    if (state.grass?.[col] && state.grass[col].height < 0.25) {
+      state.grass[col].height = 0.25;
+    }
+  } else {
+    recalculateAirflow();
+  }
+
   const refundDirt = typeof scaled === "function" ? scaled(1) : 1;
   state.dirt = (state.dirt || 0) + refundDirt;
-  recalculateAirflow();
 
   if (typeof sfx !== "undefined" && sfx.playDig) sfx.playDig();
   if (typeof spawnParticles === "function") {
     spawnParticles(px, py, ["#78350f", "#92400e", "#d97706"], 12, 0.85);
   }
-  addPopup(`🧱 Undug tile (+${refundDirt}🧱)`, px, py, "#fcd34d");
+  addPopup(
+    row === 0 ? `🧱 Hole undug (+${refundDirt}🧱)` : `🧱 Undug tile (+${refundDirt}🧱)`,
+    px,
+    py,
+    "#fcd34d"
+  );
   updateHUD();
   updateObjectivesUI();
   return true;
@@ -4350,17 +4369,22 @@ function undugTileAt(row, col) {
 
 function openUndugTileMenu(clientX, clientY, cell) {
   if (!state || !state.running || state.paused || state.view !== "burrow" || !cell) return false;
-  if (cell.row < 1 || state.grid[cell.row]?.[cell.col] !== 1) return false;
+  if (cell.row < 0 || cell.row >= ROWS || state.grid[cell.row]?.[cell.col] !== 1) return false;
   if (isDugTileOccupied(cell.row, cell.col)) return false;
 
   const menu = document.getElementById("room-menu");
   if (!menu) return false;
   menuCtx = null;
   const refundDirt = typeof scaled === "function" ? scaled(1) : 1;
+  const isHole = cell.row === 0;
 
-  menu.innerHTML = `<div class="rm-title">🧱 Dug Tunnel Tile</div>
-    <div class="rm-sub">Fill this empty tunnel tile back in with dirt (+${refundDirt}🧱).</div>
-    <button type="button" id="rm-undug" style="margin-bottom:6px">🧱 Undug tile (+${refundDirt}🧱)</button>
+  menu.innerHTML = `<div class="rm-title">${isHole ? "🕳️ Surface Hole" : "🧱 Dug Tunnel Tile"}</div>
+    <div class="rm-sub">${
+      isHole
+        ? `Fill this surface hole back in with dirt (+${refundDirt}🧱).`
+        : `Fill this empty tunnel tile back in with dirt (+${refundDirt}🧱).`
+    }</div>
+    <button type="button" id="rm-undug" style="margin-bottom:6px">🧱 ${isHole ? "Undug hole" : "Undug tile"} (+${refundDirt}🧱)</button>
     <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
   menu.classList.add("show");
 
@@ -4393,7 +4417,7 @@ function openUndugTileMenu(clientX, clientY, cell) {
     (e) => {
       if (!isCanvas(e) || !state || state.view !== "burrow") return;
       const cell = burrowCellAt(e.clientX, e.clientY);
-      if (!cell || cell.row < 1 || state.grid[cell.row]?.[cell.col] !== 1) return;
+      if (!cell || state.grid[cell.row]?.[cell.col] !== 1) return;
       if (isDugTileOccupied(cell.row, cell.col)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -4410,7 +4434,7 @@ function openUndugTileMenu(clientX, clientY, cell) {
       if (!isCanvas(e) || !state || !state.running || state.paused || state.view !== "burrow") return;
       if (e.pointerType !== "touch" || e.button > 0) return;
       const cell = burrowCellAt(e.clientX, e.clientY);
-      if (!cell || cell.row < 1 || state.grid[cell.row]?.[cell.col] !== 1) return;
+      if (!cell || state.grid[cell.row]?.[cell.col] !== 1) return;
       if (isDugTileOccupied(cell.row, cell.col)) return;
       const lx = e.clientX;
       const ly = e.clientY;
