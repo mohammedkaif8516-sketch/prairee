@@ -1,4 +1,4 @@
-    // ============================================================================
+// ============================================================================
     // 8. RENDERING (Split-Screen Burrow & Top-Down Texas Town Map)
     // ============================================================================
     function draw() {
@@ -105,22 +105,6 @@
         ctx.closePath();
         ctx.fill();
         ctx.restore();
-      }
-```[cite: 34]
-
----
-
-### 2. Tone Down the Purple Sky Tint Over the Burrow (`render-world_2.js`)
-
-**Find:**
-```js
-      if (sanct > 0) {
-        const tg = ctx.createLinearGradient(0, 0, 0, H);
-        const sy = Math.min(1, layout.surfaceHeight / H);
-        tg.addColorStop(0, 'rgba(147, 51, 234, 0.16)');
-        tg.addColorStop(sy, 'rgba(126, 34, 206, 0.12)');
-        tg.addColorStop(1, 'rgba(88, 28, 135, 0.07)');
-        ctx.save(); ctx.globalAlpha = sanct * 0.78; ctx.fillStyle = tg; ctx.fillRect(0, 0, W, H); ctx.restore();
       }
 
       drawSkyAtmosphere(W, layout.surfaceHeight, state.isStorm || stormApproach > 0.55, state.time, nightFactor, sunsetFactor, sanct);
@@ -1024,4 +1008,3 @@
 
       ctx.restore();
     }
-
