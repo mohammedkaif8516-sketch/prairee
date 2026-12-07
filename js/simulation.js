@@ -187,44 +187,49 @@ function update(dt) {
   if (!(state.sanctuary && state.sanctuary.left > 0 && !state.isStorm))
     state.weatherTimer -= hdt;
   if (state.weatherTimer <= 0) {
-    state.isStorm = !state.isStorm;
-    state.weatherTimer = state.isStorm
-      ? 14 + Math.min(10, state.day * 0.25)
-      : Math.max(24, 42 - state.day * 0.4);
-    if (state.isStorm) {
-      addPopup(
-        "⛈️ Prairie Rainstorm! Pack Lv.3 Craters or Mud-Plug vents!",
-        layout.width * 0.5,
-        65,
-        "#93c5fd",
-      );
-      toast(
-        "⛈️ Storm! Press B or tap 🏠 Shelter so pups use dry tunnel tiles (10/tile).",
-        5500,
-      );
+    if (!state.isStorm && isNightLockedPhase()) {
+      // Let Night finish its full duration before a storm can begin
+      state.weatherTimer = secondsLeftInNight() + 1;
     } else {
-      state.stats.storms += 1;
-      gain(10, 2);
-      const siltGain = scaled(4);
-      state.dirt += siltGain;
-      addPopup(`🧱 Storm cleared! +${siltGain}🧱 washed-in dirt`, layout.width * 0.5, 86, "#fcd34d");
-      const hadPlugged = state.entrances.some((e) => e.plugged);
-      state.entrances.forEach((e) => {
-        e.plugged = false;
-      });
-      recalculateAirflow();
-      if (!state.sealed) {
-        state.dogs.forEach((d) => {
-          if (d.role === "forager" && !d.healing) d.hideTimer = 0;
-        });
-      }
-      if (hadPlugged) {
+      state.isStorm = !state.isStorm;
+      state.weatherTimer = state.isStorm
+        ? 14 + Math.min(10, state.day * 0.25)
+        : Math.max(24, 42 - state.day * 0.4);
+      if (state.isStorm) {
         addPopup(
-          "☀️ Sun is back! Pups emerge to forage",
+          "⛈️ Prairie Rainstorm! Pack Lv.3 Craters or Mud-Plug vents!",
           layout.width * 0.5,
           65,
-          "#fde047",
+          "#93c5fd",
         );
+        toast(
+          "⛈️ Storm! Press B or tap 🏠 Shelter so pups use dry tunnel tiles (10/tile).",
+          5500,
+        );
+      } else {
+        state.stats.storms += 1;
+        gain(10, 2);
+        const siltGain = scaled(4);
+        state.dirt += siltGain;
+        addPopup(`🧱 Storm cleared! +${siltGain}🧱 washed-in dirt`, layout.width * 0.5, 86, "#fcd34d");
+        const hadPlugged = state.entrances.some((e) => e.plugged);
+        state.entrances.forEach((e) => {
+          e.plugged = false;
+        });
+        recalculateAirflow();
+        if (!state.sealed) {
+          state.dogs.forEach((d) => {
+            if (d.role === "forager" && !d.healing) d.hideTimer = 0;
+          });
+        }
+        if (hadPlugged) {
+          addPopup(
+            "☀️ Sun is back! Pups emerge to forage",
+            layout.width * 0.5,
+            65,
+            "#fde047",
+          );
+        }
       }
     }
   }
