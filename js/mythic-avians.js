@@ -861,17 +861,17 @@
       sov.trail.push({ x: sov.x, y: sov.y, z: sov.z });
       if (sov.trail.length > 44) sov.trail.shift();
 
-      if (Math.random() < dt * 18) {
-        const cols = ["#f8fafc", "#fef08a", "#67e8f9", "#fb923c", "#fde047"];
+      if (Math.random() < dt * 6) {
+        const cols = ["#fef08a", "#67e8f9", "#fb923c", "#fde68a"];
         pushMote(
           av,
-          sov.x + (Math.random() - 0.5) * 18,
-          sov.y + (Math.random() - 0.5) * 14,
-          (Math.random() - 0.5) * 24,
-          (Math.random() - 0.5) * 24,
+          sov.x + (Math.random() - 0.5) * 16,
+          sov.y + (Math.random() - 0.5) * 12,
+          (Math.random() - 0.5) * 18,
+          (Math.random() - 0.5) * 18,
           cols[Math.floor(Math.random() * cols.length)],
-          2.1 + Math.random() * 1.4,
-          0.65,
+          1.6 + Math.random() * 0.9,
+          0.55,
           "spark"
         );
       }
@@ -993,20 +993,20 @@
           aliveTarget.hitFlash = 0.16;
         }
 
-        if (Math.random() < dt * 20) {
+        if (Math.random() < dt * 7) {
           const spec = EGG_SPECS[bird.type] || EGG_SPECS.mythic;
-          const ang = av.clock * 5.5 + Math.random() * Math.PI * 2;
-          const rad = 16 + Math.random() * 14;
-          const isFeather = Math.random() < 0.45;
+          const ang = av.clock * 4.5 + Math.random() * Math.PI * 2;
+          const rad = 16 + Math.random() * 12;
+          const isFeather = Math.random() < 0.5;
           pushMote(
             av,
             wtx + Math.cos(ang) * rad,
             wty + Math.sin(ang) * (rad * 0.75),
-            Math.cos(ang + Math.PI * 0.5) * 26,
-            Math.sin(ang + Math.PI * 0.5) * 20 - 10,
-            isFeather ? "#fff7ed" : wj.kind === "phoenix" ? "#fde047" : spec.glow,
-            isFeather ? 2.4 + Math.random() * 1.1 : 1.8 + Math.random() * 1.1,
-            0.65 + Math.random() * 0.3,
+            Math.cos(ang + Math.PI * 0.5) * 20,
+            Math.sin(ang + Math.PI * 0.5) * 16 - 8,
+            isFeather ? "#fff7ed" : wj.kind === "phoenix" ? "#fde68a" : spec.glow,
+            isFeather ? 2.1 + Math.random() * 0.8 : 1.5 + Math.random() * 0.7,
+            0.55 + Math.random() * 0.25,
             isFeather ? "feather" : "spark"
           );
         }
@@ -2443,11 +2443,11 @@
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
 
-          const auraR = (28 + prog * 10) * breathe;
+          const auraR = (26 + prog * 8) * breathe;
           const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, auraR);
-          aura.addColorStop(0, "rgba(255, 255, 255, 0.45)");
-          aura.addColorStop(0.5, `rgba(253, 224, 71, ${0.24 + prog * 0.25})`);
-          aura.addColorStop(0.85, "rgba(249, 115, 22, 0.18)");
+          aura.addColorStop(0, "rgba(254, 249, 195, 0.24)");
+          aura.addColorStop(0.5, `rgba(253, 224, 71, ${0.14 + prog * 0.14})`);
+          aura.addColorStop(0.85, "rgba(249, 115, 22, 0.12)");
           aura.addColorStop(1, "rgba(239, 68, 68, 0)");
           ctx.fillStyle = aura;
           ctx.beginPath();

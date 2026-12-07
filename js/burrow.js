@@ -400,22 +400,22 @@ if (witchEraBusy()) {
       ctx.save();
       ctx.translate(x, base);
       ctx.scale(1, curRy / curRx);
-      const halo = ctx.createRadialGradient(0, 0, curRx * 0.85, 0, 0, curRx * 1.18);
-      halo.addColorStop(0, 'rgba(192, 132, 252, 0.24)');
-      halo.addColorStop(0.55, 'rgba(147, 51, 234, 0.10)');
+      const halo = ctx.createRadialGradient(0, 0, curRx * 0.85, 0, 0, curRx * 1.14);
+      halo.addColorStop(0, 'rgba(192, 132, 252, 0.13)');
+      halo.addColorStop(0.55, 'rgba(147, 51, 234, 0.06)');
       halo.addColorStop(1, 'rgba(88, 28, 135, 0)');
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(0, 0, curRx * 1.18, Math.PI, Math.PI * 2);
+      ctx.arc(0, 0, curRx * 1.14, Math.PI, Math.PI * 2);
       ctx.closePath();
       ctx.fill();
 
       const g = ctx.createRadialGradient(0, -curRx * 0.12, curRx * 0.05, 0, 0, curRx);
-      g.addColorStop(0, 'rgba(250, 245, 255, 0.36)');
-      g.addColorStop(0.38, 'rgba(216, 180, 254, 0.18)');
-      g.addColorStop(0.75, 'rgba(147, 51, 234, 0.24)');
-      g.addColorStop(0.94, 'rgba(107, 33, 168, 0.44)');
-      g.addColorStop(1, 'rgba(245, 208, 254, 0.62)');
+      g.addColorStop(0, 'rgba(233, 213, 255, 0.16)');
+      g.addColorStop(0.38, 'rgba(192, 132, 252, 0.10)');
+      g.addColorStop(0.75, 'rgba(147, 51, 234, 0.14)');
+      g.addColorStop(0.94, 'rgba(107, 33, 168, 0.26)');
+      g.addColorStop(1, 'rgba(216, 180, 254, 0.32)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(0, 0, curRx, Math.PI, Math.PI * 2);
@@ -429,8 +429,8 @@ if (witchEraBusy()) {
       ctx.closePath();
       ctx.clip();
 
-      ctx.strokeStyle = 'rgba(243, 232, 255, 0.22)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.14)';
+      ctx.lineWidth = 1.0;
       [-0.65, -0.32, 0, 0.32, 0.65].forEach(offset => {
         ctx.beginPath();
         ctx.ellipse(x, base, Math.max(4, Math.abs(offset) * curRx), curRy, 0, Math.PI, Math.PI * 2);
@@ -439,48 +439,46 @@ if (witchEraBusy()) {
 
       const sweepX = x + Math.sin(t * 0.85 + id) * curRx * 0.75;
       const shimmer = ctx.createLinearGradient(sweepX - curRx * 0.35, base - curRy, sweepX + curRx * 0.35, base);
-      shimmer.addColorStop(0, 'rgba(255, 255, 255, 0)');
-      shimmer.addColorStop(0.5, 'rgba(250, 232, 255, 0.22)');
-      shimmer.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      shimmer.addColorStop(0, 'rgba(216, 180, 254, 0)');
+      shimmer.addColorStop(0.5, 'rgba(233, 213, 255, 0.10)');
+      shimmer.addColorStop(1, 'rgba(216, 180, 254, 0)');
       ctx.fillStyle = shimmer;
       ctx.fillRect(x - curRx, base - curRy, curRx * 2, curRy);
       ctx.restore();
 
       ctx.save();
-      ctx.strokeStyle = 'rgba(192, 132, 252, 0.65)';
-      ctx.lineWidth = 4.5;
-      ctx.shadowColor = 'rgba(168, 85, 247, 0.95)';
-      ctx.shadowBlur = 16;
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.42)';
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.ellipse(x, base, curRx, curRy, 0, Math.PI, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(253, 244, 255, 0.96)';
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = 'rgba(245, 208, 254, 0.52)';
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
       ctx.ellipse(x, base, curRx, curRy, 0, Math.PI, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
       ctx.save();
-      ctx.strokeStyle = 'rgba(245, 208, 254, 0.88)';
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.45)';
       ctx.setLineDash([10, 6, 2, 6]);
       ctx.lineDashOffset = -t * 18;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.ellipse(x, base, curRx, 5.5, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.30)';
       ctx.setLineDash([4, 10]);
       ctx.lineDashOffset = t * 12;
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.ellipse(x, base, curRx * 0.86, 3.8, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < 10; i++) {
         const seed = i * 0.6180339;
         const angle = Math.PI + ((seed + t * 0.04) % 1) * Math.PI;
         const rise = (t * 0.22 + i * 0.29) % 1;
@@ -488,18 +486,12 @@ if (witchEraBusy()) {
         const drift = Math.sin(t * 2.4 + i * 1.9) * 5;
         const px = x + Math.cos(angle) * curRx * radialSpread + drift;
         const py = base + Math.sin(angle) * curRy * (0.2 + 0.76 * rise);
-        const alpha = f * Math.sin(rise * Math.PI) * 0.9;
-        const radius = (i % 3 === 0) ? 2.3 : 1.5;
+        const alpha = f * Math.sin(rise * Math.PI) * 0.42;
+        const radius = (i % 3 === 0) ? 1.8 : 1.2;
 
         ctx.save();
-        ctx.globalAlpha = alpha * 0.45;
-        ctx.fillStyle = i % 3 === 0 ? '#fde047' : '#d8b4fe';
-        ctx.beginPath();
-        ctx.arc(px, py, radius * 2.4, 0, Math.PI * 2);
-        ctx.fill();
-
         ctx.globalAlpha = alpha;
-        ctx.fillStyle = i % 3 === 0 ? '#fef9c3' : '#ffffff';
+        ctx.fillStyle = i % 3 === 0 ? '#fde047' : '#d8b4fe';
         ctx.beginPath();
         ctx.arc(px, py, radius, 0, Math.PI * 2);
         ctx.fill();
@@ -704,9 +696,9 @@ if (witchEraBusy()) {
           ctx.fill();
         });
 
-        const crownGlow = ctx.createRadialGradient(x, crownY, 1, x, crownY, 19 * sf);
-        crownGlow.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-        crownGlow.addColorStop(0.5, 'rgba(245, 208, 254, 0.45)');
+        const crownGlow = ctx.createRadialGradient(x, crownY, 1, x, crownY, 16 * sf);
+        crownGlow.addColorStop(0, 'rgba(245, 208, 254, 0.35)');
+        crownGlow.addColorStop(0.5, 'rgba(216, 180, 254, 0.18)');
         crownGlow.addColorStop(1, 'rgba(168, 85, 247, 0)');
         ctx.fillStyle = crownGlow;
         ctx.beginPath();
@@ -1053,11 +1045,11 @@ if (witchEraBusy()) {
         ctx.restore();
       }
 
-      const glowPulse = 0.88 + 0.12 * Math.sin(t * 4.5 + id * 6);
-      const auraR = (ready ? 32 : 18) * sf * glowPulse;
+      const glowPulse = 0.92 + 0.08 * Math.sin(t * 3.5 + id * 6);
+      const auraR = (ready ? 24 : 16) * sf * glowPulse;
       const lg = ctx.createRadialGradient(0, lanternY, 2, 0, lanternY, auraR);
-      lg.addColorStop(0, ready ? 'rgba(254, 249, 195, 0.95)' : 'rgba(251, 191, 36, 0.55)');
-      lg.addColorStop(0.45, ready ? 'rgba(245, 158, 11, 0.42)' : 'rgba(217, 119, 6, 0.18)');
+      lg.addColorStop(0, ready ? 'rgba(254, 249, 195, 0.42)' : 'rgba(251, 191, 36, 0.24)');
+      lg.addColorStop(0.45, ready ? 'rgba(245, 158, 11, 0.20)' : 'rgba(217, 119, 6, 0.10)');
       lg.addColorStop(1, 'rgba(245, 158, 11, 0)');
       ctx.fillStyle = lg;
       ctx.beginPath();
@@ -1180,16 +1172,16 @@ if (witchEraBusy()) {
         ctx.stroke();
         ctx.restore();
 
-        for (let i = 0; i < 8; i++) {
-          const prog = (t * 1.3 + i * 0.125 + id) % 1;
-          const swirlAngle = prog * Math.PI * 4 + i * 0.785;
-          const rDist = (1 - prog * 0.65) * 26 * sf;
+        for (let i = 0; i < 4; i++) {
+          const prog = (t * 1.1 + i * 0.25 + id) % 1;
+          const swirlAngle = prog * Math.PI * 4 + i * 1.57;
+          const rDist = (1 - prog * 0.65) * 22 * sf;
           const px = Math.cos(swirlAngle) * rDist;
           const py = lanternY + Math.sin(swirlAngle) * rDist * 0.45;
-          ctx.globalAlpha = alpha * Math.sin(prog * Math.PI) * 0.95;
+          ctx.globalAlpha = alpha * Math.sin(prog * Math.PI) * 0.48;
           ctx.fillStyle = i % 2 === 0 ? '#f0abfc' : '#fde047';
           ctx.beginPath();
-          ctx.arc(px, py, 2.1 * sf, 0, Math.PI * 2);
+          ctx.arc(px, py, 1.5 * sf, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.globalAlpha = alpha;

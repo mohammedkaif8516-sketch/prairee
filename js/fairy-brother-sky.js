@@ -126,7 +126,6 @@
 
   function drawFx(bs) {
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
     for (const p of bs.fx) {
       const k = p.life / p.max;
       const a = Math.min(1, (p.max - p.life) / 0.9, p.life / 1.4);
@@ -685,9 +684,9 @@
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sh * 1.5, -22); ctx.lineTo(sh * 1.5, 22); ctx.closePath(); ctx.fill();
       }
       ctx.restore();
-      const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 50);
-      sg.addColorStop(0, "rgba(255,251,220,0.95)"); sg.addColorStop(0.4, "rgba(253,224,71,0.45)"); sg.addColorStop(1, "rgba(253,224,71,0)");
-      ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, 50, 0, Math.PI * 2); ctx.fill();
+      const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 42);
+      sg.addColorStop(0, "rgba(254,249,195,0.45)"); sg.addColorStop(0.45, "rgba(253,224,71,0.22)"); sg.addColorStop(1, "rgba(253,224,71,0)");
+      ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, 42, 0, Math.PI * 2); ctx.fill();
 
       drawClouds(bs, w, sh, "#fff7ed", 0.5, 8);
 
@@ -714,11 +713,11 @@
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
-    // Soft golden-emerald beam from wand tip to the feathered structure
+    // Gentle golden-emerald beam from wand tip to the feathered structure
     const beam = ctx.createLinearGradient(tip.x, tip.y, tx, ty);
-    beam.addColorStop(0, "rgba(254, 240, 138, 0.72)");
-    beam.addColorStop(0.55, "rgba(110, 231, 183, 0.45)");
-    beam.addColorStop(1, "rgba(255, 255, 255, 0.12)");
+    beam.addColorStop(0, "rgba(254, 240, 138, 0.36)");
+    beam.addColorStop(0.55, "rgba(110, 231, 183, 0.22)");
+    beam.addColorStop(1, "rgba(255, 255, 255, 0.06)");
 
     ctx.strokeStyle = beam;
     ctx.lineWidth = (2.2 + Math.sin(t * 4) * 0.6) * sf;
@@ -784,19 +783,16 @@
     }
     const trace = () => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); };
     if (deadly) {
-      ctx.shadowColor = "#ef4444"; ctx.shadowBlur = 8;
       ctx.strokeStyle = "#1a0a10"; ctx.lineWidth = 5.4; trace(); ctx.stroke();
-      ctx.shadowBlur = 0;
       ctx.strokeStyle = "#b91c1c"; ctx.lineWidth = 1.6; ctx.setLineDash([3, 4]); trace(); ctx.stroke(); ctx.setLineDash([]);
-      const tipP = pts[N], pu = 4.6 + Math.sin(t * 3) * 0.8;
-      const og = ctx.createRadialGradient(tipP[0], tipP[1], 0, tipP[0], tipP[1], pu * 2.6);
-      og.addColorStop(0, "rgba(254,202,202,1)"); og.addColorStop(0.4, "rgba(239,68,68,0.85)"); og.addColorStop(1, "rgba(127,29,29,0)");
-      ctx.fillStyle = og; ctx.beginPath(); ctx.arc(tipP[0], tipP[1], pu * 2.6, 0, Math.PI * 2); ctx.fill();
+      const tipP = pts[N], pu = 4.2 + Math.sin(t * 2.5) * 0.5;
+      const og = ctx.createRadialGradient(tipP[0], tipP[1], 0, tipP[0], tipP[1], pu * 2.2);
+      og.addColorStop(0, "rgba(254,202,202,0.55)"); og.addColorStop(0.4, "rgba(239,68,68,0.35)"); og.addColorStop(1, "rgba(127,29,29,0)");
+      ctx.fillStyle = og; ctx.beginPath(); ctx.arc(tipP[0], tipP[1], pu * 2.2, 0, Math.PI * 2); ctx.fill();
     } else {
       ctx.strokeStyle = "#b45309"; ctx.lineWidth = 4; trace(); ctx.stroke();
       ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 2; trace(); ctx.stroke();
       const tipP = pts[N];
-      ctx.shadowColor = "#fde047"; ctx.shadowBlur = 12;
       ctx.fillStyle = "#fffbeb";
       drawStar4(tipP[0], tipP[1], 3.4 + Math.sin(t * 2.4) * 0.6, t * 0.8);
     }
@@ -984,7 +980,6 @@
       hg.addColorStop(0, g.glow + "99"); hg.addColorStop(1, g.glow + "00");
       ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
 
-      ctx.shadowColor = g.glow; ctx.shadowBlur = 10;
       const bg = ctx.createLinearGradient(0, -bh / 2, 0, bh / 2);
       bg.addColorStop(0, g.fill); bg.addColorStop(1, g.stroke);
       ctx.fillStyle = bg; ctx.strokeStyle = g.stroke; ctx.lineWidth = 1.4;
@@ -1032,12 +1027,12 @@
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    const aura = ctx.createRadialGradient(0, -16, 3, 0, -16, 58);
-    aura.addColorStop(0, rgba(P.glow, 0.5 * pulse));
-    aura.addColorStop(0.5, rgba(P.glow, 0.18));
+    const aura = ctx.createRadialGradient(0, -16, 3, 0, -16, 44);
+    aura.addColorStop(0, rgba(P.glow, 0.22 * pulse));
+    aura.addColorStop(0.55, rgba(P.glow, 0.08));
     aura.addColorStop(1, rgba(P.glow, 0));
     ctx.fillStyle = aura;
-    ctx.beginPath(); ctx.arc(0, -16, 58, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -16, 44, 0, Math.PI * 2); ctx.fill();
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
@@ -1247,26 +1242,22 @@
     ctx.restore();
 
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
     ctx.translate(0, -36); ctx.rotate(-0.12);
-    ctx.strokeStyle = rgba("255,240,170", 0.22 * pulse); ctx.lineWidth = 3.6;
+    ctx.strokeStyle = rgba("253,224,130", 0.14 * pulse); ctx.lineWidth = 2.4;
     ctx.beginPath(); ctx.ellipse(0, 0, 8.2, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = rgba("255,250,215", 0.95); ctx.lineWidth = 1.1;
+    ctx.strokeStyle = rgba("255,248,218", 0.55); ctx.lineWidth = 1.0;
     ctx.beginPath(); ctx.ellipse(0, 0, 8.2, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = rgba("253,224,130", 0.6); ctx.lineWidth = 0.6;
+    ctx.strokeStyle = rgba("253,224,130", 0.35); ctx.lineWidth = 0.6;
     ctx.beginPath(); ctx.ellipse(0, 0, 6.6, 1.7, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = "#fffbe0";
-    for (let i = 0; i < 3; i++) { const an = t * 0.8 + i * 2.09; drawStar4(Math.cos(an) * 8.2, Math.sin(an) * 2.2, 0.9, an); }
     ctx.restore();
 
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = "#fff7cc";
-    for (let i = 0; i < 7; i++) {
-      const mx = Math.cos(t * 0.6 + i * 0.9) * (20 + (i % 3) * 5);
-      const my = -12 + Math.sin(t * 0.8 + i * 1.7) * 22;
-      ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 2 + i);
-      drawStar4(mx, my, 0.8 + (i % 3) * 0.25, t * 0.5 + i);
+    ctx.fillStyle = "#fde68a";
+    for (let i = 0; i < 4; i++) {
+      const mx = Math.cos(t * 0.6 + i * 1.57) * (18 + (i % 2) * 4);
+      const my = -12 + Math.sin(t * 0.8 + i * 1.7) * 18;
+      ctx.globalAlpha = 0.20 + 0.15 * Math.sin(t * 2 + i);
+      drawStar4(mx, my, 0.7 + (i % 2) * 0.2, t * 0.5 + i);
     }
     ctx.restore();
 

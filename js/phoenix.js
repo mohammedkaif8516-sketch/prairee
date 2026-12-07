@@ -102,17 +102,17 @@ function updatePhoenixAndBoxes(dt) {
     ph.hitFlash = Math.max(0, ph.hitFlash - dt);
     ph.x += ph.vx * dt;
 
-    // Golden ember trail
-    if (!state.paused && Math.random() < dt * 24) {
+    // Subtle golden ember trail
+    if (!state.paused && Math.random() < dt * 7) {
       state.particles.push({
         x: ph.x - Math.sign(ph.vx) * 16 + (Math.random() - 0.5) * 8,
         y: ph.y + (Math.random() - 0.5) * 6,
-        vx: -Math.sign(ph.vx) * (10 + Math.random() * 18),
-        vy: 10 + Math.random() * 16,
-        size: 1.5 + Math.random() * 1.8,
+        vx: -Math.sign(ph.vx) * (10 + Math.random() * 14),
+        vy: 10 + Math.random() * 12,
+        size: 1.4 + Math.random() * 1.2,
         color: Math.random() < 0.6 ? '#fde047' : '#fb923c',
-        life: 0.55,
-        maxLife: 0.55
+        life: 0.45,
+        maxLife: 0.45
       });
     }
 
@@ -198,10 +198,10 @@ function drawPhoenixAndBoxes() {
     ctx.globalAlpha = fadeAlpha;
     ctx.translate(box.x, box.y + bounce);
 
-    // Golden ground glow
-    const glow = ctx.createRadialGradient(0, -10, 2, 0, -10, 24 * pulse);
-    glow.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
-    glow.addColorStop(0.55, 'rgba(245, 158, 11, 0.28)');
+    // Soft golden ground glow
+    const glow = ctx.createRadialGradient(0, -10, 2, 0, -10, 20 * pulse);
+    glow.addColorStop(0, 'rgba(254, 240, 138, 0.28)');
+    glow.addColorStop(0.55, 'rgba(245, 158, 11, 0.14)');
     glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
@@ -252,11 +252,11 @@ function drawPhoenixAndBoxes() {
   ctx.save();
   ctx.translate(ph.x, hoverY);
 
-  // Shining golden solar aura
-  const auraR = 34 + Math.sin(t * 7) * 4;
+  // Soft golden solar aura
+  const auraR = 28 + Math.sin(t * 5) * 3;
   const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, auraR);
-  aura.addColorStop(0, ph.hitFlash > 0 ? 'rgba(255,255,255,0.95)' : 'rgba(254, 249, 195, 0.85)');
-  aura.addColorStop(0.45, 'rgba(251, 191, 36, 0.38)');
+  aura.addColorStop(0, ph.hitFlash > 0 ? 'rgba(254,249,195,0.55)' : 'rgba(254, 249, 195, 0.34)');
+  aura.addColorStop(0.45, 'rgba(251, 191, 36, 0.18)');
   aura.addColorStop(1, 'rgba(245, 158, 11, 0)');
   ctx.fillStyle = aura;
   ctx.beginPath();

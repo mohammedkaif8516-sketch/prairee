@@ -210,11 +210,11 @@ function drawLarders() {
     ctx.roundRect(rx, ry, rw, rh, 7);
     ctx.fill();
 
-    // Warm lantern radial glow inside chamber
-    const glowR = Math.max(rw, rh) * (0.62 + pulse * 0.18) * warmFlicker;
+    // Gentle lantern radial glow inside chamber
+    const glowR = Math.max(rw, rh) * (0.55 + pulse * 0.12) * warmFlicker;
     const lanternGlow = ctx.createRadialGradient(w * 0.5, h * 0.34, 2, w * 0.5, h * 0.48, glowR);
-    lanternGlow.addColorStop(0, `rgba(254, 240, 138, ${0.42 + pulse * 0.28})`);
-    lanternGlow.addColorStop(0.55, `rgba(245, 158, 11, ${0.20 + pulse * 0.15})`);
+    lanternGlow.addColorStop(0, `rgba(254, 240, 138, ${0.22 + pulse * 0.14})`);
+    lanternGlow.addColorStop(0.55, `rgba(245, 158, 11, ${0.12 + pulse * 0.08})`);
     lanternGlow.addColorStop(1, "rgba(120, 53, 15, 0)");
     ctx.fillStyle = lanternGlow;
     ctx.beginPath();
@@ -313,13 +313,10 @@ function drawLarders() {
     ctx.lineTo(0, 4.5);
     ctx.stroke();
 
-    ctx.fillStyle = "#fef08a";
-    ctx.shadowColor = "#fde047";
-    ctx.shadowBlur = 6 * warmFlicker;
+    ctx.fillStyle = "#fde68a";
     ctx.beginPath();
     ctx.roundRect(-2.6, 4.5, 5.2, 5.5, 1.5);
     ctx.fill();
-    ctx.shadowBlur = 0;
 
     ctx.fillStyle = "#b45309";
     ctx.beginPath();

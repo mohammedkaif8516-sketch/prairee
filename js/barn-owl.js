@@ -250,14 +250,14 @@
       }
 
       au.timer += dt;
-      if (Math.random() < dt * 9) {
+      if (Math.random() < dt * 4) {
         if (typeof spawnParticles === "function") {
           spawnParticles(
             tx + (Math.random() - 0.5) * 26 * sf,
             ty + (Math.random() - 0.5) * 28 * sf,
-            ["#fef08a", "#6ee7b7", "#ffffff", "#d97706"],
-            2,
-            0.55
+            ["#fef08a", "#6ee7b7", "#d97706"],
+            1,
+            0.45
           );
         }
       }
@@ -638,11 +638,10 @@
     ctx.save();
     ctx.translate(owl.x, owl.y);
 
-    // Soft menacing aura
-    const auraR = (perching ? 26 : 32) * scale;
+    const auraR = (perching ? 24 : 28) * scale;
     const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, auraR);
-    aura.addColorStop(0, hit ? "rgba(255,255,255,0.65)" : "rgba(127, 29, 29, 0.3)");
-    aura.addColorStop(0.55, "rgba(59, 22, 8, 0.16)");
+    aura.addColorStop(0, hit ? "rgba(255,247,224,0.38)" : "rgba(127, 29, 29, 0.18)");
+    aura.addColorStop(0.55, "rgba(59, 22, 8, 0.10)");
     aura.addColorStop(1, "rgba(20, 8, 3, 0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
@@ -1051,13 +1050,10 @@
       ctx.arc(rx, ry, 8.5 * sf, 0, Math.PI * 2);
       ctx.stroke();
       ctx.strokeStyle = unlocking ? "#6ee7b7" : "#fb923c";
-      ctx.shadowColor = unlocking ? "#6ee7b7" : "#fb923c";
-      ctx.shadowBlur = 6;
       ctx.lineWidth = 2.2 * sf;
       ctx.beginPath();
       ctx.arc(rx, ry, 8.5 * sf, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
       ctx.stroke();
-      ctx.shadowBlur = 0;
     }
 
     ctx.restore();
@@ -1081,15 +1077,10 @@
     ctx.fillStyle = pg;
     ctx.strokeStyle = urgent ? "#f87171" : "#f59e0b";
     ctx.lineWidth = 1.25;
-    if (urgent) {
-      ctx.shadowColor = "#ef4444";
-      ctx.shadowBlur = 6 + Math.sin(owl.wingPhase * 2) * 3;
-    }
     ctx.beginPath();
     ctx.roundRect(bx - pillW / 2, by - pillH / 2, pillW, pillH, 6);
     ctx.fill();
     ctx.stroke();
-    ctx.shadowBlur = 0;
 
     ctx.font = "900 10px Nunito, sans-serif";
     ctx.textAlign = "center";

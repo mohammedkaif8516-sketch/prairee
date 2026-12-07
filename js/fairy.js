@@ -110,16 +110,16 @@ function updateFairyAndStatue(dt) {
       return sd.t < sd.dur;
     });
 
-    // Gentle ethereal stardust trail
-    if (!state.paused && Math.random() < dt * (f.entryT < 1 ? 26 : 14)) {
+    // Light ethereal stardust trail
+    if (!state.paused && Math.random() < dt * (f.entryT < 1 ? 8 : 5)) {
       f.stardust.push({
         x: f.x - f.dir * 8 + (Math.random() - 0.5) * 10,
         y: f.y + 4 + (Math.random() - 0.5) * 10,
-        vx: -f.dir * (6 + Math.random() * 14),
-        vy: 5 + Math.random() * 10,
-        r: 1.2 + Math.random() * 1.8,
+        vx: -f.dir * (6 + Math.random() * 12),
+        vy: 5 + Math.random() * 8,
+        r: 1.1 + Math.random() * 1.1,
         t: 0,
-        dur: 0.75 + Math.random() * 0.45,
+        dur: 0.65 + Math.random() * 0.35,
         gold: Math.random() < 0.35
       });
     }
@@ -207,9 +207,9 @@ function updateFairyAndStatue(dt) {
       if (Math.abs(goalX - f.x) < 18) f.dir = tx >= f.x ? 1 : -1;
 
       f.channelTimer += dt;
-      if (!state.paused && Math.random() < dt * (8 + (f.channelTimer / FAIRY_UNLOCK_SEC) * 14)) {
+      if (!state.paused && Math.random() < dt * (3 + (f.channelTimer / FAIRY_UNLOCK_SEC) * 4)) {
         const ty = layout.surfaceHeight - f.target.yOff * treeScale();
-        spawnParticles(tx + (Math.random() - 0.5) * 18, ty + (Math.random() - 0.5) * 14, ['#ffffff', '#fef08a', '#67e8f9', '#e0f2fe'], 1, 0.5);
+        spawnParticles(tx + (Math.random() - 0.5) * 18, ty + (Math.random() - 0.5) * 14, ['#fef08a', '#67e8f9', '#e0f2fe'], 1, 0.45);
       }
       if (f.channelTimer >= FAIRY_UNLOCK_SEC) {
         f.target.obj.witchLocked = false;
@@ -242,9 +242,9 @@ function updateFairyAndStatue(dt) {
     const st = state.fairyStatue;
     if (st.ascending) {
       st.ascendY -= dt * 62;
-      if (!state.paused && Math.random() < dt * 32) {
+      if (!state.paused && Math.random() < dt * 10) {
         const sx = layout.gridLeft + st.x * layout.tileW;
-        spawnParticles(sx + (Math.random() - 0.5) * 16, st.ascendY + 6, ['#ffffff', '#e0f2fe', '#fef08a', '#67e8f9'], 2, 0.7);
+        spawnParticles(sx + (Math.random() - 0.5) * 16, st.ascendY + 6, ['#e0f2fe', '#fef08a', '#67e8f9'], 1, 0.55);
       }
       if (st.ascendY < -38) {
         state.fairyStatue = null;
@@ -341,11 +341,11 @@ function drawFairyAndStatue() {
   if (isNight && state.fairyStatue && !state.fairyStatue.ascending) {
     ctx.save();
     if (moonCharged) {
-      const pulse = 0.9 + 0.1 * Math.sin(t * 4.5);
-      const mg = ctx.createRadialGradient(moon.x, moon.y, 4, moon.x, moon.y, 48 * pulse);
-      mg.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-      mg.addColorStop(0.38, 'rgba(103, 232, 249, 0.54)');
-      mg.addColorStop(0.75, 'rgba(196, 181, 253, 0.2)');
+      const pulse = 0.92 + 0.08 * Math.sin(t * 3.5);
+      const mg = ctx.createRadialGradient(moon.x, moon.y, 4, moon.x, moon.y, 42 * pulse);
+      mg.addColorStop(0, 'rgba(224, 242, 254, 0.45)');
+      mg.addColorStop(0.4, 'rgba(103, 232, 249, 0.24)');
+      mg.addColorStop(0.75, 'rgba(196, 181, 253, 0.10)');
       mg.addColorStop(1, 'rgba(103, 232, 249, 0)');
       ctx.fillStyle = mg;
       ctx.beginPath();
@@ -598,8 +598,8 @@ function drawFairyAndStatue() {
         ctx.stroke();
       }
 
-      // Falling healing sparkles (4-point stars, glowing motes, and '+' crosses)
-      const SP = 20;
+      // Soft falling healing motes
+      const SP = 10;
       for (let i = 0; i < SP; i++) {
         const u = (t * (0.42 + prog * 0.28) + i / SP + ((i * 0.37) % 1)) % 1;
         const spread = (colTop + (colBot - colTop) * u) * 0.88;
@@ -661,10 +661,8 @@ function drawFairyAndStatue() {
       ctx.beginPath(); ctx.arc(tx, ty, 20 * sf, 0, Math.PI * 2); ctx.stroke();
 
       ctx.save();
-      ctx.shadowColor = prog > 0.7 ? '#fef08a' : '#67e8f9';
-      ctx.shadowBlur = 6 * sf;
       ctx.strokeStyle = prog > 0.72 ? '#fef08a' : '#e0f2fe';
-      ctx.lineWidth = 2.8 * sf;
+      ctx.lineWidth = 2.6 * sf;
       ctx.beginPath();
       ctx.arc(tx, ty, 20 * sf, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
       ctx.stroke();
@@ -954,12 +952,12 @@ function drawWhiteFairyBody(x, y, sf, phase, casting, alpha, dir, tilt) {
     ctx.translate(-1.4 + xShift * 0.35, (upper ? -6.4 : -4.6) + yOffset);
     ctx.scale(hScale, 1);
 
-    // Purple aura halo around the wing & feather tips
+    // Soft violet tint along wing & feather tips
     const tx = upper ? -17.5 : -13.5;
     const ty = upper ? -27.5 : 17.5;
-    const wingGlow = ctx.createRadialGradient(tx * 0.65, ty * 0.65, 1, tx * 0.65, ty * 0.65, 16);
-    wingGlow.addColorStop(0, `rgba(216,180,254,${0.55 * aMul * pulse})`);
-    wingGlow.addColorStop(0.6, `rgba(168,85,247,${0.26 * aMul * pulse})`);
+    const wingGlow = ctx.createRadialGradient(tx * 0.65, ty * 0.65, 1, tx * 0.65, ty * 0.65, 14);
+    wingGlow.addColorStop(0, `rgba(216,180,254,${0.26 * aMul * pulse})`);
+    wingGlow.addColorStop(0.6, `rgba(168,85,247,${0.12 * aMul * pulse})`);
     wingGlow.addColorStop(1, "rgba(147,51,234,0)");
     ctx.fillStyle = wingGlow;
     ctx.beginPath();

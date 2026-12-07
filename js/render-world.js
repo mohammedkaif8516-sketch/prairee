@@ -64,13 +64,13 @@
         ctx.fillStyle = wg;
         ctx.fillRect(0, 0, W, layout.surfaceHeight);
 
-        for (let i = 0; i < 20; i++) {
-          const sx = (((i * 89 + state.time * (12 + (i % 4) * 4)) % (W + 40)) + (W + 40)) % (W + 40) - 20;
+        for (let i = 0; i < 10; i++) {
+          const sx = (((i * 89 + state.time * (10 + (i % 4) * 3)) % (W + 40)) + (W + 40)) % (W + 40) - 20;
           const sy = 12 + ((i * 37) % 100) / 100 * (layout.surfaceHeight - 24);
-          const tw = 0.35 + 0.65 * Math.abs(Math.sin(state.time * 3.1 + i));
-          ctx.fillStyle = i % 2 === 0 ? `rgba(232, 121, 249, ${tw * 0.75})` : `rgba(103, 232, 249, ${tw * 0.65})`;
+          const tw = 0.35 + 0.65 * Math.abs(Math.sin(state.time * 2.2 + i));
+          ctx.fillStyle = i % 2 === 0 ? `rgba(232, 121, 249, ${tw * 0.38})` : `rgba(103, 232, 249, ${tw * 0.32})`;
           ctx.beginPath();
-          ctx.arc(sx, sy, (i % 3 === 0) ? 2.0 : 1.3, 0, Math.PI * 2);
+          ctx.arc(sx, sy, (i % 3 === 0) ? 1.5 : 1.1, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -80,18 +80,18 @@
       if (sanct > 0) {
         const pg = ctx.createLinearGradient(0, 0, 0, layout.surfaceHeight);
         pg.addColorStop(0, '#16072b');
-        pg.addColorStop(0.45, '#4c1d95');
-        pg.addColorStop(0.82, '#9333ea');
-        pg.addColorStop(1, '#f0abfc');
+        pg.addColorStop(0.5, '#3b1775');
+        pg.addColorStop(0.86, '#7e22ce');
+        pg.addColorStop(1, '#c084fc');
         ctx.save();
-        ctx.globalAlpha = sanct * (state.isStorm ? 0.82 : 0.96);
+        ctx.globalAlpha = sanct * (state.isStorm ? 0.58 : 0.72);
         ctx.fillStyle = pg;
         ctx.fillRect(0, 0, W, layout.surfaceHeight);
 
         const aurGrad = ctx.createLinearGradient(0, layout.surfaceHeight * 0.1, W, layout.surfaceHeight * 0.65);
         aurGrad.addColorStop(0, 'rgba(192, 132, 252, 0)');
-        aurGrad.addColorStop(0.35, 'rgba(232, 121, 249, 0.22)');
-        aurGrad.addColorStop(0.65, 'rgba(129, 140, 248, 0.20)');
+        aurGrad.addColorStop(0.35, 'rgba(192, 132, 252, 0.11)');
+        aurGrad.addColorStop(0.65, 'rgba(129, 140, 248, 0.10)');
         aurGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
         ctx.fillStyle = aurGrad;
         ctx.beginPath();
@@ -105,6 +105,22 @@
         ctx.closePath();
         ctx.fill();
         ctx.restore();
+      }
+```[cite: 34]
+
+---
+
+### 2. Tone Down the Purple Sky Tint Over the Burrow (`render-world_2.js`)
+
+**Find:**
+```js
+      if (sanct > 0) {
+        const tg = ctx.createLinearGradient(0, 0, 0, H);
+        const sy = Math.min(1, layout.surfaceHeight / H);
+        tg.addColorStop(0, 'rgba(147, 51, 234, 0.16)');
+        tg.addColorStop(sy, 'rgba(126, 34, 206, 0.12)');
+        tg.addColorStop(1, 'rgba(88, 28, 135, 0.07)');
+        ctx.save(); ctx.globalAlpha = sanct * 0.78; ctx.fillStyle = tg; ctx.fillRect(0, 0, W, H); ctx.restore();
       }
 
       drawSkyAtmosphere(W, layout.surfaceHeight, state.isStorm || stormApproach > 0.55, state.time, nightFactor, sunsetFactor, sanct);
@@ -494,10 +510,10 @@
       if (sanct > 0) {
         const tg = ctx.createLinearGradient(0, 0, 0, H);
         const sy = Math.min(1, layout.surfaceHeight / H);
-        tg.addColorStop(0, 'rgba(147, 51, 234, 0.30)');
-        tg.addColorStop(sy, 'rgba(147, 51, 234, 0.24)');
-        tg.addColorStop(1, 'rgba(126, 34, 206, 0.13)');
-        ctx.save(); ctx.globalAlpha = sanct; ctx.fillStyle = tg; ctx.fillRect(0, 0, W, H); ctx.restore();
+        tg.addColorStop(0, 'rgba(147, 51, 234, 0.16)');
+        tg.addColorStop(sy, 'rgba(126, 34, 206, 0.12)');
+        tg.addColorStop(1, 'rgba(88, 28, 135, 0.07)');
+        ctx.save(); ctx.globalAlpha = sanct * 0.78; ctx.fillStyle = tg; ctx.fillRect(0, 0, W, H); ctx.restore();
       }
       drawTrees();
       drawSpires();
@@ -784,22 +800,15 @@
           ctx.arc(tx + w * 0.82, ty + h - 3.6, 1.1, 0, Math.PI * 2);
           ctx.fill();
 
-          // 6. Soft haloed bioluminescent spores drifting gently upward
-          for (let i = 0; i < 7; i++) {
-            const u = (t * (activeBoost ? 0.36 : 0.20) + i * 0.16 + tx * 0.03) % 1;
-            const sx = tx + 5 + ((i * 19 + 5) % 10) / 10 * (w - 10) + Math.sin(t * 2.2 + i * 1.4) * 2.4;
+          // 6. Gentle bioluminescent spores drifting upward
+          for (let i = 0; i < 4; i++) {
+            const u = (t * (activeBoost ? 0.28 : 0.16) + i * 0.25 + tx * 0.03) % 1;
+            const sx = tx + 5 + ((i * 19 + 5) % 10) / 10 * (w - 10) + Math.sin(t * 1.8 + i * 1.4) * 2.0;
             const sy = ty + h - 5 - u * (h - 11);
-            const sa = Math.sin(u * Math.PI) * (activeBoost ? 0.95 : 0.75);
-            const coreR = activeBoost ? 1.45 : 1.1;
+            const sa = Math.sin(u * Math.PI) * (activeBoost ? 0.55 : 0.42);
+            const coreR = activeBoost ? 1.2 : 1.0;
 
-            // Outer soft halo
-            ctx.fillStyle = activeBoost ? `rgba(34, 211, 238, ${sa * 0.38})` : `rgba(45, 212, 191, ${sa * 0.30})`;
-            ctx.beginPath();
-            ctx.arc(sx, sy, coreR * 2.6, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Bright core
-            ctx.fillStyle = activeBoost ? `rgba(236, 254, 255, ${sa})` : `rgba(204, 251, 241, ${sa})`;
+            ctx.fillStyle = activeBoost ? `rgba(103, 232, 249, ${sa})` : `rgba(94, 234, 212, ${sa})`;
             ctx.beginPath();
             ctx.arc(sx, sy, coreR, 0, Math.PI * 2);
             ctx.fill();

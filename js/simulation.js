@@ -2483,22 +2483,22 @@ w.phase += wdt * 2.6;
     Math.min(1, dt * 3);
   w.castGlow += ((w.casting ? 1 : 0) - w.castGlow) * Math.min(1, dt * 3.5);
 
-  // Broom trail: sparks + magic dust
-  if (!state.paused && Math.random() < dt * 22) {
+  // Broom trail: subtle magic dust
+  if (!state.paused && Math.random() < dt * 7) {
     state.particles.push({
       x: w.x - w.dir * 24,
       y: w.y + 9 + (Math.random() - 0.5) * 4,
       vx: -w.dir * (8 + Math.random() * 12),
-      vy: 8 + Math.random() * 14,
-      size: 1.4 + Math.random() * 1.6,
+      vy: 8 + Math.random() * 12,
+      size: 1.3 + Math.random() * 1.1,
       color:
         Math.random() < 0.55
           ? "#c084fc"
           : Math.random() < 0.5
             ? "#67e8f9"
             : "#fde047",
-      life: 0.7,
-      maxLife: 0.7,
+      life: 0.55,
+      maxLife: 0.55,
     });
   }
   if (w.entryT < 1 && Math.random() < dt * 14) {
@@ -3235,12 +3235,12 @@ function drawWitchBody(w, t, cast, ap) {
   ctx.moveTo(hR.x, hR.y);
   ctx.quadraticCurveTo(hR.x + 3.6, hR.y - 1.2, wtx, wty);
   ctx.stroke();
-  const wg = ctx.createRadialGradient(wtx, wty, 0, wtx, wty, 5.5);
-  wg.addColorStop(0, `rgba(251,113,133,${0.55 * pulse})`);
+  const wg = ctx.createRadialGradient(wtx, wty, 0, wtx, wty, 4.5);
+  wg.addColorStop(0, `rgba(251,113,133,${0.28 * pulse})`);
   wg.addColorStop(1, "rgba(244,63,94,0)");
   ctx.fillStyle = wg;
   ctx.beginPath();
-  ctx.arc(wtx, wty, 5.5, 0, Math.PI * 2);
+  ctx.arc(wtx, wty, 4.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#fb7185";
   ctx.beginPath();
@@ -3251,12 +3251,12 @@ function drawWitchBody(w, t, cast, ap) {
   ctx.closePath();
   ctx.fill();
 
-  // ---- 8. Hellfire orbs + swirling embers ----------------------------------
+  // ---- 8. Soft hand embers ------------------------------------------------
   [hL, hR].forEach((h, i) => {
-    const og = (4 + cast * 9 + (w.castAnim > 0 ? 4 : 0)) * (0.85 + 0.15 * Math.sin(t * 9 + i));
+    const og = (3.5 + cast * 5 + (w.castAnim > 0 ? 2 : 0)) * (0.9 + 0.1 * Math.sin(t * 6 + i));
     const hg = ctx.createRadialGradient(h.x, h.y - 2, 0.5, h.x, h.y - 2, og);
-    hg.addColorStop(0, "rgba(255,255,255,0.85)");
-    hg.addColorStop(0.4, "rgba(244,63,94,0.55)");
+    hg.addColorStop(0, "rgba(254,205,211,0.38)");
+    hg.addColorStop(0.45, "rgba(244,63,94,0.24)");
     hg.addColorStop(1, "rgba(88,28,135,0)");
     ctx.fillStyle = hg;
     ctx.beginPath();
@@ -3358,14 +3358,14 @@ function drawWitchBody(w, t, cast, ap) {
   ctx.arc(2, -9.5, 4.8, 0, Math.PI * 2);
   ctx.fill();
 
-  // Glowing slit eye + angry brow
+  // Slit eye + angry brow
   const eyeCol = cast > 0.3 ? "#fde047" : "#ef4444";
-  const eg = ctx.createRadialGradient(4.2, -10.2, 0, 4.2, -10.2, 4.2);
-  eg.addColorStop(0, cast > 0.3 ? "rgba(253,224,71,0.65)" : "rgba(239,68,68,0.6)");
+  const eg = ctx.createRadialGradient(4.2, -10.2, 0, 4.2, -10.2, 3.2);
+  eg.addColorStop(0, cast > 0.3 ? "rgba(253,224,71,0.28)" : "rgba(239,68,68,0.24)");
   eg.addColorStop(1, "rgba(239,68,68,0)");
   ctx.fillStyle = eg;
   ctx.beginPath();
-  ctx.arc(4.2, -10.2, 4.2, 0, Math.PI * 2);
+  ctx.arc(4.2, -10.2, 3.2, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = eyeCol;
   ctx.beginPath();
@@ -3850,16 +3850,16 @@ function drawWitchAndGhosts() {
     ctx.translate(w.x, w.y);
     ctx.rotate(w.tilt || 0);
 
-    // Aura glow behind the witch
-    const auraR = (32 + cast * 16) * pulse;
+    // Subtle aura behind the witch
+    const auraR = (26 + cast * 10) * pulse;
     const aura = ctx.createRadialGradient(0, -4, 3, 0, -4, auraR);
     aura.addColorStop(
       0,
       w.hitFlash > 0
-        ? "rgba(255,255,255,0.75)"
-        : `rgba(192, 132, 252, ${0.42 + cast * 0.25})`,
+        ? "rgba(245,208,254,0.36)"
+        : `rgba(192, 132, 252, ${0.20 + cast * 0.12})`,
     );
-    aura.addColorStop(0.6, "rgba(107, 33, 168, 0.16)");
+    aura.addColorStop(0.6, "rgba(107, 33, 168, 0.08)");
     aura.addColorStop(1, "rgba(59, 7, 100, 0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
@@ -3977,10 +3977,10 @@ function drawTalismans() {
         2,
         0,
         0,
-        Math.min(layout.tileW, layout.tileH) * 0.48 * pulse,
+        Math.min(layout.tileW, layout.tileH) * 0.42 * pulse,
       );
-      wardGlow.addColorStop(0, "rgba(253, 224, 71, 0.42)");
-      wardGlow.addColorStop(0.65, "rgba(245, 158, 11, 0.16)");
+      wardGlow.addColorStop(0, "rgba(253, 224, 71, 0.18)");
+      wardGlow.addColorStop(0.65, "rgba(245, 158, 11, 0.08)");
       wardGlow.addColorStop(1, "rgba(253, 224, 71, 0)");
       ctx.fillStyle = wardGlow;
       ctx.beginPath();

@@ -248,29 +248,29 @@ function drawSundialBeacon(x, base, sf, progress, alpha, id, buildAnim = 1, harv
   ctx.closePath();
   ctx.fill();
 
-  // Warm Golden Glint across the dish during Daytime
+  // Soft warm sheen across the dish during Daytime
   if (isDay && ba >= 1) {
-    const glintX = Math.sin(t * 2.1 + id * 3) * 10 * sf;
-    const glintGlow = ctx.createRadialGradient(glintX, -1 * sf, 1, glintX, -1 * sf, 11 * sf);
-    glintGlow.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-    glintGlow.addColorStop(0.45, 'rgba(253, 224, 71, 0.45)');
+    const glintX = Math.sin(t * 1.8 + id * 3) * 9 * sf;
+    const glintGlow = ctx.createRadialGradient(glintX, -1 * sf, 1, glintX, -1 * sf, 10 * sf);
+    glintGlow.addColorStop(0, 'rgba(254, 249, 195, 0.36)');
+    glintGlow.addColorStop(0.5, 'rgba(253, 224, 71, 0.18)');
     glintGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
     ctx.fillStyle = glintGlow;
     ctx.beginPath();
-    ctx.arc(glintX, -1 * sf, 11 * sf, 0, Math.PI * 2);
+    ctx.arc(glintX, -1 * sf, 10 * sf, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Translucent Rainwater Droplets splashing off the rim during Storms
+  // Soft rainwater droplets splashing off the rim during Storms
   if (isStorm && ba >= 1) {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 4; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const u = (t * 2.4 + i * 0.37 + id) % 1;
-      const rx = side * (19 + u * 9) * sf;
-      const ry = (-2 + u * u * 18 - u * 6) * sf;
-      ctx.fillStyle = `rgba(186, 230, 253, ${(1 - u) * 0.85})`;
+      const u = (t * 2.0 + i * 0.37 + id) % 1;
+      const rx = side * (19 + u * 8) * sf;
+      const ry = (-2 + u * u * 16 - u * 5) * sf;
+      ctx.fillStyle = `rgba(186, 230, 253, ${(1 - u) * 0.45})`;
       ctx.beginPath();
-      ctx.arc(rx, ry, (1.8 - u * 0.8) * sf, 0, Math.PI * 2);
+      ctx.arc(rx, ry, (1.5 - u * 0.6) * sf, 0, Math.PI * 2);
       ctx.fill();
     }
   }

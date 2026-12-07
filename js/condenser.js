@@ -304,12 +304,12 @@ function drawStarlightCondenser(x, base, sf, progress, alpha, id, buildAnim = 1,
   const wHalf = Math.max(2.2 * sf, (4.5 + Math.abs(spin) * 4.5) * diaScale);
   const hHalf = 10.5 * diaScale;
 
-  // Aura behind diamond
+  // Soft aura behind diamond
   if (active || p > 0.05 || harvestFlash > 0) {
-    const auraR = (16 + p * 12 + harvestFlash * 24) * sf;
+    const auraR = (14 + p * 8 + harvestFlash * 10) * sf;
     const aura = ctx.createRadialGradient(0, diaY, 1, 0, diaY, auraR);
-    aura.addColorStop(0, harvestFlash > 0 ? 'rgba(255, 255, 255, 0.95)' : 'rgba(103, 232, 249, 0.72)');
-    aura.addColorStop(0.5, isDome ? 'rgba(192, 132, 252, 0.35)' : 'rgba(56, 189, 248, 0.28)');
+    aura.addColorStop(0, harvestFlash > 0 ? 'rgba(224, 242, 254, 0.42)' : 'rgba(103, 232, 249, 0.28)');
+    aura.addColorStop(0.55, isDome ? 'rgba(192, 132, 252, 0.16)' : 'rgba(56, 189, 248, 0.14)');
     aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
@@ -331,9 +331,9 @@ function drawStarlightCondenser(x, base, sf, progress, alpha, id, buildAnim = 1,
   ctx.closePath();
   ctx.fill();
 
-  // Inner facet lines for crystal shimmer
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-  ctx.lineWidth = 1.0 * sf;
+  // Subtle inner facet lines
+  ctx.strokeStyle = 'rgba(224, 242, 254, 0.45)';
+  ctx.lineWidth = 0.85 * sf;
   ctx.beginPath();
   ctx.moveTo(0, diaY - hHalf);
   ctx.lineTo(spin * wHalf * 0.45, diaY);
@@ -342,14 +342,14 @@ function drawStarlightCondenser(x, base, sf, progress, alpha, id, buildAnim = 1,
   ctx.lineTo(wHalf, diaY);
   ctx.stroke();
 
-  // Harvest white flash ring
+  // Soft harvest ring
   if (harvestFlash > 0) {
     ctx.save();
-    ctx.globalAlpha = alpha * harvestFlash;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2.6 * sf;
+    ctx.globalAlpha = alpha * harvestFlash * 0.55;
+    ctx.strokeStyle = '#a5f3fc';
+    ctx.lineWidth = 1.8 * sf;
     ctx.beginPath();
-    ctx.arc(0, diaY, (12 + (1 - harvestFlash) * 28) * sf, 0, Math.PI * 2);
+    ctx.arc(0, diaY, (12 + (1 - harvestFlash) * 20) * sf, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
