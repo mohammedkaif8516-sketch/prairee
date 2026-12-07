@@ -592,7 +592,6 @@
         : layout.surfaceHeight - 14;
 
     if (av) {
-      // Brief hit-stop / linger so the wing-fold, solar embrace, or ribbon whirl lands crisply
       av.hitStopTimer = Math.max(av.hitStopTimer || 0, 0.085);
 
       av.strikeFlashes.push({
@@ -1168,14 +1167,12 @@
       const dx = tx - bird.x;
       const dist = Math.hypot(dx, baseTy - bird.y);
 
-      // Tailored graceful flight paths & brief pre-strike poise for each bird
       let aimX = tx;
       let aimY = baseTy;
       let moveSpeed = 104;
       let bobY = Math.sin(bird.glidePhase * 1.6) * 14 * dt;
 
       if (bird.type === "silver") {
-        // Alicanto: glides low along a silver-gold arc, banking into a brief poised hover right over the coyote
         const arcLift = dist > 28 ? -Math.min(18, dist * 0.14) * Math.sin(Math.min(1, dist / 180) * Math.PI) : 0;
         if (dist <= 44 && dist > 16) {
           aimY = baseTy - 7 + Math.sin(bird.glidePhase * 3.2) * 2.2;
@@ -1186,7 +1183,6 @@
         }
         bobY = Math.cos(bird.glidePhase * 1.7) * 10 * dt;
       } else if (bird.type === "gold") {
-        // Caladrius: climbs or banks in a graceful, unhurried loop toward the hawk
         const loopOffset = dist > 24 ? Math.sin(bird.glidePhase * 1.35) * Math.min(20, dist * 0.18) : 0;
         const loopLift = dist > 24 ? -Math.cos(bird.glidePhase * 1.35) * Math.min(16, dist * 0.14) : 0;
         aimX = tx + loopOffset;
@@ -1194,13 +1190,11 @@
         moveSpeed = dist <= 46 ? 76 : 96;
         bobY = Math.sin(bird.glidePhase * 1.4) * 12 * dt;
       } else if (bird.type === "diamond") {
-        // Huma: sweeps in with undulating ribbon tails, dipping smoothly toward the human target
         const dipArc = dist > 26 ? Math.sin(Math.min(1, dist / 170) * Math.PI) * 12 - 6 : 0;
         aimY = baseTy + dipArc;
         moveSpeed = dist <= 42 ? 78 : 102;
         bobY = Math.sin(bird.glidePhase * 2.1) * 15 * dt;
       } else {
-        // Mythic: steady regal glide toward owl/phoenix
         moveSpeed = 122;
       }
 
@@ -1312,139 +1306,295 @@
   }
 
   // ---------- Drawing: Comprehensive 4-Branch Magical Roost Tree ----------
-  function drawMagicalRoostTreeArt(x, baseY, width, totalH, t, allFour, showBranches) {
+  function drawMagicalRoostTreeArt(x, baseY, width, totalH, t, allFour, showBranches, roostingCount = 0) {
     const trunkTop = baseY - totalH + 16;
     const pulse = 0.88 + 0.12 * Math.sin(t * 2.4);
     const sway = Math.sin(t * 1.35) * 1.6;
+    const birdRatio = clamp(roostingCount / 4, 0, 1);
 
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    ctx.fillStyle = "rgba(10, 16, 28, 0.42)";
+    // 1. Rich twilight ground shadow & enchanted root-bed aura
+    ctx.fillStyle = "rgba(8, 14, 26, 0.48)";
     ctx.beginPath();
-    ctx.ellipse(x, baseY + 1.5, width * 0.48, 4.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, baseY + 1.8, width * 0.52, 5.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const groundAura = ctx.createRadialGradient(x, baseY - 2, 2, x, baseY - 2, width * 0.56);
-    groundAura.addColorStop(0, allFour ? "rgba(254, 240, 138, 0.36)" : "rgba(52, 211, 153, 0.28)");
-    groundAura.addColorStop(0.65, "rgba(167, 139, 250, 0.14)");
+    const groundAura = ctx.createRadialGradient(x, baseY - 2, 2, x, baseY - 2, width * 0.62);
+    groundAura.addColorStop(0, allFour ? "rgba(254, 240, 138, 0.42)" : "rgba(52, 211, 153, 0.32)");
+    groundAura.addColorStop(0.55, "rgba(167, 139, 250, 0.18)");
     groundAura.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = groundAura;
     ctx.beginPath();
-    ctx.ellipse(x, baseY - 1, width * 0.56, 11, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, baseY - 1, width * 0.62, 12, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    // 2. Celestial multi-layered ambient halo behind canopy
     const canopyCenterY = baseY - totalH * 0.62;
-    const aura = ctx.createRadialGradient(x, canopyCenterY, 6, x, canopyCenterY, width * 0.88 * pulse);
-    aura.addColorStop(0, allFour ? "rgba(254, 240, 138, 0.36)" : "rgba(110, 231, 183, 0.25)");
-    aura.addColorStop(0.5, "rgba(192, 132, 252, 0.16)");
+    const aura = ctx.createRadialGradient(x, canopyCenterY, 6, x, canopyCenterY, width * 0.94 * pulse);
+    aura.addColorStop(0, allFour ? "rgba(254, 240, 138, 0.42)" : "rgba(110, 231, 183, 0.28)");
+    aura.addColorStop(0.45, allFour ? "rgba(103, 232, 249, 0.22)" : "rgba(192, 132, 252, 0.18)");
+    aura.addColorStop(0.78, "rgba(244, 114, 182, 0.08)");
     aura.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(x, canopyCenterY, width * 0.88 * pulse, 0, Math.PI * 2);
+    ctx.arc(x, canopyCenterY, width * 0.94 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
+    // 3. Deep emerald & indigo-tinted back canopy foliage silhouette
     const backPuffs = [
-      { dx: -width * 0.26, dy: -totalH * 0.62, r: 20 },
-      { dx: width * 0.26, dy: -totalH * 0.64, r: 20 },
-      { dx: -width * 0.14, dy: -totalH * 0.84, r: 19 },
-      { dx: width * 0.14, dy: -totalH * 0.84, r: 19 },
+      { dx: -width * 0.28, dy: -totalH * 0.61, r: 21 },
+      { dx: width * 0.28, dy: -totalH * 0.63, r: 21 },
+      { dx: -width * 0.16, dy: -totalH * 0.85, r: 20 },
+      { dx: width * 0.16, dy: -totalH * 0.85, r: 20 },
+      { dx: 0, dy: -totalH * 0.93, r: 19 },
     ];
     backPuffs.forEach((bp) => {
-      ctx.fillStyle = "#064e3b";
+      ctx.fillStyle = "#04392b";
       ctx.beginPath();
       ctx.arc(x + bp.dx + sway * 0.4, baseY + bp.dy, bp.r, 0, Math.PI * 2);
       ctx.fill();
     });
 
+    // 4. Buttress Roots Gripping the Soil (4 curved spurs with dark underside shading)
+    const rootSpurs = [
+      { dir: -1, spread: 21, arch: 7.5, thick: 4.4 },
+      { dir: -1, spread: 13.5, arch: 5.5, thick: 3.4 },
+      { dir: 1, spread: 14.5, arch: 5.8, thick: 3.5 },
+      { dir: 1, spread: 21.5, arch: 7.8, thick: 4.5 },
+    ];
+    rootSpurs.forEach((rs) => {
+      const rx0 = x + rs.dir * 5;
+      const ry0 = baseY - 11;
+      const rxCtrl = x + rs.dir * (rs.spread * 0.62);
+      const ryCtrl = baseY - rs.arch;
+      const rxEnd = x + rs.dir * rs.spread;
+      const ryEnd = baseY + 0.4;
+
+      // Dark soil-grip underside shadow
+      ctx.strokeStyle = "#1c0a02";
+      ctx.lineWidth = rs.thick + 1.6;
+      ctx.beginPath();
+      ctx.moveTo(rx0, ry0 + 1.2);
+      ctx.quadraticCurveTo(rxCtrl, ryCtrl + 1.6, rxEnd, ryEnd + 0.8);
+      ctx.stroke();
+
+      // Main root spur body
+      const rGrad = ctx.createLinearGradient(rx0, ry0, rxEnd, ryEnd);
+      rGrad.addColorStop(0, "#5c280a");
+      rGrad.addColorStop(0.55, "#7c3aed".replace("#7c3aed", "#78350f"));
+      rGrad.addColorStop(1, "#3b1704");
+      ctx.strokeStyle = rGrad;
+      ctx.lineWidth = rs.thick;
+      ctx.beginPath();
+      ctx.moveTo(rx0, ry0);
+      ctx.quadraticCurveTo(rxCtrl, ryCtrl, rxEnd, ryEnd);
+      ctx.stroke();
+
+      // Warm amber highlight along top edge of root spur
+      ctx.strokeStyle = allFour ? "rgba(253, 224, 71, 0.55)" : "rgba(217, 119, 6, 0.48)";
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(rx0, ry0 - rs.thick * 0.32);
+      ctx.quadraticCurveTo(rxCtrl, ryCtrl - rs.thick * 0.32, rxEnd - rs.dir * 1.5, ryEnd - 0.6);
+      ctx.stroke();
+    });
+
+    // 5. Twisted Twin-Strand Ancient Trunk with Dark Inner Shadow Crevice
+    const leftRidge = [
+      { x: x - 11.5, y: baseY - 1 },
+      { x: x - 7.8, y: baseY - totalH * 0.25 },
+      { x: x - 4.2, y: baseY - totalH * 0.52 },
+      { x: x - 6.8, y: baseY - totalH * 0.76 },
+      { x: x - 4.4, y: trunkTop + 4 },
+    ];
+    const rightRidge = [
+      { x: x + 11.5, y: baseY - 1 },
+      { x: x + 6.4, y: baseY - totalH * 0.28 },
+      { x: x + 8.2, y: baseY - totalH * 0.54 },
+      { x: x + 4.4, y: baseY - totalH * 0.78 },
+      { x: x + 4.6, y: trunkTop + 4 },
+    ];
+
+    // Base trunk silhouette
     const trunkGrad = ctx.createLinearGradient(x - 14, baseY, x + 14, trunkTop);
-    trunkGrad.addColorStop(0, "#291003");
-    trunkGrad.addColorStop(0.35, "#5c280a");
-    trunkGrad.addColorStop(0.7, "#854d0e");
-    trunkGrad.addColorStop(1, "#451a03");
+    trunkGrad.addColorStop(0, "#240d03");
+    trunkGrad.addColorStop(0.32, "#592509");
+    trunkGrad.addColorStop(0.68, "#854d0e");
+    trunkGrad.addColorStop(1, "#3f1703");
 
     ctx.fillStyle = trunkGrad;
-    ctx.strokeStyle = allFour ? "#fde047" : "#d97706";
+    ctx.strokeStyle = allFour ? "#fde047" : "#b45309";
     ctx.lineWidth = 1.05;
     ctx.beginPath();
-    ctx.moveTo(x - 17, baseY);
-    ctx.quadraticCurveTo(x - 10, baseY - 6, x - 7.5, baseY - 18);
-    ctx.quadraticCurveTo(x - 6, baseY - totalH * 0.5, x - 5.2, trunkTop + 4);
-    ctx.lineTo(x + 5.2, trunkTop + 4);
-    ctx.quadraticCurveTo(x + 6, baseY - totalH * 0.5, x + 7.5, baseY - 18);
-    ctx.quadraticCurveTo(x + 10, baseY - 6, x + 17, baseY);
-    ctx.quadraticCurveTo(x + 6, baseY - 3, x, baseY - 1);
-    ctx.quadraticCurveTo(x - 6, baseY - 3, x - 17, baseY);
+    ctx.moveTo(leftRidge[0].x, leftRidge[0].y);
+    ctx.bezierCurveTo(
+      leftRidge[1].x,
+      leftRidge[1].y,
+      leftRidge[2].x,
+      leftRidge[2].y,
+      leftRidge[3].x,
+      leftRidge[3].y
+    );
+    ctx.lineTo(leftRidge[4].x, leftRidge[4].y);
+    ctx.lineTo(rightRidge[4].x, rightRidge[4].y);
+    ctx.lineTo(rightRidge[3].x, rightRidge[3].y);
+    ctx.bezierCurveTo(
+      rightRidge[2].x,
+      rightRidge[2].y,
+      rightRidge[1].x,
+      rightRidge[1].y,
+      rightRidge[0].x,
+      rightRidge[0].y
+    );
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(254, 240, 138, 0.26)";
-    ctx.lineWidth = 0.8;
+    // Left & right interwoven bark ridges
+    ctx.strokeStyle = "rgba(180, 83, 9, 0.75)";
+    ctx.lineWidth = 3.1;
     ctx.beginPath();
-    ctx.moveTo(x - 2.4, baseY - 6);
-    ctx.quadraticCurveTo(x - 3.6, baseY - totalH * 0.42, x - 1.8, trunkTop + 10);
-    ctx.moveTo(x + 2.2, baseY - 5);
-    ctx.quadraticCurveTo(x + 3.4, baseY - totalH * 0.45, x + 1.6, trunkTop + 12);
+    ctx.moveTo(x - 6.8, baseY - 4);
+    ctx.bezierCurveTo(x - 1.5, baseY - totalH * 0.3, x - 6.2, baseY - totalH * 0.58, x - 2.2, trunkTop + 7);
     ctx.stroke();
 
-    const knotY = baseY - totalH * 0.34;
-    const knotGlow = ctx.createRadialGradient(x, knotY, 0.5, x, knotY, 7.5 * pulse);
-    knotGlow.addColorStop(0, allFour ? "rgba(255, 255, 255, 0.95)" : "rgba(103, 232, 249, 0.85)");
-    knotGlow.addColorStop(0.55, allFour ? "rgba(253, 224, 71, 0.45)" : "rgba(52, 211, 153, 0.35)");
-    knotGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = knotGlow;
+    ctx.strokeStyle = "rgba(120, 53, 15, 0.85)";
+    ctx.lineWidth = 3.0;
     ctx.beginPath();
-    ctx.arc(x, knotY, 7.5 * pulse, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(x + 6.5, baseY - 4);
+    ctx.bezierCurveTo(x + 2.0, baseY - totalH * 0.32, x + 6.0, baseY - totalH * 0.6, x + 2.4, trunkTop + 7);
+    ctx.stroke();
 
-    ctx.fillStyle = "#10b981";
+    // Dark inner shadow crevice winding between the twin strands
+    ctx.strokeStyle = "#190801";
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.ellipse(x - 10, baseY - 1.5, 5.2, 2.4, -0.2, 0, Math.PI * 2);
-    ctx.ellipse(x + 10, baseY - 1.5, 5.2, 2.4, 0.2, 0, Math.PI * 2);
-    ctx.ellipse(x, baseY - 1.2, 4.4, 2.0, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(x - 0.5, baseY - 3);
+    ctx.bezierCurveTo(x + 3.2, baseY - totalH * 0.28, x - 3.4, baseY - totalH * 0.58, x + 0.4, trunkTop + 8);
+    ctx.stroke();
 
+    // 6. Subtle Carved Sap Vein / Glowing Heartwood Rune (brightens as more birds roost)
+    const runeIntensity = 0.28 + birdRatio * 0.62 + (allFour ? 0.1 : 0);
+    const veinAlpha = runeIntensity * (0.85 + 0.15 * Math.sin(t * 3.0));
+    const veinColor = allFour ? "#fef08a" : birdRatio >= 0.5 ? "#67e8f9" : "#34d399";
+
+    ctx.save();
+    ctx.globalAlpha = clamp(veinAlpha * 0.55, 0.15, 0.9);
+    ctx.strokeStyle = veinColor;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(x - 0.4, baseY - 6);
+    ctx.bezierCurveTo(x + 3.0, baseY - totalH * 0.28, x - 3.1, baseY - totalH * 0.56, x + 0.3, trunkTop + 14);
+    ctx.stroke();
+
+    ctx.globalAlpha = clamp(veinAlpha, 0.25, 1);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
+    ctx.moveTo(x - 0.4, baseY - 6);
+    ctx.bezierCurveTo(x + 3.0, baseY - totalH * 0.28, x - 3.1, baseY - totalH * 0.56, x + 0.3, trunkTop + 14);
+    ctx.stroke();
+
+    // Delicate glowing rune diamonds & side leaf-scrolls along the vein
+    [0.24, 0.44, 0.64].forEach((hFrac, idx) => {
+      const ry = baseY - totalH * hFrac;
+      const rx = x + (idx % 2 === 0 ? 1.1 : -1.1);
+      ctx.fillStyle = veinColor;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry - 2.4);
+      ctx.lineTo(rx + 1.8, ry);
+      ctx.lineTo(rx, ry + 2.4);
+      ctx.lineTo(rx - 1.8, ry);
+      ctx.closePath();
+      ctx.fill();
+    });
+    ctx.restore();
+
+    // Tiny clover & grass blades nestled along the root-soil line
+    const grassTufts = [
+      { gx: x - 18, tilt: -0.45, h: 4.5, col: "#10b981" },
+      { gx: x - 15.5, tilt: -0.15, h: 5.5, col: "#34d399" },
+      { gx: x - 9, tilt: -0.25, h: 4.2, col: "#059669" },
+      { gx: x + 8.5, tilt: 0.25, h: 4.4, col: "#059669" },
+      { gx: x + 15, tilt: 0.18, h: 5.6, col: "#34d399" },
+      { gx: x + 18.2, tilt: 0.48, h: 4.6, col: "#10b981" },
+    ];
+    grassTufts.forEach((gt) => {
+      ctx.strokeStyle = gt.col;
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      ctx.moveTo(gt.gx, baseY + 0.4);
+      ctx.quadraticCurveTo(
+        gt.gx + gt.tilt * 3,
+        baseY - gt.h * 0.6,
+        gt.gx + gt.tilt * 5.5,
+        baseY - gt.h
+      );
+      ctx.stroke();
+    });
+
+    // Tiny 3-leaf clover clusters by the outer roots
+    [
+      [x - 13, baseY - 0.8],
+      [x + 12.8, baseY - 0.8],
+    ].forEach(([cx, cy]) => {
+      ctx.fillStyle = "#34d399";
+      [
+        [-1.3, -0.4],
+        [1.3, -0.4],
+        [0, -1.7],
+      ].forEach(([ox, oy]) => {
+        ctx.beginPath();
+        ctx.arc(cx + ox, cy + oy, 1.15, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    });
+
+    // 7. Four sculpted roosting branches matching getFloorAnchor(0..3)
     const floorH = (totalH - 18) / 4;
     const branches = [
-      { side: -1, reach: width * 0.38, y: baseY - floorH * 0.96, leafCol: "#059669" },
-      { side: 1, reach: width * 0.38, y: baseY - floorH * 1.76, leafCol: "#10b981" },
-      { side: -1, reach: width * 0.35, y: baseY - floorH * 2.56, leafCol: "#34d399" },
-      { side: 1, reach: width * 0.35, y: baseY - floorH * 3.36, leafCol: "#10b981" },
+      { side: -1, reach: width * 0.38, y: baseY - floorH * 0.96, leafCol: "#059669", budCol: "#e2e8f0" },
+      { side: 1, reach: width * 0.38, y: baseY - floorH * 1.76, leafCol: "#10b981", budCol: "#fde047" },
+      { side: -1, reach: width * 0.35, y: baseY - floorH * 2.56, leafCol: "#34d399", budCol: "#67e8f9" },
+      { side: 1, reach: width * 0.35, y: baseY - floorH * 3.36, leafCol: "#10b981", budCol: "#fb923c" },
     ];
 
     if (showBranches) {
       branches.forEach((br, idx) => {
         const tipSway = sway * (0.45 + idx * 0.14);
-        const startX = x + br.side * 3.5;
+        const startX = x + br.side * 3.8;
         const startY = br.y + 4;
         const midX = x + br.side * (br.reach * 0.52);
         const midY = br.y - 1.5 + tipSway * 0.3;
         const endX = x + br.side * br.reach + tipSway * 0.4;
-        const endY = br.y - 4 + tipSway * 0.5;
+        const endY = br.y - 4.2 + tipSway * 0.5;
 
-        ctx.strokeStyle = "#451a03";
-        ctx.lineWidth = 5.4 - idx * 0.3;
+        ctx.strokeStyle = "#3b1503";
+        ctx.lineWidth = 5.6 - idx * 0.3;
         ctx.beginPath();
         ctx.moveTo(startX, startY);
         ctx.quadraticCurveTo(midX, midY, endX, endY);
         ctx.stroke();
 
         ctx.strokeStyle = "#92400e";
-        ctx.lineWidth = 3.4 - idx * 0.25;
+        ctx.lineWidth = 3.5 - idx * 0.25;
         ctx.beginPath();
         ctx.moveTo(startX, startY - 0.4);
         ctx.quadraticCurveTo(midX, midY - 0.5, endX, endY - 0.5);
         ctx.stroke();
 
-        ctx.strokeStyle = "rgba(253, 224, 71, 0.72)";
-        ctx.lineWidth = 1.0;
+        // Golden-emerald sap shimmer along top edge of branch
+        ctx.strokeStyle = allFour ? "rgba(254, 240, 138, 0.85)" : "rgba(253, 224, 71, 0.68)";
+        ctx.lineWidth = 1.05;
         ctx.beginPath();
         ctx.moveTo(startX + br.side, startY - 1.6);
         ctx.quadraticCurveTo(midX, midY - 1.8, endX, endY - 1.6);
         ctx.stroke();
 
+        // Secondary twig fork
         const forkX = midX + br.side * 4;
         const forkY = midY - 1;
         ctx.strokeStyle = "#78350f";
@@ -1454,21 +1604,28 @@
         ctx.lineTo(forkX + br.side * 6, forkY - 6);
         ctx.stroke();
 
+        // Multi-toned lush leaf cluster at branch tip
         const leafX = endX + br.side * 3.5;
         const leafY = endY - 1;
-        ctx.fillStyle = "#065f46";
+        ctx.fillStyle = "#064e3b";
         ctx.beginPath();
-        ctx.arc(leafX + br.side * 2, leafY + 2, 6.2, 0, Math.PI * 2);
+        ctx.arc(leafX + br.side * 2, leafY + 2, 6.4, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = br.leafCol;
         ctx.beginPath();
-        ctx.arc(leafX, leafY - 1, 6.4, 0, Math.PI * 2);
-        ctx.arc(leafX + br.side * 4.2, leafY - 3, 4.6, 0, Math.PI * 2);
+        ctx.arc(leafX, leafY - 1, 6.5, 0, Math.PI * 2);
+        ctx.arc(leafX + br.side * 4.2, leafY - 3, 4.8, 0, Math.PI * 2);
         ctx.fill();
 
+        ctx.fillStyle = "#a7f3d0";
+        ctx.beginPath();
+        ctx.arc(leafX - br.side * 1.2, leafY - 3.2, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hanging luminous lantern-blossom tinted to that branch's bird essence
         const budX = endX - br.side * 2;
-        const budY = endY + 5.5 + Math.sin(t * 2.8 + idx) * 1.1;
+        const budY = endY + 5.8 + Math.sin(t * 2.8 + idx) * 1.1;
         ctx.strokeStyle = "#fde68a";
         ctx.lineWidth = 0.85;
         ctx.beginPath();
@@ -1476,35 +1633,37 @@
         ctx.lineTo(budX, budY);
         ctx.stroke();
 
-        const budGlow = ctx.createRadialGradient(budX, budY + 1, 0.5, budX, budY + 1, 5.5);
-        budGlow.addColorStop(0, allFour ? "rgba(255, 255, 255, 0.95)" : "rgba(254, 240, 138, 0.85)");
+        const budGlow = ctx.createRadialGradient(budX, budY + 1, 0.5, budX, budY + 1, 6.2);
+        budGlow.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+        budGlow.addColorStop(0.45, br.budCol + "cc");
         budGlow.addColorStop(1, "rgba(253, 224, 71, 0)");
         ctx.fillStyle = budGlow;
         ctx.beginPath();
-        ctx.arc(budX, budY + 1, 5.5, 0, Math.PI * 2);
+        ctx.arc(budX, budY + 1, 6.2, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = allFour ? "#ffffff" : "#fde047";
+        ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.arc(budX, budY + 1, 1.8, 0, Math.PI * 2);
+        ctx.arc(budX, budY + 1, 1.7, 0, Math.PI * 2);
         ctx.fill();
       });
     }
 
+    // 8. Layered emerald, jade, turquoise & sunlit gold crown canopy
     const crownY = trunkTop - 4;
     const crownPuffs = [
-      { dx: -21, dy: 5, r: 16, c0: "#34d399", c1: "#065f46" },
-      { dx: 21, dy: 5, r: 16, c0: "#6ee7b7", c1: "#065f46" },
-      { dx: -12, dy: -6, r: 17, c0: "#a7f3d0", c1: "#059669" },
-      { dx: 12, dy: -6, r: 17, c0: "#a7f3d0", c1: "#047857" },
-      { dx: 0, dy: -11, r: 19, c0: allFour ? "#fef9c3" : "#d1fae5", c1: "#10b981" },
+      { dx: -22, dy: 5.5, r: 16.5, c0: "#34d399", c1: "#065f46" },
+      { dx: 22, dy: 5.5, r: 16.5, c0: "#6ee7b7", c1: "#065f46" },
+      { dx: -13, dy: -6, r: 17.5, c0: "#a7f3d0", c1: "#059669" },
+      { dx: 13, dy: -6, r: 17.5, c0: "#99f6e4", c1: "#047857" },
+      { dx: 0, dy: -11.5, r: 19.5, c0: allFour ? "#fef9c3" : "#d1fae5", c1: "#10b981" },
     ];
     crownPuffs.forEach((p) => {
       const px = x + p.dx + sway * 0.55;
       const py = crownY + p.dy;
       const g = ctx.createRadialGradient(px - 3, py - 4, 2, px, py, p.r);
       g.addColorStop(0, p.c0);
-      g.addColorStop(0.72, p.c1);
+      g.addColorStop(0.7, p.c1);
       g.addColorStop(1, "#064e3b");
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -1512,22 +1671,45 @@
       ctx.fill();
     });
 
-    ctx.strokeStyle = allFour ? "rgba(254, 240, 138, 0.72)" : "rgba(167, 243, 208, 0.45)";
-    ctx.lineWidth = 1.15;
+    // Canopy starlight blossoms & golden rim-light
+    const starBlossoms = [
+      { bx: -15, by: 2, col: "#fde047" },
+      { bx: 16, by: 1, col: "#67e8f9" },
+      { bx: -7, by: -12, col: "#f9a8d4" },
+      { bx: 8, by: -13, col: "#fef08a" },
+      { bx: 0, by: -4, col: "#ffffff" },
+    ];
+    starBlossoms.forEach((sb, idx) => {
+      const bx = x + sb.bx + sway * 0.55;
+      const by = crownY + sb.by;
+      const twinkle = 0.65 + 0.35 * Math.sin(t * 3.2 + idx * 1.4);
+      ctx.save();
+      ctx.globalAlpha = twinkle;
+      ctx.fillStyle = sb.col;
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    ctx.strokeStyle = allFour ? "rgba(254, 240, 138, 0.82)" : "rgba(167, 243, 208, 0.52)";
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.arc(x + sway * 0.55, crownY - 11, 18.5, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.arc(x + sway * 0.55, crownY - 11.5, 19, Math.PI * 1.15, Math.PI * 1.85);
     ctx.stroke();
 
-    for (let i = 0; i < 8; i++) {
-      const a = t * 1.15 + i * 0.785;
-      const mx = x + Math.cos(a) * (width * 0.38);
-      const my = baseY - totalH * 0.56 + Math.sin(a * 1.35 + i) * (totalH * 0.34);
+    // 9. Orbiting firefly, prism & starlight spores around the branches
+    const sporeCols = ["#fef08a", "#c4b5fd", "#67e8f9", "#f9a8d4"];
+    for (let i = 0; i < 10; i++) {
+      const a = t * 1.1 + i * 0.628;
+      const mx = x + Math.cos(a) * (width * 0.41);
+      const my = baseY - totalH * 0.56 + Math.sin(a * 1.35 + i) * (totalH * 0.36);
       const alpha = 0.45 + 0.55 * Math.sin(t * 3.4 + i * 1.7);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = i % 2 === 0 ? "#fef08a" : "#c4b5fd";
+      ctx.fillStyle = sporeCols[i % sporeCols.length];
       ctx.beginPath();
-      ctx.arc(mx, my, i % 3 === 0 ? 1.9 : 1.35, 0, Math.PI * 2);
+      ctx.arc(mx, my, i % 3 === 0 ? 2.0 : 1.35, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1553,7 +1735,7 @@
           const px = layout.gridLeft + (col + 0.5) * layout.tileW;
           ctx.save();
           ctx.globalAlpha = valid ? 0.55 : 0.22;
-          drawMagicalRoostTreeArt(px, layout.surfaceHeight - 2, 82, 92, t, false, false);
+          drawMagicalRoostTreeArt(px, layout.surfaceHeight - 2, 82, 92, t, false, false, 0);
           ctx.restore();
         }
       }
@@ -1561,6 +1743,9 @@
     }
 
     const allFour = hasAllFourBirds();
+    const roostingCount = Array.isArray(av.birds)
+      ? av.birds.filter((b) => b && b.status === "roosting").length
+      : 0;
     const rb = getRoostBounds();
     const { x, baseY, totalH, width } = rb;
     const top = baseY - totalH;
@@ -1578,7 +1763,7 @@
       ctx.setLineDash([]);
     }
 
-    drawMagicalRoostTreeArt(x, baseY, width, totalH, t, allFour, true);
+    drawMagicalRoostTreeArt(x, baseY, width, totalH, t, allFour, true, roostingCount);
     ctx.restore();
   }
 
@@ -2423,7 +2608,6 @@
           ctx.fill();
           ctx.stroke();
 
-          // Crescent slash arc
           ctx.strokeStyle = "#ffffff";
           ctx.lineWidth = 1.5;
           ctx.beginPath();
@@ -2432,7 +2616,6 @@
           ctx.restore();
         });
 
-        // Expanding shockwave ring
         ctx.globalAlpha = (1 - p) * 0.75;
         ctx.strokeStyle = "#fde047";
         ctx.lineWidth = 2.2 * (1 - p);
@@ -2453,7 +2636,6 @@
         ctx.arc(0, 0, 28 * (0.6 + env * 0.5), 0, Math.PI * 2);
         ctx.fill();
 
-        // Solar flare rays
         ctx.globalAlpha = env * 0.75;
         ctx.strokeStyle = "#fde047";
         ctx.lineWidth = 1.2;
@@ -2467,7 +2649,6 @@
           ctx.stroke();
         }
 
-        // Broad ivory-gold wings arcing inward
         [-1, 1].forEach((side) => {
           const tipX = side * (span * (0.45 + embrace * 0.55));
           const tipY = -6 * embrace + Math.sin(p * Math.PI) * 3;
@@ -2502,7 +2683,6 @@
         ctx.arc(0, 0, 26 * tighten, 0, Math.PI * 2);
         ctx.fill();
 
-        // Swirling jewel ribbon loops
         for (let k = 0; k < 3; k++) {
           ctx.strokeStyle = whirlCols[(k + Math.floor(p * 4)) % whirlCols.length];
           ctx.lineWidth = 1.8 - k * 0.3;
@@ -2520,7 +2700,6 @@
           ctx.stroke();
         }
 
-        // Sweeping jewel wing arcs
         [-1, 1].forEach((side) => {
           const wx = side * 19 * tighten;
           const wy = -5 * tighten + Math.cos(p * Math.PI * 2) * 3;
