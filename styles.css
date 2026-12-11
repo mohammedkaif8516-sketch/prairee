@@ -756,7 +756,53 @@
   max-height: 36dvh;
   overflow-y: auto;
 }
-
 #objectives-card:focus-within #objectives-list {
   display: block;
+}
+
+/* Compact mobile tutorial banner */
+@media (max-width: 768px) {
+  #tutorial-banner {
+    bottom: 5px !important;
+    width: calc(100% - 14px) !important;
+    max-width: 380px;
+    padding: 6px 9px !important;
+    border-radius: 11px !important;
+    background: rgba(20, 16, 13, 0.9) !important;
+    max-height: 22dvh;
+    overflow-y: auto;
+  }
+
+  #tutorial-banner > div:first-child {
+    margin-bottom: 2px !important;
+    gap: 4px !important;
+  }
+
+  #tut-step-badge {
+    font-size: 9.5px !important;
+  }
+
+  #tutorial-banner .game-btn {
+    min-height: 22px !important;
+    padding: 2px 8px !important;
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+  }
+
+  #tut-title {
+    font-family: 'Nunito', sans-serif !important;
+    font-size: 11.5px !important;
+    line-height: 1.2 !important;
+    margin-bottom: 2px !important;
+  }
+
+  #tut-desc {
+    font-size: 10px !important;
+    line-height: 1.25 !important;
+  }
+
+  /* Hide desktop "(key C)" Codex tip on mobile */
+  #tutorial-banner > div:last-child {
+    display: none !important;
+  }
 }
