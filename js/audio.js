@@ -444,5 +444,30 @@
       if (!ac) return;
       tone(ac, { type: "sawtooth", f0: 360, f1: 120, start: 0, dur: 0.24, gain: 0.05 });
     },
+    playCrownDiamond() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sine", f0: 880, f1: 1318.5, start: 0, dur: 0.16, gain: 0.05 });
+      tone(ac, { type: "triangle", f0: 1760, start: 0.08, dur: 0.24, gain: 0.04 });
+    },
+    playMercyFeather() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sine", f0: 523.25, start: 0, dur: 0.18, gain: 0.045 });
+      tone(ac, { type: "sine", f0: 659.25, start: 0.07, dur: 0.2, gain: 0.045 });
+      tone(ac, { type: "sine", f0: 783.99, start: 0.14, dur: 0.26, gain: 0.04 });
+    },
+    playRoyalWard() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "triangle", f0: 587.33, f1: 880, start: 0, dur: 0.18, gain: 0.05 });
+      tone(ac, { type: "sine", f0: 1174.66, start: 0.08, dur: 0.22, gain: 0.04 });
+    },
+    playZharFlare() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sawtooth", f0: 420, f1: 160, start: 0, dur: 0.2, gain: 0.055 });
+      tone(ac, { type: "triangle", f0: 660, f1: 310, start: 0.05, dur: 0.18, gain: 0.045 });
+    },
   });
 })();

@@ -1804,12 +1804,13 @@ const CODEX = [
         <li>Goes offline if flooded (unless built on <b>🪵 Ancient Roots</b>).</li></ul>`,
   ],
   [
-    "🪶 Passive Roost Auras (Mythical Birds)",
-    `<p>Whenever a hatched Mythical Bird is perched on the planted <b>Roost Tree</b>, it radiates a colony-wide passive aura (pauses while hunting or if the tree is removed):</p>
-        <ul><li><b>🥈 Alicanto — Gilded Eye:</b> +20% Gold (min +1🪙) from predator alarms, Golden Phoenix boxes, and Amber Veins.</li>
-        <li><b>🥇 Caladrius — Healing Gaze:</b> extends sick-pup survival from <b>13s → 18s</b> and speeds up Hospital healing by <b>+15%</b>.</li>
-        <li><b>💎 Huma — Royal Banner:</b> cuts Town Map mound founding cost by <b>30%</b> (10🌾 → 7🌾) and boosts passive Town growth by <b>+25%</b>.</li>
-        <li><b>🔥 Zhar-ptitsa — Ember Resonance:</b> slows Magical Tree &amp; Spire energy drain by <b>20%</b> and boosts Purple Dome recharge by <b>+25%</b>.</li></ul>`,
+    "🪶 Passive Roost Auras & Crown of the Roost",
+    `<p>Whenever a hatched Mythical Bird is perched on the planted <b>Roost Tree</b>, it provides an endgame passive perk (pauses while flying or if the tree is removed):</p>
+        <ul><li><b>🥈 Alicanto — Gilded Retriever:</b> swoops to auto-collect expiring Phoenix Gold Boxes, Star-Shards, Winter Gifts, and Halloween Treats (skipping Tricks) right before they fade.</li>
+        <li><b>🥇 Caladrius — Mercy Feather:</b> sends a healing feather every <b>20s</b> to cure 1 sick pup for free (0🌾), flies over a petrified <b>Stone Fairy Statue</b> to Moon-charge her by <b>+50% even without the Moon</b>, and cuts Moon-charging costs by <b>25%</b> (3💎·15🪙·225🌾).</li>
+        <li><b>💎 Huma — Bountiful Wind &amp; Royal Ward:</b> extends Gilded Larder safe time (<b>75s → 120s</b>), trims Coterie Hearth cooldown (<b>45s → 30s</b>), and permanently binds up to <b>2 random surface buildings</b> against Witch-locks.</li>
+        <li><b>🔥 Zhar-ptitsa — Everflame Core:</b> gently regenerates unlocked Magical Trees &amp; Lookout Spire (<b>+0.4%/s</b>) and scares away 1 surface Black-Footed Ferret every <b>90s</b>.</li>
+        <li><b>👑 Crown of the Roost (All 4 Perched):</b> distills <b>+1💎 every 60s</b> directly from the carved trunk heartwood bezel.</li></ul>`,
   ],
   [
     "🌅 Equinox Bridge (Sun-Dial + Condenser)",

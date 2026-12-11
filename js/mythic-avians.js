@@ -198,8 +198,11 @@
       if (!b) return;
       b.wrapJob = null;
       b.hitAnim = null;
+      b.relocateFlight = null;
+      b.statueBlessing = null;
       b.targetObj = null;
       b.status = "roosting";
+      if (state.fairyStatue) state.fairyStatue.caladriusChanneling = false;
       b.ascendTimer = 1.8;
       b.wingSpread = 1;
       b.dir = layout.gridLeft + (idleTile.c + 0.5) * layout.tileW >= b.x ? 1 : -1;
@@ -235,11 +238,11 @@
     });
   }
 
-  function getRoostBounds() {
+  function getRoostBounds(ignoreDrag = false) {
     const av = ensureAvianState();
     const planted = isRoostTreePlanted(av);
     const col = planted ? clamp(av.roostCol, 0, COLS - 1) : 2;
-    const draggingPx = av && av.roostDrag ? av.roostDrag.px : null;
+    const draggingPx = !ignoreDrag && av && av.roostDrag ? av.roostDrag.px : null;
     const x =
       typeof draggingPx === "number"
         ? draggingPx
@@ -295,7 +298,7 @@
         underground: true,
       };
     }
-    const rb = getRoostBounds();
+    const rb = getRoostBounds(true);
     const branchOffsets = [
       { dx: -rb.width * 0.29, dy: rb.floorH * 0.96 },
       { dx: rb.width * 0.29, dy: rb.floorH * 1.76 },
@@ -789,7 +792,10 @@
         b.trail = [];
         b.fusionZ = 0;
         b.hitAnim = null;
+        b.relocateFlight = null;
+        b.statueBlessing = null;
       });
+      if (state.fairyStatue) state.fairyStatue.caladriusChanneling = false;
       if (typeof toast === "function") {
         toast("✨ All 4 Mythical Birds are converging to fuse into one colossal bird!", 4000);
       }
@@ -970,6 +976,286 @@
         : bird.type === "diamond"
           ? anchor.y - 2.2
           : anchor.y + 1.4;
+
+      // Smooth curved arc-flight when the Roost Tree is dragged to a new column
+      if (bird.relocateFlight && treePlanted) {
+        const rf = bird.relocateFlight;
+        bird.status = "relocating";
+        if (rf.delay > 0) {
+          rf.delay = Math.max(0, rf.delay - dt);
+          bird.wingSpread = damp(bird.wingSpread ?? 0, 0.88, 10, dt);
+          bird.wingPhase += dt * 10.5;
+          bird.dir = anchor.x >= bird.x ? 1 : -1;
+          bird.y = damp(bird.y, rf.startY - 4, 8, dt);
+          return;
+        }
+        rf.t += dt;
+        const u = clamp(rf.t / Math.max(0.2, rf.dur), 0, 1);
+        const ease = u * u * (3 - 2 * u);
+        const prevX = bird.x;
+        const prevY = bird.y;
+        const nx = lerp(rf.startX, anchor.x, ease);
+        const ny = lerp(rf.startY, restY, ease) - Math.sin(u * Math.PI) * rf.arcH;
+
+        bird.x = nx;
+        bird.y = ny;
+        if (Math.abs(nx - prevX) > 0.25) bird.dir = nx >= prevX ? 1 : -1;
+        const vyEst = (ny - prevY) / Math.max(0.008, dt);
+        bird.tilt = damp(bird.tilt || 0, clamp(vyEst / 160, -0.34, 0.34), 9, dt);
+
+        // Flare wings & speed up braking beats just before landing
+        const landingPhase = u > 0.72 ? (u - 0.72) / 0.28 : 0;
+        bird.wingSpread = lerp(1.12, bird.type === "diamond" ? 0.55 : 0.22, landingPhase);
+        bird.wingPhase += dt * (landingPhase > 0 ? 11.8 : 8.6);
+        recordBirdTrail(bird, 14);
+
+        if (Math.random() < dt * 4.5) {
+          const spec = EGG_SPECS[bird.type] || EGG_SPECS.silver;
+          pushMote(
+            av,
+            bird.x - bird.dir * 8,
+            bird.y + 2,
+            -bird.dir * 12,
+            8 + Math.random() * 6,
+            spec.glow,
+            1.7,
+            0.65,
+            "feather"
+          );
+        }
+
+        if (u >= 1) {
+          bird.relocateFlight = null;
+          bird.status = "roosting";
+          bird.x = anchor.x;
+          bird.y = restY;
+          bird.tilt = 0;
+          const spec = EGG_SPECS[bird.type] || EGG_SPECS.silver;
+          for (let i = 0; i < 4; i++) {
+            pushMote(
+              av,
+              anchor.x + (Math.random() - 0.5) * 10,
+              restY + 4,
+              (Math.random() - 0.5) * 18,
+              -8 - Math.random() * 10,
+              spec.accent,
+              1.4,
+              0.45,
+              "feather"
+            );
+          }
+        }
+        return;
+      }
+
+      // Gently flutter in place while the player is actively dragging the Roost Tree
+      if (av.roostDrag && treePlanted && bird.status === "roosting") {
+        bird.wingSpread = damp(bird.wingSpread ?? 0, 0.72, 7, dt);
+        bird.wingPhase += dt * 7.8;
+        bird.y = damp(bird.y, restY - 5 + Math.sin(av.clock * 5 + bird.floor) * 2.5, 6, dt);
+        return;
+      }
+
+      // Caladrius (Gold Bird): fly over Stone Fairy Statue & Moon-charge her by +50% even without Moon
+      if (bird.type === "gold" && treePlanted && !bird.wrapJob && !av.roostDrag) {
+        const st = state.fairyStatue;
+        const needsBlessing = !!(
+          st &&
+          !st.ascending &&
+          (st.healProgress || 0) < 99.9 &&
+          (st.caladriusGain || 0) < 50
+        );
+
+        if (needsBlessing && !bird.statueBlessing && bird.status === "roosting") {
+          const sx =
+            state.fairyStatueDrag && state.fairyStatueDrag.statue === st
+              ? state.fairyStatueDrag.px
+              : layout.gridLeft + st.x * layout.tileW;
+          const dist = Math.hypot(sx - bird.x, layout.surfaceHeight - 58 - bird.y);
+          bird.statueBlessing = {
+            phase: "approach",
+            t: 0,
+            dur: clamp(0.85 + dist / 240, 0.9, 1.75),
+            startX: bird.x,
+            startY: bird.y,
+            arcH: 26 + Math.min(22, dist * 0.07),
+            feathers: [],
+          };
+          bird.status = "blessing_statue";
+          bird.trail = [];
+          if (typeof addPopup === "function") {
+            addPopup("🥇 Caladrius flies to moon-charge the Stone Statue!", bird.x, bird.y - 16, "#fef3c7");
+          }
+        }
+
+        if (bird.statueBlessing) {
+          const bl = bird.statueBlessing;
+          const sf = typeof treeScale === "function" ? treeScale() : 1;
+
+          // Step falling ritual feathers
+          bl.feathers = (bl.feathers || []).filter((f) => {
+            f.age += dt;
+            f.x += (f.vx + Math.sin(av.clock * 4 + f.seed) * 10) * dt;
+            f.y += f.vy * dt;
+            f.rot += f.vrot * dt;
+            return f.age < f.dur;
+          });
+
+          const statueAlive = !!(st && !st.ascending);
+          const sx = statueAlive
+            ? state.fairyStatueDrag && state.fairyStatueDrag.statue === st
+              ? state.fairyStatueDrag.px
+              : layout.gridLeft + st.x * layout.tileW
+            : bird.x;
+          const hoverY = Math.max(28, layout.surfaceHeight - 58 * sf);
+
+          if (bl.phase === "approach") {
+            if (!statueAlive || (st.caladriusGain || 0) >= 50 || (st.healProgress || 0) >= 99.9) {
+              bl.phase = "return";
+              bl.t = 0;
+              bl.startX = bird.x;
+              bl.startY = bird.y;
+              bl.dur = clamp(0.8 + Math.hypot(anchor.x - bird.x, restY - bird.y) / 230, 0.85, 1.6);
+            } else {
+              bl.t += dt;
+              const u = clamp(bl.t / Math.max(0.2, bl.dur), 0, 1);
+              const ease = u * u * (3 - 2 * u);
+              const prevX = bird.x;
+              const prevY = bird.y;
+              bird.x = lerp(bl.startX, sx, ease);
+              bird.y = lerp(bl.startY, hoverY, ease) - Math.sin(u * Math.PI) * bl.arcH;
+              if (Math.abs(bird.x - prevX) > 0.25) bird.dir = bird.x >= prevX ? 1 : -1;
+              bird.tilt = damp(bird.tilt || 0, clamp(((bird.y - prevY) / Math.max(0.01, dt)) / 170, -0.3, 0.3), 8, dt);
+              bird.wingSpread = damp(bird.wingSpread ?? 0, 1.15, 7, dt);
+              bird.wingPhase += dt * 8.6;
+              recordBirdTrail(bird, 14);
+
+              if (u >= 1) {
+                bl.phase = "channel";
+                bl.t = 0;
+                st.caladriusChanneling = true;
+                if (typeof sfx !== "undefined" && (sfx.playMercyFeather || sfx.playMoonCharge || sfx.playSanctuaryStart)) {
+                  (sfx.playMercyFeather || sfx.playMoonCharge || sfx.playSanctuaryStart)();
+                }
+              }
+            }
+            return;
+          }
+
+          if (bl.phase === "channel") {
+            if (!statueAlive || (st.caladriusGain || 0) >= 50 || (st.healProgress || 0) >= 99.9) {
+              if (st) st.caladriusChanneling = false;
+              bl.phase = "return";
+              bl.t = 0;
+              bl.startX = bird.x;
+              bl.startY = bird.y;
+              bl.dur = clamp(0.85 + Math.hypot(anchor.x - bird.x, restY - bird.y) / 230, 0.9, 1.65);
+              return;
+            }
+
+            st.caladriusChanneling = true;
+            bl.t += dt;
+
+            // Smooth figure-eight hover above the Stone Statue
+            const goalX = sx + Math.sin(bl.t * 1.9) * 11 * sf;
+            const goalY = hoverY + Math.cos(bl.t * 3.1) * 3.2 * sf;
+            const prevX = bird.x;
+            bird.x = damp(bird.x, goalX, 6.5, dt);
+            bird.y = damp(bird.y, goalY, 6.5, dt);
+            if (Math.abs(bird.x - prevX) > 0.12) bird.dir = bird.x >= prevX ? 1 : -1;
+            bird.tilt = damp(bird.tilt || 0, Math.sin(bl.t * 1.9) * 0.08, 7, dt);
+            bird.wingSpread = damp(bird.wingSpread ?? 0, 1.2, 6, dt);
+            bird.wingPhase += dt * 5.8;
+
+            // Infuse +50% over 4.5s (even without Moon)
+            const remBudget = Math.max(0, 50 - (st.caladriusGain || 0));
+            const remTotal = Math.max(0, 100 - (st.healProgress || 0));
+            const step = Math.min(remBudget, remTotal, dt * (50 / 4.5));
+            st.caladriusGain = (st.caladriusGain || 0) + step;
+            st.healProgress = Math.min(100, (st.healProgress || 0) + step);
+
+            // Spawn fine drifting ivory-gold quill feathers onto the statue
+            if (Math.random() < dt * 4.5 && bl.feathers.length < 12) {
+              bl.feathers.push({
+                x: bird.x + (Math.random() - 0.5) * 20 * sf,
+                y: bird.y + 4 * sf,
+                vx: (sx - bird.x) * 0.35 + (Math.random() - 0.5) * 8,
+                vy: 15 + Math.random() * 10,
+                rot: (Math.random() - 0.5) * 0.8,
+                vrot: (Math.random() - 0.5) * 1.6,
+                seed: Math.random() * 6,
+                age: 0,
+                dur: 1.55,
+              });
+            }
+
+            if (st.caladriusGain >= 49.95 || st.healProgress >= 99.9) {
+              st.caladriusGain = Math.min(50, Math.round(st.caladriusGain));
+              st.caladriusChanneling = false;
+              for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * Math.PI * 2;
+                pushMote(
+                  av,
+                  sx + Math.cos(a) * 10,
+                  layout.surfaceHeight - 24 * sf,
+                  Math.cos(a) * 24,
+                  Math.sin(a) * 14 - 16,
+                  i % 2 === 0 ? "#fef3c7" : "#7dd3fc",
+                  2.0,
+                  0.75,
+                  "feather"
+                );
+              }
+              if (typeof sfx !== "undefined" && (sfx.playCrownDiamond || sfx.playMercyFeather || sfx.playMilestone)) {
+                (sfx.playCrownDiamond || sfx.playMercyFeather || sfx.playMilestone)();
+              }
+              if (typeof addPopup === "function") {
+                addPopup(
+                  st.healProgress >= 99.9
+                    ? "🥇 Caladrius restored Stone Statue to 100%!"
+                    : "🥇 Caladrius Moon-Charged Statue +50%!",
+                  sx,
+                  layout.surfaceHeight - 54 * sf,
+                  "#fef3c7"
+                );
+              }
+              if (typeof updateHUD === "function") updateHUD();
+
+              bl.phase = "return";
+              bl.t = 0;
+              bl.startX = bird.x;
+              bl.startY = bird.y;
+              bl.dur = clamp(0.85 + Math.hypot(anchor.x - bird.x, restY - bird.y) / 230, 0.9, 1.65);
+            }
+            return;
+          }
+
+          if (bl.phase === "return") {
+            bl.t += dt;
+            const u = clamp(bl.t / Math.max(0.2, bl.dur), 0, 1);
+            const ease = u * u * (3 - 2 * u);
+            const prevX = bird.x;
+            const prevY = bird.y;
+            bird.x = lerp(bl.startX, anchor.x, ease);
+            bird.y = lerp(bl.startY, restY, ease) - Math.sin(u * Math.PI) * 24;
+            if (Math.abs(bird.x - prevX) > 0.25) bird.dir = bird.x >= prevX ? 1 : -1;
+            bird.tilt = damp(bird.tilt || 0, clamp(((bird.y - prevY) / Math.max(0.01, dt)) / 170, -0.3, 0.3), 8, dt);
+            const landing = u > 0.72 ? (u - 0.72) / 0.28 : 0;
+            bird.wingSpread = lerp(1.08, 0.14, landing);
+            bird.wingPhase += dt * (landing > 0 ? 11.2 : 8.4);
+            recordBirdTrail(bird, 12);
+
+            if (u >= 1) {
+              bird.statueBlessing = null;
+              bird.status = "roosting";
+              bird.x = anchor.x;
+              bird.y = restY;
+              bird.tilt = 0;
+            }
+            return;
+          }
+        }
+      }
 
       if (!treePlanted || !allAttackingUnavailable) {
         bird.wrapJob = null;
@@ -3195,9 +3481,157 @@
       });
     }
 
+    drawCaladriusStatueBlessing(av);
     drawBirdHitAnimations(av);
     drawStrikeFlashes(av);
     drawRoostBranchHover(av);
+  }
+
+  function drawCaladriusStatueBlessing(av) {
+    if (!av || !state || !state.fairyStatue || state.fairyStatue.ascending) return;
+    const cal = Array.isArray(av.birds) ? av.birds.find((b) => b && b.type === "gold" && b.statueBlessing) : null;
+    if (!cal || !cal.statueBlessing) return;
+
+    const bl = cal.statueBlessing;
+    const st = state.fairyStatue;
+    const sf = typeof treeScale === "function" ? treeScale() : 1;
+    const sx =
+      state.fairyStatueDrag && state.fairyStatueDrag.statue === st
+        ? state.fairyStatueDrag.px
+        : layout.gridLeft + st.x * layout.tileW;
+    const base = layout.surfaceHeight - 2;
+    const statueMidY = base - 22 * sf;
+    const crestY = base - 42 * sf;
+    const t = av.clock || 0;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Detailed drifting quill feathers (drawn across channel & return fade-out)
+    (bl.feathers || []).forEach((f) => {
+      const p = clamp(f.age / f.dur, 0, 1);
+      const a = Math.sin(p * Math.PI) * 0.92;
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.rot);
+      ctx.fillStyle = "#fffbeb";
+      ctx.beginPath();
+      ctx.moveTo(-4.8, 0);
+      ctx.quadraticCurveTo(0, -2.5, 4.8, 0);
+      ctx.quadraticCurveTo(0, 2.5, -4.8, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#d97706";
+      ctx.lineWidth = 0.65;
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 1.8, 0);
+        ctx.lineTo(i * 1.8 + 1.2, -1.7);
+        ctx.moveTo(i * 1.8, 0);
+        ctx.lineTo(i * 1.8 + 1.2, 1.7);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#78350f";
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(-5.6, 0);
+      ctx.lineTo(4.4, 0);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    if (bl.phase !== "channel") {
+      ctx.restore();
+      return;
+    }
+
+    const prog = clamp((st.caladriusGain || 0) / 50, 0, 1);
+
+    // 1. Fine twin silver-gold filaments curving from Caladrius's wings down to the statue halo
+    [-1, 1].forEach((side) => {
+      const wx = cal.x + side * 12 * sf;
+      const wy = cal.y + 2 * sf;
+      const cx = (wx + sx) * 0.5 + side * 8 * sf;
+      const cy = (wy + statueMidY) * 0.5;
+
+      ctx.strokeStyle = side < 0 ? "rgba(254, 243, 199, 0.72)" : "rgba(125, 211, 252, 0.72)";
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      ctx.moveTo(wx, wy);
+      ctx.quadraticCurveTo(cx, cy, sx + side * 4 * sf, base - 34 * sf);
+      ctx.stroke();
+
+      // Tiny travelling lunar dew bead along each filament
+      const u = (t * 0.9 + (side < 0 ? 0 : 0.5)) % 1;
+      const iu = 1 - u;
+      const bx = iu * iu * wx + 2 * iu * u * cx + u * u * (sx + side * 4 * sf);
+      const by = iu * iu * wy + 2 * iu * u * cy + u * u * (base - 34 * sf);
+      ctx.fillStyle = side < 0 ? "#fde68a" : "#bae6fd";
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 2. Thin etched lunar orbit ring around the statue with 4 tiny moon-phase beads
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.45)";
+    ctx.lineWidth = 1.0;
+    ctx.setLineDash([3, 4]);
+    ctx.lineDashOffset = -t * 14;
+    ctx.beginPath();
+    ctx.ellipse(sx, statueMidY, 21 * sf, 6.2 * sf, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (let i = 0; i < 4; i++) {
+      const ang = t * 1.6 + (i * Math.PI) / 2;
+      const px = sx + Math.cos(ang) * 21 * sf;
+      const py = statueMidY + Math.sin(ang) * 6.2 * sf;
+      ctx.fillStyle = i % 2 === 0 ? "#fef3c7" : "#7dd3fc";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.arc(px, py, 2.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 3. Sculpted matte silver-gold Crescent Moon Crest & thin +50% progress arc
+    ctx.save();
+    ctx.translate(sx, crestY);
+
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.6)";
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.2 * sf, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#7dd3fc";
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.2 * sf, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+    ctx.stroke();
+
+    // Detailed metallic crescent silhouette (no bright washout)
+    ctx.fillStyle = "#fef3c7";
+    ctx.strokeStyle = "#b45309";
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.2 * sf, 0.35, Math.PI * 2 - 0.35, false);
+    ctx.arc(2.3 * sf, -0.5 * sf, 4.1 * sf, Math.PI * 2 - 0.55, 0.55, true);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Small engraved dot beside crescent horns
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(3.0 * sf, -0.5 * sf, 1.2 * sf, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    ctx.restore();
   }
 
   function drawRoostBranchHover(av) {
@@ -3398,6 +3832,8 @@
         b.phoenixCd = typeof b.phoenixCd === "number" ? b.phoenixCd : 0;
         b.wrapJob = null;
         b.hitAnim = null;
+        b.relocateFlight = null;
+        b.statueBlessing = null;
         b.trail = [];
         b.tilt = 0;
         b.glidePhase = Math.random() * Math.PI * 2;
@@ -3618,9 +4054,14 @@
 
     const aura = bird && typeof getRoostAuraInfo === "function" ? getRoostAuraInfo(bird.type) : null;
     const auraOn = bird && typeof isRoostAuraActive === "function" && isRoostAuraActive(bird.type);
-    const auraHtml = aura
-      ? `<br><br><b>✨ Passive Aura — ${aura.name} (${auraOn ? "ACTIVE" : "PAUSED IN FLIGHT"}):</b> ${aura.desc}`
+    const crownOn = typeof isCrownOfRoostActive === "function" && isCrownOfRoostActive();
+    const crownPct = typeof getCrownProgress === "function" ? Math.round(getCrownProgress() * 100) : 0;
+    const crownHtml = crownOn
+      ? `<br><br><b>👑 Crown of the Roost (ACTIVE · ${crownPct}%):</b> Distills +1💎 every 60s from the trunk rune.`
       : "";
+    const auraHtml = aura
+      ? `<br><br><b>✨ Passive Aura — ${aura.name} (${auraOn ? "ACTIVE" : "PAUSED IN FLIGHT"}):</b> ${aura.desc}${crownHtml}`
+      : crownHtml;
 
     const subText = bird
       ? `Branch ${floorNum} · <b>${bird.name}</b> (${spec ? spec.badge + " " + spec.name : bird.type}) · Targets <b>${bird.targetSpecies}s</b> when attacking structures are down${bird.type === "mythic" ? " (also targets Phoenix)" : ""}.${auraHtml}`
@@ -3839,19 +4280,36 @@
 
       if (targetCol !== av.roostCol) {
         av.roostCol = targetCol;
+        let flyingCount = 0;
         av.birds.forEach((b, idx) => {
-          if (b && b.status === "roosting") {
-            const anchor = getFloorAnchor(idx);
-            b.x = anchor.x;
-            b.y = anchor.y;
+          if (b && (b.status === "roosting" || b.status === "relocating")) {
+            const newAnchor = getFloorAnchor(b.floor);
+            const dist = Math.hypot(newAnchor.x - b.x, newAnchor.y - b.y);
+            b.relocateFlight = {
+              startX: b.x,
+              startY: b.y,
+              delay: flyingCount * 0.14,
+              t: 0,
+              dur: clamp(0.85 + dist / 210, 0.9, 1.85),
+              arcH: 26 + idx * 9 + Math.min(26, dist * 0.08),
+            };
+            b.status = "relocating";
+            b.dir = newAnchor.x >= b.x ? 1 : -1;
+            b.trail = [];
+            flyingCount++;
           }
         });
         saveAvianState();
         if (typeof sfx !== "undefined" && sfx.playBuild) sfx.playBuild();
         if (typeof spawnParticles === "function") {
-          spawnParticles(dropX, layout.surfaceHeight - 12, ["#fde68a", "#fbbf24", "#ffffff"], 14, 0.85);
+          spawnParticles(dropX, layout.surfaceHeight - 12, ["#fde68a", "#fbbf24", "#6ee7b7"], 12, 0.8);
         }
-        addPopup("🌳 Mythic Roost Tree moved", dropX, dropY, "#6ee7b7");
+        addPopup(
+          flyingCount > 0 ? "🌳 Roost moved — birds flying over!" : "🌳 Mythic Roost Tree moved",
+          dropX,
+          dropY,
+          "#6ee7b7"
+        );
       }
     };
 

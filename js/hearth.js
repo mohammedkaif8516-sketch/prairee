@@ -25,6 +25,7 @@
 
   const getBuildCost = () => (typeof cc === "function" ? cc(HEARTH_BUILD_FOOD) : HEARTH_BUILD_FOOD);
   const getStokeCost = () => (HEARTH_STOKE_FOOD > 0 ? (typeof cc === "function" ? cc(HEARTH_STOKE_FOOD) : HEARTH_STOKE_FOOD) : 0);
+  const getHearthCdSec = () => (typeof getHumaHearthCooldown === "function" ? getHumaHearthCooldown() : HEARTH_COOLDOWN_SEC);
 
   // --------------------------------------------------------------------------
   // 1. STATE & GEOMETRY HELPERS
@@ -289,7 +290,7 @@
     if (h.activeLeft > 0) {
       if (flooded) {
         h.activeLeft = 0;
-        h.cdLeft = Math.max(h.cdLeft || 0, Math.round(HEARTH_COOLDOWN_SEC * 0.5));
+        h.cdLeft = Math.max(h.cdLeft || 0, Math.round(getHearthCdSec() * 0.5));
         releaseHearthBoundPups();
         const px = layout.gridLeft + (h.c + 0.5) * layout.tileW;
         const py = layout.gridTop + (h.r + 0.5) * layout.tileH;
@@ -392,7 +393,7 @@
       }
 
       if (h.activeLeft === 0) {
-        h.cdLeft = HEARTH_COOLDOWN_SEC;
+        h.cdLeft = getHearthCdSec();
         releaseHearthBoundPups();
         const px = layout.gridLeft + (h.c + 0.5) * layout.tileW;
         const py = layout.gridTop + (h.r + 0.5) * layout.tileH;
@@ -602,7 +603,7 @@
       const cx = drag && drag.moved ? drag.px : layout.gridLeft + (h.c + 0.5) * layout.tileW;
       const cy = drag && drag.moved ? drag.py : layout.gridTop + (h.r + 0.5) * layout.tileH;
       const prog = lit ? h.activeLeft / Math.max(1, h.activeMax || HEARTH_BASE_DUR) : 0;
-      const cdProg = h.cdLeft > 0 ? h.cdLeft / HEARTH_COOLDOWN_SEC : 0;
+      const cdProg = h.cdLeft > 0 ? Math.min(1, h.cdLeft / getHearthCdSec()) : 0;
 
       drawHearthTile(cx, cy, layout.tileW, layout.tileH, lit, flooded, prog, cdProg, drag && drag.moved ? 0.8 : 1, h.activeLeft, h.cdLeft);
 

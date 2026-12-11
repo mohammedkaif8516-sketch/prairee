@@ -7,6 +7,16 @@ const FAIRY_MAX_HEALS_BEFORE_STATUE = 3; // > 3 heals (on 4th) -> turns to stone
 const FAIRY_ENTRY_DUR = 2.4;
 const MOON_CHARGE_COST = { diamonds: 4, gold: 20, food: 300 };
 
+function getMoonChargeCost() {
+  const mult = typeof getCaladriusMoonCostMult === 'function' ? getCaladriusMoonCostMult() : 1;
+  return {
+    diamonds: Math.max(1, Math.round(MOON_CHARGE_COST.diamonds * mult)),
+    gold: Math.max(1, Math.round(MOON_CHARGE_COST.gold * mult)),
+    food: Math.max(1, Math.round(MOON_CHARGE_COST.food * mult)),
+    discounted: mult < 0.999
+  };
+}
+
 function getFairyNightInfo() {
   if (!state) return { isNight: false, nightFactor: 0, nightIdx: 0 };
   const st = typeof getSkyTime === 'function' ? getSkyTime() : state.time;
@@ -271,28 +281,30 @@ function updateFairyAndStatue(dt) {
         st.nightGain += step;
         st.healProgress = Math.min(100, (st.healProgress || 0) + step);
 
-        // Milestone celebrations at 25%, 50%, 75%
-        const bucket = Math.floor(st.healProgress / 25);
-        if (bucket > (st.milestoneReached || 0) && bucket < 4) {
-          st.milestoneReached = bucket;
-          spawnParticles(sx, layout.surfaceHeight - 22, ['#e0f2fe', '#ffffff', '#67e8f9', '#fef08a'], 16, 0.85);
-          addPopup(`✨ Moon Rejuvenation ${bucket * 25}%`, sx, layout.surfaceHeight - 50, '#a5f3fc');
-          if (typeof sfx !== 'undefined' && sfx.playPop) sfx.playPop();
-        }
-
         if (!state.paused && Math.random() < dt * 14) {
           spawnParticles(sx + (Math.random() - 0.5) * 20, layout.surfaceHeight - 14, ['#e0f2fe', '#ffffff', '#67e8f9'], 1, 0.55);
         }
       }
-      if (st.healProgress >= 99.9) {
-        st.healProgress = 100;
-        st.ascending = true;
-        st.ascendY = layout.surfaceHeight - 16;
-        if (typeof sfx !== 'undefined' && sfx.playMilestone) sfx.playMilestone();
-        if (typeof sfx !== 'undefined' && sfx.playFairyAscend) sfx.playFairyAscend();
-        spawnParticles(sx, layout.surfaceHeight - 22, ['#ffffff', '#fef08a', '#67e8f9', '#e0f2fe'], 36, 1.3);
-        addPopup('🧚‍♀️ Fairy 100% Healed! Rising to the sky!', sx, layout.surfaceHeight - 54, '#ffffff');
-      }
+    }
+
+    // Milestone celebrations at 25%, 50%, 75% (works for both Moon & Caladrius blessing)
+    const bucket = Math.floor((st.healProgress || 0) / 25);
+    if (bucket > (st.milestoneReached || 0) && bucket < 4) {
+      st.milestoneReached = bucket;
+      spawnParticles(sx, layout.surfaceHeight - 22, ['#e0f2fe', '#ffffff', '#67e8f9', '#fef08a'], 16, 0.85);
+      addPopup(`✨ Moon Rejuvenation ${bucket * 25}%`, sx, layout.surfaceHeight - 50, '#a5f3fc');
+      if (typeof sfx !== 'undefined' && sfx.playPop) sfx.playPop();
+    }
+
+    if ((st.healProgress || 0) >= 99.9) {
+      st.healProgress = 100;
+      st.caladriusChanneling = false;
+      st.ascending = true;
+      st.ascendY = layout.surfaceHeight - 16;
+      if (typeof sfx !== 'undefined' && sfx.playMilestone) sfx.playMilestone();
+      if (typeof sfx !== 'undefined' && sfx.playFairyAscend) sfx.playFairyAscend();
+      spawnParticles(sx, layout.surfaceHeight - 22, ['#ffffff', '#fef08a', '#67e8f9', '#e0f2fe'], 36, 1.3);
+      addPopup('🧚‍♀️ Fairy 100% Healed! Rising to the sky!', sx, layout.surfaceHeight - 54, '#ffffff');
     }
   }
 }
@@ -423,10 +435,15 @@ function drawFairyAndStatue() {
       ctx.arc(moon.x, moon.y, 19, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+      const mc = getMoonChargeCost();
       ctx.font = '800 8.5px Nunito, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#fef08a';
-      ctx.fillText('TAP MOON (4💎·20🪙·300🌾)', moon.x, moon.y + 27);
+      ctx.fillStyle = mc.discounted ? '#a7f3d0' : '#fef08a';
+      ctx.fillText(
+        `TAP MOON (${mc.diamonds}💎·${mc.gold}🪙·${mc.food}🌾${mc.discounted ? ' · -25%' : ''})`,
+        moon.x,
+        moon.y + 27
+      );
     }
     ctx.restore();
   }
@@ -882,7 +899,10 @@ function drawFairyAndStatue() {
     // Status label above statue
     ctx.font = '900 8.5px Nunito, sans-serif';
     ctx.textAlign = 'center';
-    if (activelyHealing) {
+    if (st.caladriusChanneling) {
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillText(`🥇 LUNAR CHARGE ${Math.round(st.healProgress)}%`, 0, -44 * sf);
+    } else if (activelyHealing) {
       ctx.fillStyle = '#67e8f9';
       ctx.fillText(`✨ HEALING ${Math.round(st.healProgress)}%`, 0, -44 * sf);
     } else if (!underMoon) {
@@ -1358,13 +1378,21 @@ function openFairyInfoMenu(clientX, clientY, isStatue) {
     const underMoon = isStatueUnderMoon(sx);
     const { isNight, nightIdx } = getFairyNightInfo();
     const moonCharged = state.moonChargedNight === nightIdx;
+    const mc = getMoonChargeCost();
+    const discNote = mc.discounted ? ' <b>(🥇 Caladrius -25% discount active!)</b>' : '';
+    const birdDone = (st.caladriusGain || 0) >= 50;
+    const birdNote = birdDone
+      ? '<br><br>✅ <b>🥇 Caladrius</b> already moon-charged this statue by +50%.'
+      : (typeof isRoostAuraActive === 'function' && isRoostAuraActive('gold'))
+        ? '<br><br>🥇 <b>Caladrius</b> will fly over and moon-charge her by +50% even without the Moon.'
+        : '';
 
     menu.innerHTML = `<div class="rm-title">🗿 Petrified Fairy Statue (${pct}%)</div>
       <div class="rm-sub"><b>What happened:</b> The White Fairy healed more than 3 Witch-locked buildings, exhausting all her powers and turning to stone.<br><br>
-      <b>How to heal her (2 nights):</b><br>
+      <b>How to heal her:</b><br>
       1. ${underMoon ? '✅' : '⬜'} Drag the statue directly under the <b>Moon</b>.<br>
-      2. ${moonCharged ? '✅' : '⬜'} At <b>Night</b>${isNight ? ' (active now!)' : ''}, tap the <b>Moon</b> and spend <b>${MOON_CHARGE_COST.diamonds}💎, ${MOON_CHARGE_COST.gold}🪙 &amp; ${MOON_CHARGE_COST.food}🌾</b> to fill it with magic.<br>
-      3. Repeat for <b>2 nights</b> (50% per charged night) until she reaches 100% and flies back!</div>
+      2. ${moonCharged ? '✅' : '⬜'} At <b>Night</b>${isNight ? ' (active now!)' : ''}, tap the <b>Moon</b> and spend <b>${mc.diamonds}💎, ${mc.gold}🪙 &amp; ${mc.food}🌾</b>${discNote} to fill it with magic.<br>
+      3. Each charged night restores <b>+50%</b> (and perched 🥇 Caladrius can infuse +50% anytime) until she reaches 100% and flies back!${birdNote}</div>
       <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
   } else if (state.fairy) {
     const f = state.fairy;
@@ -1411,13 +1439,14 @@ function openFairyInfoMenu(clientX, clientY, isStatue) {
           addPopup('🌙 Moon is already charged tonight!', moon.x, moon.y + 24, '#67e8f9');
           return;
         }
-        if ((state.diamonds || 0) < MOON_CHARGE_COST.diamonds || (state.gold || 0) < MOON_CHARGE_COST.gold || state.food < MOON_CHARGE_COST.food) {
-          addPopup(`Need ${MOON_CHARGE_COST.diamonds}💎, ${MOON_CHARGE_COST.gold}🪙 & ${MOON_CHARGE_COST.food}🌾!`, moon.x, moon.y + 24, '#fca5a5');
+        const mc = getMoonChargeCost();
+        if ((state.diamonds || 0) < mc.diamonds || (state.gold || 0) < mc.gold || state.food < mc.food) {
+          addPopup(`Need ${mc.diamonds}💎, ${mc.gold}🪙 & ${mc.food}🌾!`, moon.x, moon.y + 24, '#fca5a5');
           return;
         }
-        state.diamonds -= MOON_CHARGE_COST.diamonds;
-        state.gold -= MOON_CHARGE_COST.gold;
-        state.food -= MOON_CHARGE_COST.food;
+        state.diamonds -= mc.diamonds;
+        state.gold -= mc.gold;
+        state.food -= mc.food;
         state.moonChargedNight = nightIdx;
         state.moonFx = state.moonFx || [];
         state.moonFx.push({ t: 0, dur: 1.35 });

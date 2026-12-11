@@ -1,0 +1,53 @@
+Because the full set—the `80💎` Roost Tree plus Alicanto (`20💎`), Caladrius (`60💎`), Huma (`80💎`), and Zhar-ptitsa (`100💎`)—costs **`340💎`** in total, their current passive stat bumps can feel modest compared to newer systems like Ferrets, the Coterie Hearth, Subterranean Pockets, and your three seasonal skies.
+
+Below are **three distinct directions** (with suggested starting numbers you can adjust), plus a **4-bird set bonus**—you can pick one full set or mix and match individual birds.
+
+---
+
+## Option 1: Quality-of-Life & Endgame Automation
+
+Makes the 340💎 investment feel like a true late-game comfort upgrade by handling busywork automatically while the birds are perched.
+
+| Bird | Proposed Passive | What It Does While Perched |
+| --- | --- | --- |
+| **🥈 Alicanto** | **Gilded Retriever** | Automatically collects any clickable surface drop (**Phoenix Gold Boxes**, **Star-Shards**, **Winter Gifts**, and **Halloween Treats**—skipping Tricks) right before it expires (~3s left). |
+| **🥇 Caladrius** | **Mercy Feather** | Every ~20s, cures 1 sick pup anywhere in the colony for **free** (no Hospital food spent) and cuts **White Fairy Moon-charging costs** by ~25% if she is a Stone Statue. |
+| **💎 Huma** | **Bountiful Wind** | Extends **Gilded Larder** safe time before rapid drain begins (`75s → 120s`) and trims **Coterie Hearth** cooldown (`45s → 30s`). | also it atmost 2 buildings on surface from getting witchlocked forver it will choose randomly
+| **🔥 Zhar-ptitsa** | **Everflame Core** | Gently regenerates **Magical Trees** and the **Stone Lookout Spire** (`+0.4%/s` trickle when unlocked) so they stay topped up between Purple Skies, and scares away 1 **Black-Footed Ferret** at a surface hole every ~90s. |
+
+---
+
+## Option 2: Seasonal Sky & Environmental Counters
+
+Turns the 4 birds into your colony's answer to weather, floods, and the "bad" side of Halloween, Starfall, and Wintertide.
+
+| Bird | Proposed Passive | What It Does While Perched |
+| --- | --- | --- |
+| **🥈 Alicanto** | **Vein Diviner** | Highlights hidden **Subterranean Pockets** through thicker dirt and spawns 1 fresh **Amber Vein** or **Rich Loam** pocket in an undug tile every ~150s if the burrow runs low. |
+| **🥇 Caladrius** | **Warm Sanctuary** | Shields surface foragers from **Wintertide Frostbite chill** and doubles how long pups can stand in rain before getting sick (`3s → 6s`). |
+| **💎 Huma** | **Skyward Draft** | Sustains **Bernoulli O₂ airflow** even if a single surface hole is snow-clogged or Mud-Plugged, and halves the **Halloween Graveyard Fog** O₂ penalty. |
+| **🔥 Zhar-ptitsa** | **Radiant Solstice** | Automatically melts **Wintertide snowdrifts** and pops **Halloween Will-o'-Wisps** after ~4s, and slows **floodwater rise** by ~25% by evaporating incoming rain. |
+
+---
+
+## Option 3: Active Defense & Prey Specialists
+
+Directly mirrors each bird's assigned hunting target (`coyote`, `hawk`, `human`, `owl`/Phoenix) even while your Trees and Spire are still up.
+
+| Bird | Proposed Passive | What It Does While Perched |
+| --- | --- | --- |
+| **🥈 Alicanto** *(Coyote)* | **Clear Sightlines** | Keeps tall grass automatically trimmed below ~50% near burrow holes and your Spire (preserving full 12-col radar range) and slows stalking **Coyotes** by ~20%. |
+| **🥇 Caladrius** *(Hawk)* | **High Watch** | Slows gliding **Hawks** by ~22% and gives surface foragers a ~35% chance to auto-dive when a Hawk enters the screen before you press `[1]`. |
+| **💎 Huma** *(Human)* | **Mound Bastion** | Protects your **Lv.3 Crater Mounds** from being chipped by **Starfall Micro-Meteors** (deflects 1 hit automatically every ~45s) and makes **Human** alarms pay +50% bonus food & dirt. |
+| **🔥 Zhar-ptitsa** *(Owl / Bosses)* | **Apex Presence** | Incoming **Barn Owls** arrive weakened (`-2 HP`), **Dark Witch** Dark Sky-Strike channels take longer (`3s → 4.5s`), and **Prism-Shard Piercer** reloads ~20% faster. |
+
+---
+
+## Optional Bonus: 4-Bird Perched Set Perk ("Crown of the Roost")
+
+Since `mythic-avians.js` already tracks `hasAllFourBirds()` and lights up the tree's golden canopy when all four are hatched, you could add a small capstone perk active only while **all 4 birds are perched together**:
+
+* **Choice A (Economy):** Distills **`+1💎` every 60s** directly from the glowing heartwood rune on the Roost Tree trunk.
+* **Choice B (Safety Net):** Grants **1 free Talisman-style shield** against a Ghost Pup or Witch lock once per Dark Witch Sky.
+
+Which of these three directions fits how you want the endgame to feel—or would you rather pick one specific passive for each of the four birds (plus one of the 4-bird capstone bonuses)?
