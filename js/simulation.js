@@ -706,13 +706,15 @@ function update(dt) {
   const hygieneHealMult = state.hygiene < 50 ? 0.5 : 1.0;
   const healCost = typeof getHospitalHealCost === "function" ? getHospitalHealCost() : cc(4);
   const sporeHealMult = typeof getHospitalHealSpeedMult === "function" ? getHospitalHealSpeedMult() : 1.0;
+  const caladriusHealMult = typeof getCaladriusHealMult === "function" ? getCaladriusHealMult() : 1.0;
+  const maxSickLife = typeof getCaladriusSickLife === "function" ? getCaladriusSickLife() : 13;
 
   state.dogs.forEach((dog) => {
     if (dog.role === "sentinel") return;
     if (dog.rainImmune > 0) dog.rainImmune = Math.max(0, dog.rainImmune - dt);
     if (dog.sick > 0) {
       sickTotal++;
-      if (dog.sickLife === undefined) dog.sickLife = 13;
+      if (dog.sickLife === undefined) dog.sickLife = maxSickLife;
       state.hygiene = Math.max(20, state.hygiene - dt * 0.4);
       const underground = dog.y > 1.0 && dog.lock !== "out";
       if (
@@ -744,7 +746,7 @@ function update(dt) {
         activeBedsUsed++;
         dog.sick = Math.max(
           0,
-          dog.sick - dt * (1 + rooms.hospitalEff * 3) * hygieneHealMult * sporeHealMult,
+          dog.sick - dt * (1 + rooms.hospitalEff * 3) * hygieneHealMult * sporeHealMult * caladriusHealMult,
         );
         dog.hideTimer = Math.max(dog.hideTimer || 0, 1);
         dog.healing = true;
@@ -776,7 +778,7 @@ function update(dt) {
       dog.wet = (dog.wet || 0) + hdt;
       if (dog.wet > 3) {
         dog.sick = 40;
-        dog.sickLife = 13;
+        dog.sickLife = maxSickLife;
         dog.wet = 0;
         if (state.sickToastCd <= 0) {
           state.sickToastCd = 12;
@@ -1033,8 +1035,9 @@ function update(dt) {
         const cell = state.townGrid[r][c];
         if (cell.verified) {
           linkedCount++;
+          const humaMult = typeof getHumaTownGrowthMult === "function" ? getHumaTownGrowthMult() : 1;
           cell.pop +=
-            0.35 + rooms.nursery * 0.25 + (state.bernoulliActive ? 0.3 : 0);
+            (0.35 + rooms.nursery * 0.25 + (state.bernoulliActive ? 0.3 : 0)) * humaMult;
         }
       }
     }
@@ -1106,6 +1109,7 @@ function update(dt) {
   if (typeof updatePrisms === "function") updatePrisms(dt);
   if (typeof updateFerret === "function") updateFerret(dt);
   if (typeof updateRoomSynergies === "function") updateRoomSynergies(dt);
+  if (typeof updateSurfaceSynergies === "function") updateSurfaceSynergies(dt);
 
   updateWitchCycle(dt);
 
@@ -1724,6 +1728,21 @@ const CODEX = [
         <ul><li><b>🏥 + 🌿 Purified Spores (Hospital + Moss Chamber):</b> cuts healing cost from <b>4🌾 → 2🌾</b> per pup and heals <b>25% faster</b>.</li>
         <li><b>🪺 + 🍯 Well-Fed Litter (Nursery + Gilded Larder):</b> cuts Nursery birth time by <b>20%</b> (20s → 16s) and grants newborn pups <b>45s of rain-sickness immunity</b>.</li>
         <li><b>📕 + 💎 Resonant Ward (Talisman + Prism-Shard Piercer):</b> each adjacent Talisman (up to 3) trims <b>1.1s</b> off Witch lance cooldown and <b>0.4s</b> off Barn Owl shoo cooldown.</li></ul>`,
+  ],
+  [
+    "🪶 Passive Roost Auras (Mythical Birds)",
+    `<p>Whenever a hatched Mythical Bird is perched on the planted <b>Roost Tree</b>, it radiates a colony-wide passive aura (pauses while hunting or if the tree is removed):</p>
+        <ul><li><b>🥈 Alicanto — Gilded Eye:</b> +20% Gold (min +1🪙) from predator alarms, Golden Phoenix boxes, and Amber Veins.</li>
+        <li><b>🥇 Caladrius — Healing Gaze:</b> extends sick-pup survival from <b>13s → 18s</b> and speeds up Hospital healing by <b>+15%</b>.</li>
+        <li><b>💎 Huma — Royal Banner:</b> cuts Town Map mound founding cost by <b>30%</b> (10🌾 → 7🌾) and boosts passive Town growth by <b>+25%</b>.</li>
+        <li><b>🔥 Zhar-ptitsa — Ember Resonance:</b> slows Magical Tree &amp; Spire energy drain by <b>20%</b> and boosts Purple Dome recharge by <b>+25%</b>.</li></ul>`,
+  ],
+  [
+    "🌅 Equinox Bridge (Sun-Dial + Condenser)",
+    `<p>Position your <b>☀️ Sun-Dial Beacon</b> and <b>🔭 Starlight Condenser</b> within <b>3 columns</b> of each other (both unlocked) to form a golden-cyan twilight arc.</p>
+        <ul><li>Activates automatically during <b>Dawn (0–60s)</b> and <b>Sunset (140–205s)</b> when skies are clear.</li>
+        <li><b>Twilight Condensing:</b> keeps the Condenser mining Diamonds at <b>35% of Night speed</b> instead of sitting idle.</li>
+        <li><b>Equinox Glint:</b> distills <b>+1🪙 every 20s</b> at the center of the arc (boosted by Alicanto's Gilded Eye).</li></ul>`,
   ],
   [
     "☀️ Sun-Dial Beacon",

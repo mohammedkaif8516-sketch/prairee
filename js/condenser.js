@@ -102,6 +102,7 @@ function updateCondensers(dt) {
       return;
     }
 
+    const eqMult = typeof getEquinoxCondenserRateMult === 'function' ? getEquinoxCondenserRateMult() : 0;
     let rate = 0;
     if (insideDome) {
       c.mode = 'dome';
@@ -109,6 +110,9 @@ function updateCondensers(dt) {
     } else if (nightF > 0.35) {
       c.mode = 'night';
       rate = 1 / CONDENSER_NIGHT_SEC;
+    } else if (eqMult > 0) {
+      c.mode = 'equinox';
+      rate = eqMult / CONDENSER_NIGHT_SEC;
     } else {
       c.mode = 'idle';
       return;
@@ -136,8 +140,9 @@ function drawStarlightCondenser(x, base, sf, progress, alpha, id, buildAnim = 1,
   const ba = Math.max(0, Math.min(1, buildAnim));
   const ease = 1 - Math.pow(1 - ba, 3);
   const rise = (1 - ease) * 26 * sf;
-  const active = mode === 'night' || mode === 'dome';
   const isDome = mode === 'dome';
+  const isEquinox = mode === 'equinox';
+  const active = mode === 'night' || isDome || isEquinox;
   const isStorm = mode === 'storm';
 
   ctx.save();
@@ -148,8 +153,8 @@ function drawStarlightCondenser(x, base, sf, progress, alpha, id, buildAnim = 1,
   if (active && ba >= 1) {
     const skyTop = -128 * sf;
     const dishY = -44 * sf;
-    const beamColor = isDome ? 'rgba(192, 132, 252, ' : 'rgba(125, 211, 252, ';
-    const coreColor = isDome ? '#f0abfc' : '#e0f2fe';
+    const beamColor = isDome ? 'rgba(192, 132, 252, ' : isEquinox ? 'rgba(251, 191, 36, ' : 'rgba(125, 211, 252, ';
+    const coreColor = isDome ? '#f0abfc' : isEquinox ? '#fde68a' : '#e0f2fe';
 
     // Soft ambient funnel glow
     const funnel = ctx.createLinearGradient(0, skyTop, 0, dishY + 6 * sf);
@@ -265,6 +270,10 @@ function drawStarlightCondenser(x, base, sf, progress, alpha, id, buildAnim = 1,
     glassGrad.addColorStop(0, '#f5d0fe');
     glassGrad.addColorStop(0.45, '#7e22ce');
     glassGrad.addColorStop(1, '#1e1b4b');
+  } else if (isEquinox) {
+    glassGrad.addColorStop(0, '#fef08a');
+    glassGrad.addColorStop(0.45, '#0284c7');
+    glassGrad.addColorStop(1, '#1e1b4b');
   } else if (active) {
     glassGrad.addColorStop(0, '#cffafe');
     glassGrad.addColorStop(0.45, '#0284c7');
@@ -363,7 +372,7 @@ function drawStarlightCondenser(x, base, sf, progress, alpha, id, buildAnim = 1,
     ctx.stroke();
 
     if (p > 0.01) {
-      ctx.strokeStyle = isDome ? '#e879f9' : '#67e8f9';
+      ctx.strokeStyle = isDome ? '#e879f9' : isEquinox ? '#fbbf24' : '#67e8f9';
       ctx.lineWidth = 2.4;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -380,6 +389,9 @@ function drawStarlightCondenser(x, base, sf, progress, alpha, id, buildAnim = 1,
     } else if (isDome) {
       ctx.fillStyle = '#f0abfc';
       ctx.fillText(`🔮 ${Math.round(p * 100)}% (+3💎)`, 0, diaY - 20 * sf);
+    } else if (isEquinox) {
+      ctx.fillStyle = '#fde68a';
+      ctx.fillText(`🌅 ${Math.round(p * 100)}%`, 0, diaY - 20 * sf);
     } else if (mode === 'night') {
       ctx.fillStyle = '#67e8f9';
       ctx.fillText(`✨ ${Math.round(p * 100)}%`, 0, diaY - 20 * sf);
@@ -417,12 +429,17 @@ function openCondenserMenu(clientX, clientY, condenser) {
   menuCtx = null;
   const rf = Math.floor(CONDENSER_COST.food / 2), rd = Math.floor(CONDENSER_COST.dirt / 2);
   const pct = Math.round((condenser.progress || 0) * 100);
+  const eqPaired = typeof isEquinoxBridgePaired === 'function' && isEquinoxBridgePaired();
   const status = condenser.mode === 'storm' ? '⛈️ Paused (storm clouds)'
     : condenser.mode === 'dome' ? '🔮 Condensing in Purple Dome (+3💎/dome)'
+    : condenser.mode === 'equinox' ? '🌅 Equinox Bridge active (35% speed + 1🪙/20s)'
     : condenser.mode === 'night' ? '🌙 Condensing Starlight (+2💎/night)'
     : '☀️ Idle during daytime';
+  const eqNote = eqPaired
+    ? ' <b>🌅 Equinox Bridge linked</b> with Sun-Dial (Dawn &amp; Sunset).'
+    : ' Place within 3 cols of a ☀️ Sun-Dial for Equinox Bridge.';
   menu.innerHTML = `<div class="rm-title">🔭 Starlight Condenser (${pct}%)</div>
-    <div class="rm-sub">${status}. Condenses +2💎 per night and +3💎 inside a Magical Tree's Purple Dome. Pauses during storms. Drag to move.</div>
+    <div class="rm-sub">${status}.${eqNote} Condenses +2💎 per night and +3💎 inside a Magical Tree's Purple Dome. Pauses during storms. Drag to move.</div>
     <button type="button" class="rm-cancel" id="rm-remove">🗑️ Dismantle (+${rf}🌾 +${rd}🧱)</button>
     <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
   menu.classList.add('show');

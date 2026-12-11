@@ -103,8 +103,9 @@
     function drawHealBadge(x, y, dog) {
       const { stage } = healStage(dog);
       const by = y - 28 + Math.sin(state.time * 4 + dog.id * 9) * 1.5;
-      const lifeLeft = dog.sickLife === undefined ? 13 : dog.sickLife;
-      const heartsLeft = Math.max(0, Math.min(3, Math.ceil((lifeLeft / 13) * 3)));
+      const maxLife = typeof getCaladriusSickLife === "function" ? getCaladriusSickLife() : 13;
+      const lifeLeft = dog.sickLife === undefined ? maxLife : dog.sickLife;
+      const heartsLeft = Math.max(0, Math.min(3, Math.ceil((lifeLeft / maxLife) * 3)));
       const heartY = stage === 0 ? by : by - 14;
       const urgentPulse = heartsLeft === 1 && !dog.healing ? 0.55 + 0.45 * Math.sin(state.time * 12) : 1;
 

@@ -318,5 +318,11 @@
       tone(ac, { type: "sine", f0: 587.33, f1: 880, start: 0, dur: 0.16, gain: 0.055 });
       tone(ac, { type: "triangle", f0: 1174.66, start: 0.08, dur: 0.24, gain: 0.05 });
     },
+    playEquinoxChime() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sine", f0: 659.25, f1: 783.99, start: 0, dur: 0.18, gain: 0.055 });
+      tone(ac, { type: "triangle", f0: 1046.5, start: 0.09, dur: 0.28, gain: 0.05 });
+    },
   });
 })();

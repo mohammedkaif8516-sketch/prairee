@@ -36,7 +36,8 @@
         if (Math.abs(mx - b.x) <= 22 && Math.abs(my - b.y) <= 24) {
           b.collected = true;
           phxBoxes.splice(i, 1);
-          const amt = b.amount || 12;
+          const baseAmt = b.amount || 12;
+          const amt = typeof applyAlicantoGoldBonus === "function" ? applyAlicantoGoldBonus(baseAmt) : baseAmt;
           state.gold = (state.gold || 0) + amt;
           if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
           if (typeof spawnParticles === "function") spawnParticles(b.x, b.y, ["#fde047", "#f59e0b", "#ffffff"], 16, 0.85);
@@ -469,11 +470,12 @@ function handleTownClick(x, y) {
     state.townRipples.push({ x, y, radius: 10, maxRadius: 260, alpha: 0.95 });
     addPopup("🦷 Teeth-Touch Match! Clan Linked!", x, y, "#fde047");
   } else {
-    if (state.food < cc(10)) {
-      addPopup(`Need ${cc(10)}🌾 to found a new mound!`, x, y, "#fca5a5");
+    const foundCost = typeof getHumaFoundCost === "function" ? getHumaFoundCost() : cc(10);
+    if (state.food < foundCost) {
+      addPopup(`Need ${foundCost}🌾 to found a new mound!`, x, y, "#fca5a5");
       return;
     }
-    state.food -= cc(10);
+    state.food -= foundCost;
     cell.hasMound = true;
     cell.verified = true;
     cell.pop = 12;
@@ -481,7 +483,7 @@ function handleTownClick(x, y) {
     if (state.tutorial) state.tutorial.townChecked = true;
     sfx.playBuild();
     spawnParticles(x, y, ["#86efac", "#fde047"], 12, 0.9);
-    addPopup(`🐹 New Mound Founded! (-${cc(10)}🌾)`, x, y, "#86efac");
+    addPopup(`🐹 New Mound Founded! (-${foundCost}🌾)`, x, y, "#86efac");
   }
   updateTownPopulation();
   updateHUD();

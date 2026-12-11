@@ -3498,8 +3498,14 @@
     const floorNum = floorIndex + 1;
     const refundDia = Math.floor(ROOST_TREE_COST_DIAMONDS / 2);
 
+    const aura = bird && typeof getRoostAuraInfo === "function" ? getRoostAuraInfo(bird.type) : null;
+    const auraOn = bird && typeof isRoostAuraActive === "function" && isRoostAuraActive(bird.type);
+    const auraHtml = aura
+      ? `<br><br><b>✨ Passive Aura — ${aura.name} (${auraOn ? "ACTIVE" : "PAUSED IN FLIGHT"}):</b> ${aura.desc}`
+      : "";
+
     const subText = bird
-      ? `Branch ${floorNum} · <b>${bird.name}</b> (${spec ? spec.badge + " " + spec.name : bird.type}) · Targets <b>${bird.targetSpecies}s</b> when attacking structures are down${bird.type === "mythic" ? " (also targets Phoenix)" : ""}.`
+      ? `Branch ${floorNum} · <b>${bird.name}</b> (${spec ? spec.badge + " " + spec.name : bird.type}) · Targets <b>${bird.targetSpecies}s</b> when attacking structures are down${bird.type === "mythic" ? " (also targets Phoenix)" : ""}.${auraHtml}`
       : `Branch ${floorNum} of the Magical Roost Tree is empty. Removing the tree sends all birds back underground.`;
 
     menu.innerHTML = `<div class="rm-title">🌳 Roost Branch ${floorNum}</div>

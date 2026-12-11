@@ -337,11 +337,17 @@ function openSundialMenu(clientX, clientY, sundial) {
   menuCtx = null;
   const rf = Math.floor(SUNDIAL_COST.food / 2), rd = Math.floor(SUNDIAL_COST.dirt / 2);
   const { isDay } = getSundialDayPhase();
+  const eqActive = typeof isEquinoxBridgeActive === 'function' && isEquinoxBridgeActive();
+  const eqPaired = typeof isEquinoxBridgePaired === 'function' && isEquinoxBridgePaired();
   const status = state.isStorm ? '☂️ Storm mode: shielding pups (1.5 cols) & slowing flood (-15%)'
     : isDay ? `☀️ Daytime: +${SUNDIAL_FOOD_GAIN}🌾 every ${SUNDIAL_FOOD_INTERVAL}s & +10% forager speed nearby`
+    : eqActive ? '🌅 Equinox Bridge active (35% Condenser speed + 1🪙/20s)'
     : '🌙 Resting until daytime';
+  const eqNote = eqPaired
+    ? ' <b>🌅 Equinox Bridge linked</b> with Condenser (Dawn &amp; Sunset).'
+    : ' Place within 3 cols of a 🔭 Condenser for Equinox Bridge.';
   menu.innerHTML = `<div class="rm-title">☀️ Sun-Dial Beacon</div>
-    <div class="rm-sub">${status}. Drag to move.</div>
+    <div class="rm-sub">${status}.${eqNote} Drag to move.</div>
     <button type="button" class="rm-cancel" id="rm-remove">🗑️ Dismantle (+${rf}🌾 +${rd}🧱)</button>
     <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
   menu.classList.add('show');

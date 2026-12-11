@@ -152,7 +152,8 @@
 
     if (p.type === "amber" && !p.claimed) {
       p.claimed = true;
-      const goldGain = 10 + Math.floor(Math.random() * 6); // 10..15 gold
+      const baseGold = 10 + Math.floor(Math.random() * 6); // 10..15 gold
+      const goldGain = typeof applyAlicantoGoldBonus === "function" ? applyAlicantoGoldBonus(baseGold) : baseGold;
       state.gold = (state.gold || 0) + goldGain;
       if (typeof sfx !== "undefined" && (sfx.playPocketDiscover || sfx.playMilestone)) {
         (sfx.playPocketDiscover || sfx.playMilestone)();

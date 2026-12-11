@@ -512,6 +512,7 @@
       drawSpires();
       drawCondensers();
       if (typeof drawSundials === 'function') drawSundials();
+      if (typeof drawEquinoxBridge === 'function') drawEquinoxBridge();
       if (typeof drawAllWitchLocks === 'function') drawAllWitchLocks();
       drawTalismans();
       drawWitchAndGhosts();
@@ -525,6 +526,7 @@
       if (typeof drawFairyBrotherSky === "function") drawFairyBrotherSky();
       if (typeof drawBarnOwl === "function") drawBarnOwl();
       if (typeof drawMythicAvians === "function") drawMythicAvians();
+      if (typeof drawRoostAuras === "function") drawRoostAuras();
 
       // --- 3. REALISTIC VECTOR PRAIRIE DOGS ---
       const hasUnalarmedPredator = state.predators.some(p => !p.scared);

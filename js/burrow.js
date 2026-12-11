@@ -566,12 +566,14 @@ function sanctuaryFactor() {
           return;
         }
 
+        const zharRech = typeof getZharRechargeMult === "function" ? getZharRechargeMult() : 1;
+        const zharDrain = typeof getZharDrainMult === "function" ? getZharDrainMult() : 1;
         if (sanctuaryProtecting()) {
-          t.magicPower = Math.min(100, t.magicPower + dt * 4.5);
+          t.magicPower = Math.min(100, t.magicPower + dt * 4.5 * zharRech);
           return;
         }
 
-        t.magicPower = Math.max(0, t.magicPower - dt * 0.85);
+        t.magicPower = Math.max(0, t.magicPower - dt * 0.85 * zharDrain);
         if (t.magicPower <= 0) return;
 
         t.cd = Math.max(0, (t.cd === undefined ? TREE_INTERVAL : t.cd) - dt);
@@ -922,7 +924,7 @@ function sanctuaryFactor() {
 
       state.streak += 1;
       if (state.stats) state.stats.alarms = (state.stats.alarms || 0) + 1;
-      gain(5, 1);
+      gain(5, typeof applyAlicantoGoldBonus === "function" ? applyAlicantoGoldBonus(1) : 1);
       const foodBonus = scaledFood(2);
       const dirtBonus = scaled(1);
       state.food += foodBonus;
@@ -954,11 +956,13 @@ function sanctuaryFactor() {
         const insideDome = sanctuaryProtecting() && sanctuaryZoneHit(spirePx);
         s.inDome = insideDome;
 
+        const zharRech = typeof getZharRechargeMult === "function" ? getZharRechargeMult() : 1;
+        const zharDrain = typeof getZharDrainMult === "function" ? getZharDrainMult() : 1;
         if (sanctuaryProtecting()) {
           if (insideDome) {
-            s.energy = Math.min(100, s.energy + dt * 5.0);
+            s.energy = Math.min(100, s.energy + dt * 5.0 * zharRech);
           } else {
-            s.energy = Math.max(0, s.energy - dt * 0.85);
+            s.energy = Math.max(0, s.energy - dt * 0.85 * zharDrain);
             if (!s.outOfRangeWarned) {
               s.outOfRangeWarned = true;
               toast('⚠️ Your Stone Lookout Spire is outside the purple dome range! Drag it closer to a Magical Tree to recharge it.', 6500);
@@ -968,7 +972,7 @@ function sanctuaryFactor() {
         }
 
         s.outOfRangeWarned = false;
-        s.energy = Math.max(0, s.energy - dt * 0.85);
+        s.energy = Math.max(0, s.energy - dt * 0.85 * zharDrain);
         if (s.energy <= 0 || s.cd > 0) return;
 
         const rangeCols = getSpireRadarRangeCols(s);
@@ -1522,7 +1526,8 @@ function sanctuaryFactor() {
 
         state.streak += 1;
         if (state.stats) state.stats.alarms = (state.stats.alarms || 0) + 1;
-        gain(isDoubleTap ? 10 : 5, isDoubleTap ? 2 : 1);
+        const alarmGold = isDoubleTap ? 2 : 1;
+        gain(isDoubleTap ? 10 : 5, typeof applyAlicantoGoldBonus === "function" ? applyAlicantoGoldBonus(alarmGold) : alarmGold);
         if (state.tutorial) state.tutorial.alarmedCount += 1;
         const foodBonus = scaledFood(isDoubleTap ? 5 : 2);
         const dirtBonus = scaled(isDoubleTap ? 2 : 1);
