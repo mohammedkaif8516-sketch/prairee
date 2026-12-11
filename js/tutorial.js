@@ -178,7 +178,7 @@
       const nextBtn = document.getElementById('btn-tut-next');
 
       if (stepBadge) stepBadge.textContent = `⏸️ Paused • Step ${stepIdx + 1}/${TUTORIAL_STEPS.length}`;
-      if (titleEl) titleEl.textContent = `Step ${stepIdx + 1} of ${TUTORIAL_STEPS.length}: ${cfg.title}`;
+      if (titleEl) titleEl.textContent = cfg.title;
       if (descEl) descEl.textContent = cfg.desc;
       if (nextBtn) nextBtn.textContent = stepIdx === TUTORIAL_STEPS.length - 1 ? 'Finish ✓' : 'Next ➔';
 
