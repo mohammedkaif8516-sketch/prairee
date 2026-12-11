@@ -74,10 +74,61 @@
       }
 
       playChew() {
-        this.playTone(320, 520, 0.06, 'triangle', 0.09, 0);
-        this.playTone(380, 580, 0.06, 'triangle', 0.09, 0.07);
-      }
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
 
+        // Lazily build and cache a short white-noise buffer for organic foliage snips
+        if (!this._noiseBuf) {
+          const len = Math.floor(this.ctx.sampleRate * 0.25);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+          this._noiseBuf = buf;
+        }
+
+        const now = this.ctx.currentTime;
+        const jitter = 0.9 + Math.random() * 0.22;
+
+        const snip = (offset, dur, fStart, fEnd, peakGain) => {
+          const t0 = now + offset;
+          const src = this.ctx.createBufferSource();
+          src.buffer = this._noiseBuf;
+
+          // Trim muddy lows so it reads as crisp grass blades
+          const hp = this.ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(950, t0);
+
+          // Downward bandpass sweep creates the "shhk-snip" blade-cut texture
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.Q.setValueAtTime(2.2, t0);
+          bp.frequency.setValueAtTime(fStart * jitter, t0);
+          bp.frequency.exponentialRampToValueAtTime(Math.max(400, fEnd * jitter), t0 + dur);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(peakGain, t0 + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+          src.connect(hp);
+          hp.connect(bp);
+          bp.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          src.start(t0, Math.random() * 0.12, dur + 0.01);
+        };
+
+        // Crisp initial blade cut + softer rustle follow-through
+        snip(0, 0.055, 3600, 1700, 0.18);
+        snip(0.048, 0.068, 2850, 1250, 0.12);
+
+        // Tiny subtle stem-snap transient underneath
+        this.playTone(540 * jitter, 190, 0.026, 'triangle', 0.032, 0.004);
+               } 
       playDig() {
         // Earthy thud + crisp dirt-scrape crunch
         this.playTone(240, 110, 0.11, 'triangle', 0.22, 0);
