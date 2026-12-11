@@ -184,6 +184,10 @@
       <button class="game-btn tool-btn" data-tool="talisman" title="Talisman Book (20🌾, 6🧱, key U): place in an empty dug tunnel to banish a Ghost Pup before it reaches a Nursery.">
         📕 Talisman ·20🌾 <span class="kh">U</span>
       </button>
+      <button id="btn-thorngate" class="game-btn tool-btn" data-tool="thorngate" title="Thorn-Plug Gate (12🌾, 6🧱, max 4, key N): blocks &amp; repels Black-Footed Ferrets in tunnels while letting pups &amp; airflow pass.">
+        🌵 Gate 0/4 ·12🌾 <span class="kh">N</span>
+      </button>
+
       <button id="btn-roost-tree" class="game-btn tool-btn" data-tool="roostTree" title="Plant Mythic Roost Tree with 4 branches (100💎). Without it, hatched birds sit idle underground and do not attack.">
         🌳 Roost Tree ·100💎
       </button>
@@ -259,6 +263,10 @@
 <script src="js/mythic-avians.js"></script>
 <script src="js/sky-pill.js"></script>
 <script src="js/barn-owl.js"></script>
+<script src="js/subterranean.js"></script>
+<script src="js/ferret.js"></script>
+<script src="js/synergies.js"></script>
+
 
 <script>
   // Play-time display & Incubator / Egg selector sync
@@ -297,25 +305,48 @@
   })();
 </script>
   <script>
-  // Horizontal scroll on #top-hud and #bottom-bar via mouse wheel & scroll keys
+  // Isolated horizontal scroll for #top-hud and #bottom-bar (mouse wheel, touchpad & keys)
   (function () {
-    const bars = [
-      document.getElementById("top-hud"),
-      document.getElementById("bottom-bar"),
-      document.getElementById("burrow-tools"),
-    ].filter(Boolean);
+    const topBar = document.getElementById("top-hud");
+    const bottomBar = document.getElementById("bottom-bar");
+    const outerBars = [topBar, bottomBar].filter(Boolean);
 
     let hoveredBar = null;
 
-    function getScrollableTarget(el) {
-      while (el && el !== document.body) {
-        if (bars.includes(el) && el.scrollWidth > el.clientWidth) return el;
-        el = el.parentElement;
-      }
-      return bars.find((b) => b.scrollWidth > b.clientWidth) || null;
+    function isScrollableX(el) {
+      if (!el || el.scrollWidth <= el.clientWidth + 1) return false;
+      const ox = getComputedStyle(el).overflowX;
+      return ox === "auto" || ox === "scroll";
     }
 
-    bars.forEach((bar) => {
+    // Finds a scrollable container strictly INSIDE `bar` (never jumps to another bar)
+    function findScrollableInBar(startEl, bar) {
+      if (!bar) return null;
+      let el = startEl;
+      while (el && el !== bar.parentElement) {
+        if (isScrollableX(el)) return el;
+        if (el === bar) break;
+        el = el.parentElement;
+      }
+      // Fallback only to the primary scroll strip inside THIS same bar
+      const primary =
+        bar === topBar
+          ? bar.querySelector(":scope > .hud-group:first-child")
+          : bar.querySelector("#burrow-tools");
+      if (isScrollableX(primary)) return primary;
+      if (isScrollableX(bar)) return bar;
+      return null;
+    }
+
+    function normalizeDelta(raw, mode, target) {
+      if (mode === 1) return raw * 32; // DOM_DELTA_LINE
+      if (mode === 2) return raw * (target.clientWidth || 300); // DOM_DELTA_PAGE
+      return raw; // DOM_DELTA_PIXEL (touchpad & high-res mouse)
+    }
+
+    outerBars.forEach((bar) => {
+      bar.setAttribute("tabindex", "-1");
+
       bar.addEventListener("pointerenter", () => {
         hoveredBar = bar;
       });
@@ -325,41 +356,61 @@
         }
       });
 
-      // Mouse wheel over the bar scrolls horizontally
+      // Mouse wheel & two-finger touchpad scroll: strictly affects only this bar
       bar.addEventListener(
         "wheel",
         (e) => {
-          const target = getScrollableTarget(bar);
+          if (e.ctrlKey) return; // allow browser pinch-zoom
+          const target = findScrollableInBar(e.target, bar);
           if (!target) return;
-          const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-          if (delta !== 0) {
-            target.scrollLeft += delta;
-            e.preventDefault();
-          }
+
+          const dx = normalizeDelta(e.deltaX, e.deltaMode, target);
+          const dy = normalizeDelta(e.deltaY, e.deltaMode, target);
+          const delta = Math.abs(dy) > Math.abs(dx) ? dy : dx;
+          if (delta === 0) return;
+
+          target.scrollLeft += delta;
+          e.preventDefault();
+          e.stopPropagation();
         },
         { passive: false }
       );
     });
 
-    // ArrowLeft / ArrowRight / Home / End scroll the hovered or focused bar horizontally
+    // Clicking the canvas clears button focus so arrow keys stop scrolling bars
+    const gameCanvas = document.getElementById("game-canvas");
+    if (gameCanvas) {
+      gameCanvas.addEventListener("pointerdown", () => {
+        const active = document.activeElement;
+        if (active && outerBars.some((b) => b.contains(active))) {
+          active.blur();
+        }
+      });
+    }
+
+    // ArrowLeft / ArrowRight / Home / End scroll only the hovered or focused bar
     window.addEventListener("keydown", (e) => {
+      if (typeof codexOpen !== "undefined" && codexOpen) return;
       const active = document.activeElement;
-      const focusedBar = active ? getScrollableTarget(active) : null;
-      const target = focusedBar || (hoveredBar ? getScrollableTarget(hoveredBar) : null);
+      const focusedOuter = outerBars.find((b) => active && b.contains(active)) || null;
+      const bar = hoveredBar || focusedOuter;
+      if (!bar) return;
+
+      const target = findScrollableInBar(hoveredBar ? bar : active, bar);
       if (!target) return;
 
-      const step = 90;
+      const step = 110;
       if (e.key === "ArrowRight") {
-        target.scrollLeft += step;
+        target.scrollBy({ left: step, behavior: "smooth" });
         e.preventDefault();
       } else if (e.key === "ArrowLeft") {
-        target.scrollLeft -= step;
+        target.scrollBy({ left: -step, behavior: "smooth" });
         e.preventDefault();
       } else if (e.key === "Home") {
-        target.scrollLeft = 0;
+        target.scrollTo({ left: 0, behavior: "smooth" });
         e.preventDefault();
       } else if (e.key === "End") {
-        target.scrollLeft = target.scrollWidth;
+        target.scrollTo({ left: target.scrollWidth, behavior: "smooth" });
         e.preventDefault();
       }
     });

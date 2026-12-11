@@ -408,7 +408,7 @@
 
           const room = state.rooms[r][c];
           if (room) {
-            drawIllustratedRoom(room, tx, ty, layout.tileW, layout.tileH, isRowSubmerged(r), getRoomEfficiency(r, c) < 1);
+            drawIllustratedRoom(room, tx, ty, layout.tileW, layout.tileH, isTileFlooded(r, c), getRoomEfficiency(r, c) < 1);
           } else if (state.talismans && state.talismans[r][c]) {
             drawTalismans();
           } else if (r > 0 && state.tileLoad && state.tileLoad[r][c] > 0) {
@@ -421,6 +421,10 @@
             ctx.restore();
           }
         }
+      }
+
+      if (typeof drawSubterraneanPockets === "function") {
+        drawSubterraneanPockets("underWater");
       }
 
       if (state.floodLevel > 0 || state.isStorm) {
@@ -459,6 +463,7 @@
 
             for (let c = 0; c < COLS; c++) {
               if (state.grid[r][c] !== 1) continue;
+              if (typeof isTileRootStabilized === "function" && isTileRootStabilized(r, c)) continue;
               const tx = layout.gridLeft + c * layout.tileW;
 
               ctx.fillStyle = 'rgba(29, 78, 216, 0.56)';
@@ -476,6 +481,10 @@
             }
           }
         }
+      }
+
+      if (typeof drawSubterraneanPockets === "function") {
+        drawSubterraneanPockets("overWater");
       }
 
       state.airParticles.forEach(p => {
@@ -510,6 +519,9 @@
       if (typeof drawFairyAndStatue === 'function') drawFairyAndStatue();
       if (typeof drawLarders === 'function') drawLarders();
       if (typeof drawPrisms === "function") drawPrisms();
+      if (typeof drawThornGates === "function") drawThornGates();
+      if (typeof drawFerret === "function") drawFerret();
+      if (typeof drawRoomSynergies === "function") drawRoomSynergies();
       if (typeof drawFairyBrotherSky === "function") drawFairyBrotherSky();
       if (typeof drawBarnOwl === "function") drawBarnOwl();
       if (typeof drawMythicAvians === "function") drawMythicAvians();
@@ -560,6 +572,8 @@
           ctx.fillText(dog.overflowed ? '!' : '!', dx, dy - 26 + bob);
         }
       });
+
+      if (typeof drawPupRainShields === "function") drawPupRainShields();
 
       // --- 4. REALISTIC VECTOR PREDATORS ---
       state.predators.forEach(p => {
@@ -885,6 +899,8 @@
         valid = roomPlacementValid('moss', row, col);
       } else if (state.tool === 'talisman') {
         valid = row >= 1 && state.grid[row][col] === 1 && !state.rooms[row][col] && !(state.talismans && state.talismans[row][col]);
+      } else if (state.tool === 'thorngate') {
+        valid = typeof thornGateDropValid === "function" ? thornGateDropValid(row, col) : false;
       }
 
       ctx.save();

@@ -287,5 +287,36 @@
       tone(ac, { type: "sine", f0: 784, f1: 1046.5, start: 0, dur: 0.14, gain: 0.04 });
       tone(ac, { type: "sine", f0: 1046.5, start: 0.09, dur: 0.18, gain: 0.03 });
     },
+    playPocketDiscover() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "triangle", f0: 659.25, f1: 987.77, start: 0, dur: 0.14, gain: 0.065 });
+      tone(ac, { type: "sine", f0: 1318.5, start: 0.09, dur: 0.22, gain: 0.055 });
+    },
+    playAquiferBreach() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sine", f0: 420, f1: 140, start: 0, dur: 0.26, gain: 0.08 });
+      tone(ac, { type: "triangle", f0: 260, f1: 95, start: 0.08, dur: 0.3, gain: 0.07 });
+    },
+    playFerretWarn() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sawtooth", f0: 420, f1: 280, start: 0, dur: 0.09, gain: 0.06 });
+      tone(ac, { type: "sawtooth", f0: 480, f1: 310, start: 0.11, dur: 0.09, gain: 0.06 });
+      tone(ac, { type: "triangle", f0: 360, f1: 220, start: 0.22, dur: 0.14, gain: 0.065 });
+    },
+    playThornSnap() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "square", f0: 320, f1: 140, start: 0, dur: 0.08, gain: 0.055 });
+      tone(ac, { type: "triangle", f0: 760, f1: 520, start: 0.05, dur: 0.12, gain: 0.05 });
+    },
+    playSynergyLink() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sine", f0: 587.33, f1: 880, start: 0, dur: 0.16, gain: 0.055 });
+      tone(ac, { type: "triangle", f0: 1174.66, start: 0.08, dur: 0.24, gain: 0.05 });
+    },
   });
 })();

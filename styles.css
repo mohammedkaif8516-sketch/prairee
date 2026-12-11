@@ -437,7 +437,8 @@
     #top-hud > .hud-group:first-child,
     #burrow-tools {
       -webkit-overflow-scrolling: touch;
-      scroll-behavior: smooth;
+      scroll-behavior: auto;
+      overscroll-behavior-x: contain;
     }
 
     @media (hover: none), (pointer: coarse) {
@@ -665,7 +666,9 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
-  scroll-behavior: smooth;
+  scroll-behavior: auto !important;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
   -webkit-overflow-scrolling: touch;
 }
 

@@ -145,14 +145,15 @@ function updatePrisms(dt) {
       m.u = (m.u + dt * m.speed * moteBoost) % 1;
     });
 
-    // Charge steadily up to the full interval
-    p.charge = Math.min(PRISM_FIRE_INTERVAL, (p.charge ?? PRISM_FIRE_INTERVAL) + dt);
+    // Charge steadily up to the full interval (reduced by adjacent Talisman Books)
+    const fireInterval = typeof getPrismFireInterval === "function" ? getPrismFireInterval(p) : PRISM_FIRE_INTERVAL;
+    p.charge = Math.min(fireInterval, (p.charge ?? fireInterval) + dt);
 
-    // Underground Prism spots active Barn Owl and shoos every 4.0s
+    // Underground Prism spots active Barn Owl and shoos every 4.0s (faster with Resonant Ward)
     p.owlShooCd = Math.max(0, (p.owlShooCd || 0) - dt);
     const owl = typeof getActiveBarnOwl === "function" ? getActiveBarnOwl() : null;
     if (owl && p.owlShooCd <= 0) {
-      p.owlShooCd = 4.0;
+      p.owlShooCd = typeof getPrismOwlInterval === "function" ? getPrismOwlInterval(p) : 4.0;
       p.recoil = 1;
       const px = layout.gridLeft + (p.c + 0.5) * layout.tileW;
       const py = layout.gridTop + (p.r + 0.5) * layout.tileH;
@@ -162,7 +163,7 @@ function updatePrisms(dt) {
       }
     }
 
-    if (witchTargetable && p.charge >= PRISM_FIRE_INTERVAL) {
+    if (witchTargetable && p.charge >= fireInterval) {
       p.charge = 0;
       p.recoil = 1;
       const px = layout.gridLeft + (p.c + 0.5) * layout.tileW;
@@ -660,7 +661,8 @@ function drawPrisms() {
     const y = drag ? state.prismDrag.py - h / 2 : layout.gridTop + p.r * h;
     const sc = p.buildAnim ?? 1;
     const recoil = p.recoil || 0;
-    const prog = Math.min(1, (p.charge || 0) / PRISM_FIRE_INTERVAL);
+    const fireInterval = typeof getPrismFireInterval === "function" ? getPrismFireInterval(p) : PRISM_FIRE_INTERVAL;
+    const prog = Math.min(1, (p.charge || 0) / fireInterval);
     const ready = prog >= 1;
     const hot = witchActive || ready;
     const cx = w * 0.5;
@@ -711,10 +713,13 @@ function openPrismMenu(clientX, clientY, room) {
 
   const rDia = Math.floor(PRISM_COST.diamonds / 2);
   const rGold = Math.floor(PRISM_COST.gold / 2);
-  const pct = Math.round(Math.min(1, (room.charge || 0) / PRISM_FIRE_INTERVAL) * 100);
+  const fireInterval = typeof getPrismFireInterval === "function" ? getPrismFireInterval(room) : PRISM_FIRE_INTERVAL;
+  const wardCount = typeof getPrismAdjacentTalismanCount === "function" ? getPrismAdjacentTalismanCount(room) : 0;
+  const wardNote = wardCount > 0 ? ` <b>📕 Resonant Ward ×${wardCount} active!</b>` : " Place a 📕 Talisman next to it for faster cooldown.";
+  const pct = Math.round(Math.min(1, (room.charge || 0) / fireInterval) * 100);
 
   menu.innerHTML = `<div class="rm-title">💎 Prism-Shard Piercer</div>
-    <div class="rm-sub">Deep 3m anti-Witch crystal cannon. Fires <b>1 piercing lance every ${PRISM_FIRE_INTERVAL}s</b> whenever the Witch arrives (immune to W-rune locks). Charge: <b>${pct}%</b>. Drag along the 3m bottom row to move.</div>
+    <div class="rm-sub">Deep 3m anti-Witch crystal cannon. Fires <b>1 piercing lance every ${fireInterval}s</b> whenever the Witch arrives (immune to W-rune locks).${wardNote} Charge: <b>${pct}%</b>. Drag along the 3m bottom row to move.</div>
     <button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove Prism (+${rDia}💎 +${rGold}🪙)</button>
     <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
   menu.classList.add("show");

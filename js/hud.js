@@ -52,6 +52,14 @@
           dialBtn.innerHTML = `${dLabel}<span class="kh">X</span>`;
         }
       }
+      const gateBtn = document.getElementById('btn-thorngate');
+      if (gateBtn && typeof getThornGateCount === 'function' && typeof getThornGateCost === 'function') {
+        const gLabel = `🌵 Gate ${getThornGateCount()}/${MAX_THORN_GATES} ·${getThornGateCost().food}🌾 `;
+        if (gateBtn.dataset.label !== gLabel) {
+          gateBtn.dataset.label = gLabel;
+          gateBtn.innerHTML = `${gLabel}<span class="kh">N</span>`;
+        }
+      }
 
       const shortBirth = state.birthStatus
         ? (state.birthStatus.startsWith('colony full') ? 'Full'
@@ -59,7 +67,8 @@
           : state.birthStatus.startsWith('needs 14+') ? 'Low 🌾'
           : state.birthStatus.startsWith('air too stale') ? 'Low O₂'
           : state.birthStatus.startsWith('too dirty') ? 'Dirty' : state.birthStatus)
-        : (state.breedTimer > 0 ? `${Math.min(99, Math.floor(state.breedTimer / 20 * 100))}%` : '');
+        : (state.breedTimer > 0 ? `${Math.min(99, Math.floor((state.breedTimer / (typeof getNurseryBreedDuration === 'function' ? getNurseryBreedDuration() : 20)) * 100))}%` : '');
+
       const tunnelCap = getTunnelShelterCapacity();
       setText('hud-pop', `${state.dogs.length}/${getMaxCoterieCapacity()} · 🕳️${tunnelCap}` + (shortBirth ? ` · 🍼 ${shortBirth}` : ''));
       const popPill = document.getElementById('hud-pop')?.parentElement;

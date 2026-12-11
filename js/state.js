@@ -176,7 +176,7 @@ function initGame(skipTutorial = false) {
 
     food: 18,
     dirt: 8,
-    diamonds: 555,
+    diamonds: 195,
     streak: 0,
     oxygen: 88,
     hygiene: 100,

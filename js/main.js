@@ -228,7 +228,7 @@
         if (!state || state.paused) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const k = e.key.toLowerCase();
-        const keyTools = { a: 'dig', s: 'flatten', d: 'pack', f: 'nursery', g: 'toilet', h: 'listen', k: 'hospital', u: 'talisman', z: 'moss' };
+        const keyTools = { a: 'dig', s: 'flatten', d: 'pack', f: 'nursery', g: 'toilet', h: 'listen', k: 'hospital', u: 'talisman', z: 'moss', n: 'thorngate' };
         if (keyTools[k]) { selectTool(keyTools[k]); return; }
         if (k === 't') { if (state && state.treeUnlocked) selectTool('tree'); else toast('🌳 Magical Trees unlock after you build 3 hospitals or 3 nurseries.', 4000); return; }
         if (k === 'r') { if (state && state.spireUnlocked) selectTool('spire'); else toast('🗼 Stone Lookout Spire unlocks once you reach 600🌾 food.', 4000); return; }
@@ -258,7 +258,7 @@
     // ============================================================================
     const SAVE_KEY = 'prairieWatchEndless_save_v1';
     const BEST_KEY = 'prairieWatchEndless_bestDay';
-    const TRANSIENT_KEYS = new Set(['popups', 'particles', 'sonarRings', 'airParticles', 'ambientMotes', 'hoverPos', 'rainDrops', 'drag', 'predators', 'lastAlarm', 'arrows', 'shoo', 'treeDrag', 'spireDrag', 'condenserDrag', 'sundialDrag', 'phoenix', 'goldBoxes', 'fairy', 'fairyStatueDrag', 'larderDrag', 'moonFx', 'tileLoad', 'witchCycle', 'goalsHtml','prismDrag','brotherSky','barnOwlCycle','avianSystem']);
+    const TRANSIENT_KEYS = new Set(['popups', 'particles', 'sonarRings', 'airParticles', 'ambientMotes', 'hoverPos', 'rainDrops', 'drag', 'predators', 'lastAlarm', 'arrows', 'shoo', 'treeDrag', 'spireDrag', 'condenserDrag', 'sundialDrag', 'phoenix', 'goldBoxes', 'fairy', 'fairyStatueDrag', 'larderDrag', 'moonFx', 'tileLoad', 'witchCycle', 'goalsHtml','prismDrag','brotherSky','barnOwlCycle','avianSystem','ferret','thornGateDrag']);
 
     function lsGet(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
     function lsSet(key, val) { try { window.localStorage.setItem(key, val); return true; } catch (e) { return false; } }

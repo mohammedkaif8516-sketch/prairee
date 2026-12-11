@@ -481,8 +481,12 @@ function openLarderMenu(clientX, clientY, room) {
   const rDirt = Math.floor(cost.dirt / 2);
   const savePct = Math.round(getLarderEnduranceBonus() * 100);
 
+  const litterSyn = typeof hasWellFedLitterSynergy === "function" && hasWellFedLitterSynergy()
+    ? " <b>🪺 Well-Fed Litter active</b> (-20% Nursery birth time + 45s newborn rain immunity)."
+    : " Place next to a 🪺 Nursery for Well-Fed Litter.";
+
   menu.innerHTML = `<div class="rm-title">🍯 Gilded Larder</div>
-    <div class="rm-sub">Feeds underground pups and extends stay endurance by <b>${savePct}%</b>${allHolesLv3Craters() ? " (<b>Lv.3 Crater bonus active</b>)" : ""}. Drag to another dug tile to move it.</div>
+    <div class="rm-sub">Feeds underground pups and extends stay endurance by <b>${savePct}%</b>${allHolesLv3Craters() ? " (<b>Lv.3 Crater bonus active</b>)" : ""}.${litterSyn} Drag to another dug tile to move it.</div>
     <button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove Larder (+${rGold}🪙 +${rDirt}🧱)</button>
     <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
   menu.classList.add("show");

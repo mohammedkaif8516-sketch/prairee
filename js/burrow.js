@@ -7,6 +7,13 @@
       return (r + 0.6) >= waterRowStart;
     }
 
+    function isTileFlooded(r, c) {
+      if (typeof isTileRootStabilized === "function" && isTileRootStabilized(r, c)) {
+        return false;
+      }
+      return isRowSubmerged(r);
+    }
+
     function hasAdjacentRoomOfType(r, c, roomType) {
       const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
       return dirs.some(([dr, dc]) => {
@@ -26,6 +33,13 @@
       if (room === 'moss' && hasAdjacentRoomOfType(r, c, 'toilet')) {
         return 0;
       }
+      if (
+        (room === 'nursery' || room === 'moss') &&
+        typeof hasAdjacentRichLoam === 'function' &&
+        hasAdjacentRichLoam(r, c)
+      ) {
+        return 1.35;
+      }
       return 1;
     }
 
@@ -36,7 +50,7 @@
         for (let c = 0; c < COLS; c++) {
           const room = state.rooms[r][c];
           if (!room) continue;
-          if (!includeFlooded && isRowSubmerged(r)) continue;
+          if (!includeFlooded && isTileFlooded(r, c)) continue;
           const eff = getRoomEfficiency(r, c);
           if (room === 'nursery') { nursery++; nurseryEff += eff; }
           if (room === 'toilet') { toilet++; toiletEff += eff; }
@@ -66,6 +80,7 @@
       if (state.rooms && state.rooms[r] && state.rooms[r][c]) return true;
       if (typeof larderAtCell === "function" && larderAtCell(r, c)) return true;
       if (Array.isArray(state.larders) && state.larders.some((l) => l && l.r === r && l.c === c)) return true;
+      if (typeof hasThornGateAt === "function" && hasThornGateAt(r, c)) return true;
       return false;
     }
 
@@ -73,8 +88,14 @@
       const tiles = [];
       const waterRowStart = ROWS - (state.floodLevel / 100) * ROWS;
       for (let r = 1; r < ROWS; r++) {
-        if (state.floodLevel > 4 && r + 0.5 >= waterRowStart) continue;
         for (let c = 0; c < COLS; c++) {
+          if (
+            state.floodLevel > 4 &&
+            r + 0.5 >= waterRowStart &&
+            !(typeof isTileRootStabilized === "function" && isTileRootStabilized(r, c))
+          ) {
+            continue;
+          }
           if (state.grid[r][c] === 1 && !isTileOccupiedByRoom(r, c)) {
             tiles.push({ r, c, x: c + 0.5, y: r + 0.5, load: 0 });
           }

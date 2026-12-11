@@ -244,6 +244,8 @@ function update(dt) {
   }
 
   const sumpCount = getSumpCount();
+  const aqOpen = typeof getOpenAquiferCount === "function" ? getOpenAquiferCount() : 0;
+  const aqDrainMult = typeof getAquiferDrainMult === "function" ? getAquiferDrainMult() : 1;
   if (state.isStorm) {
     let totalLeak = 0;
     entrances.forEach((e) => {
@@ -252,6 +254,7 @@ function update(dt) {
       else if (e.level === 1) totalLeak += 1.15;
       else if (e.level === 2) totalLeak += 0.45;
     });
+    totalLeak += aqOpen * 0.85;
 
     if (totalLeak > 0) {
       const sumpBuffer = 1 / (1 + sumpCount * 0.08);
@@ -263,13 +266,13 @@ function update(dt) {
     } else {
       state.floodLevel = Math.max(
         0,
-        state.floodLevel - dt * (3.2 + sumpCount * 0.4),
+        state.floodLevel - dt * (3.2 + sumpCount * 0.4) * aqDrainMult,
       );
     }
   } else {
     state.floodLevel = Math.max(
       0,
-      state.floodLevel - dt * (5.5 + sumpCount * 0.65),
+      state.floodLevel - dt * (5.5 + sumpCount * 0.65) * aqDrainMult,
     );
   }
 
@@ -457,16 +460,24 @@ function update(dt) {
     state.hygiene > 40
   ) {
     const nurseryPace = 0.5 + Math.min(4, rooms.nurseryEff) * 0.3;
+    const breedDur = typeof getNurseryBreedDuration === "function" ? getNurseryBreedDuration() : 20;
     state.breedTimer += dt * nurseryPace;
-    if (state.breedTimer >= 20) {
+    if (state.breedTimer >= breedDur) {
       state.breedTimer = 0;
       state.food -= cc(6);
       spawnPrairieDog("forager");
+      const rainImmSec = typeof getNewbornRainImmunitySec === "function" ? getNewbornRainImmunitySec() : 0;
+      const newborn = state.dogs[state.dogs.length - 1];
+      if (newborn && rainImmSec > 0) {
+        newborn.rainImmune = rainImmSec;
+      }
       state.stats.births += 1;
       gain(8, 0);
       sfx.playBuild();
       addPopup(
-        "🐹 New Pup Born in Nursery!",
+        rainImmSec > 0
+          ? `🍯 Well-Fed Pup Born! (${rainImmSec}s rain immunity)`
+          : "🐹 New Pup Born in Nursery!",
         layout.width * 0.5,
         layout.gridTop + 50,
         "#fde047",
@@ -609,7 +620,11 @@ function update(dt) {
         for (let r = 2; r < ROWS; r++) {
           if (state.floodLevel > 25 && r + 0.5 >= waterRowStart) continue;
           for (let c = 1; c < COLS - 1; c++) {
-            if (state.grid[r][c] === 0 && hasAdjacentTunnel(r, c)) {
+            if (
+              state.grid[r][c] === 0 &&
+              hasAdjacentTunnel(r, c) &&
+              !(typeof isUnrevealedAquifer === "function" && isUnrevealedAquifer(r, c))
+            ) {
               candidates.push({ r, c });
             }
           }
@@ -618,6 +633,9 @@ function update(dt) {
           const pick =
             candidates[Math.floor(Math.random() * candidates.length)];
           state.grid[pick.r][pick.c] = 1;
+          if (typeof revealSubterraneanPocketAt === "function") {
+            revealSubterraneanPocketAt(pick.r, pick.c);
+          }
           state.dirt += scaled(2);
           dog.x = pick.c + 0.5;
           dog.y = pick.r + 0.5;
@@ -686,9 +704,12 @@ function update(dt) {
   let activeBedsUsed = 0;
   const maxBeds = rooms.hospitalEff * HOSPITAL_BED_CAP;
   const hygieneHealMult = state.hygiene < 50 ? 0.5 : 1.0;
+  const healCost = typeof getHospitalHealCost === "function" ? getHospitalHealCost() : cc(4);
+  const sporeHealMult = typeof getHospitalHealSpeedMult === "function" ? getHospitalHealSpeedMult() : 1.0;
 
   state.dogs.forEach((dog) => {
     if (dog.role === "sentinel") return;
+    if (dog.rainImmune > 0) dog.rainImmune = Math.max(0, dog.rainImmune - dt);
     if (dog.sick > 0) {
       sickTotal++;
       if (dog.sickLife === undefined) dog.sickLife = 13;
@@ -701,21 +722,21 @@ function update(dt) {
         activeBedsUsed < maxBeds
       ) {
         if (!dog.healPaid) {
-          if (state.food >= cc(4)) {
-            state.food -= cc(4);
+          if (state.food >= healCost) {
+            state.food -= healCost;
             dog.healPaid = true;
             addPopup(
-              `-${cc(4)}🌾 Healing`,
+              sporeHealMult > 1 ? `-${healCost}🌾 Purified Heal` : `-${healCost}🌾 Healing`,
               layout.gridLeft + dog.x * layout.tileW,
               layout.gridTop + dog.y * layout.tileH - 16,
-              "#fda4af",
+              sporeHealMult > 1 ? "#5eead4" : "#fda4af",
             );
           } else {
             dog.healing = false;
             dog.sickLife = Math.max(0, dog.sickLife - dt);
             if (state.sickToastCd <= 0) {
               state.sickToastCd = 10;
-              toast(`🌾 Need ${cc(4)} food per pup to start Hospital healing!`, 2500);
+              toast(`🌾 Need ${healCost} food per pup to start Hospital healing!`, 2500);
             }
             return;
           }
@@ -723,7 +744,7 @@ function update(dt) {
         activeBedsUsed++;
         dog.sick = Math.max(
           0,
-          dog.sick - dt * (1 + rooms.hospitalEff * 3) * hygieneHealMult,
+          dog.sick - dt * (1 + rooms.hospitalEff * 3) * hygieneHealMult * sporeHealMult,
         );
         dog.hideTimer = Math.max(dog.hideTimer || 0, 1);
         dog.healing = true;
@@ -751,7 +772,7 @@ function update(dt) {
     const underPurpleDome = sanctuaryProtecting() && sanctuaryZoneHit(dogPx);
     const underUmbrella = typeof isUnderSundialUmbrella === "function" && isUnderSundialUmbrella(dogPx);
     const outside = dog.state !== "hiding" && dog.y < 0.2;
-    if (state.isStorm && outside && !underPurpleDome && !underUmbrella) {
+    if (state.isStorm && outside && !underPurpleDome && !underUmbrella && !(dog.rainImmune > 0)) {
       dog.wet = (dog.wet || 0) + hdt;
       if (dog.wet > 3) {
         dog.sick = 40;
@@ -1083,7 +1104,9 @@ function update(dt) {
   if (typeof updateBarnOwlTargeting === "function") updateBarnOwlTargeting(dt);
   if (typeof updateMythicAvians === "function") updateMythicAvians(dt);
   if (typeof updatePrisms === "function") updatePrisms(dt);
-    
+  if (typeof updateFerret === "function") updateFerret(dt);
+  if (typeof updateRoomSynergies === "function") updateRoomSynergies(dt);
+
   updateWitchCycle(dt);
 
   // 9. Game Over Checks
@@ -1681,6 +1704,28 @@ const CODEX = [
         <li><b>Drag &amp; drop</b> to move to another empty dug tile; <b>right-click</b> (or long-press) for stats &amp; half-refund removal.</li></ul>`,
   ],
   [
+    "⛏️ Hidden Subterranean Discoveries",
+    `<p>Every burrow hides underground pockets that glimmer faintly on adjacent dirt walls before you dig into them. Auto-diggers skip unrevealed Aquifers.</p>
+        <ul><li><b>🌱 Rich Loam:</b> boosts any adjacent <b>Nursery</b> or <b>Moss Chamber</b> efficiency by <b>+35%</b> while dug (clear for 10🌾).</li>
+        <li><b>🪙 Amber Gold Vein:</b> awards <b>+10–15🪙</b> immediately when unearthed (clear leftover flecks for 6🌾).</li>
+        <li><b>🪵 Ancient Roots:</b> keeps that tile <b>flood-proof</b> so rooms and sheltering pups stay dry during storms (clear for 10🌾).</li>
+        <li><b>💧 Natural Aquifer:</b> surges water when breached, leaks in storms, and slows drainage by <b>45%</b> while open. Right-click to <b>Undug</b> and seal it, or right-click twice to drain it permanently for <b>18🌾</b>.</li>
+        <li><b>Tip:</b> on any dug discovery tile, the <b>1st right-click</b> opens Undug and the <b>2nd right-click</b> shows its info &amp; removal menu.</li></ul>`,
+  ],
+  [
+    "🦡 Black-Footed Ferret &amp; 🌵 Thorn-Plug Gates",
+    `<p>Ferrets prowl unplugged <b>Lv.0–Lv.1</b> surface holes with a <b>3.5s warning</b>—packing the mound to Lv.2+ or mud-plugging scares them off (+2🪙). Inside, they hunt up to <b>2 sheltered pups</b>.</p>
+        <ul><li><b>🌵 Thorn-Plug Gate (12🌾, 6🧱, key N, max 4):</b> placed in empty dug tunnels (rows 1–7). Pups and Bernoulli airflow pass freely, while Ferrets get repelled (<b>3 uses</b>, +4🪙) or cornered (+6🪙). Drag to move; right-click for half refund.</li>
+        <li><b>Dead-End Collapse Trap:</b> lure a Ferret into an empty dead-end branch and <b>right-click → Undug</b> the choke-point tile behind it to collapse the pocket and capture it for <b>+8🪙</b>.</li></ul>`,
+  ],
+  [
+    "✨ Underground Room Synergies",
+    `<p>Placing matching rooms side by side links them with a glowing wall bridge and unlocks bonus effects while both tiles remain active and unflooded:</p>
+        <ul><li><b>🏥 + 🌿 Purified Spores (Hospital + Moss Chamber):</b> cuts healing cost from <b>4🌾 → 2🌾</b> per pup and heals <b>25% faster</b>.</li>
+        <li><b>🪺 + 🍯 Well-Fed Litter (Nursery + Gilded Larder):</b> cuts Nursery birth time by <b>20%</b> (20s → 16s) and grants newborn pups <b>45s of rain-sickness immunity</b>.</li>
+        <li><b>📕 + 💎 Resonant Ward (Talisman + Prism-Shard Piercer):</b> each adjacent Talisman (up to 3) trims <b>1.1s</b> off Witch lance cooldown and <b>0.4s</b> off Barn Owl shoo cooldown.</li></ul>`,
+  ],
+  [
     "☀️ Sun-Dial Beacon",
     `<p>Surface utility structure (<b>120🌾, 25🧱</b>, key <b>X</b>, max 1; keep 2+ cols from holes) synced to the sky cycle.</p>
         <ul><li><b>Daytime (80s):</b> generates <b>+3🌾 every 15s</b> and speeds up nearby foragers by <b>+10%</b> (within 3 cols).</li>
@@ -1721,8 +1766,8 @@ const CODEX = [
   [
     "⌨️ Keyboard shortcuts",
     `<ul><li><b>A</b> Dig · <b>S</b> Flat · <b>D</b> Pack</li>
-        <li><b>F</b> Nursery · <b>G</b> Toilet  · <b>K</b> Hospital · <b>Z</b> Moss · <b>L</b> Larder · <b>J</b> Diggers</li>
-        <li><b>T</b> Tree · <b>R</b> Spire · <b>Y</b> Condenser · <b>X</b> Sun-Dial · <b>U</b> Talisman</li>
+        <li><b>F</b> Nursery · <b>G</b> Toilet · <b>K</b> Hospital · <b>Z</b> Moss · <b>L</b> Larder · <b>J</b> Diggers</li>
+        <li><b>T</b> Tree · <b>R</b> Spire · <b>Y</b> Condenser · <b>X</b> Sun-Dial · <b>U</b> Talisman · <b>N</b> Thorn-Plug Gate</li>
         <li><b>1 / 2 / 3</b> Hawk, Coyote, Human alarms · <b>V</b> Heal sick pups</li>
         <li><b>Drag &amp; drop</b> any room or surface structure to move it; <b>right-click</b> (or <b>long-press</b> on mobile) for info &amp; removal.</li>
         <li><b>B</b> Shelter · <b>M</b> Town map · <b>P</b> Pause · <b>C</b> Codex</li></ul>`,
@@ -1820,15 +1865,16 @@ function startHealOrder() {
     return;
   }
   state.healOrder = true;
+  const healCostNow = typeof getHospitalHealCost === "function" ? getHospitalHealCost() : cc(4);
   const outside = sick.filter((d) => !(d.y > 1.0 && d.lock !== "out")).length;
   if (outside > 0) {
     toast(
-      `💊 Healing ordered (4🌾/pup). ${outside} sick pup${outside > 1 ? "s are" : " is"} still outside: press 🏠 Shelter (B) to bring them in.`,
+      `💊 Healing ordered (${healCostNow}🌾/pup). ${outside} sick pup${outside > 1 ? "s are" : " is"} still outside: press 🏠 Shelter (B) to bring them in.`,
       7000,
     );
   } else {
     toast(
-      "💊 Healing started (4🌾/pup): sick pups are being treated in the shelter.",
+      `💊 Healing started (${healCostNow}🌾/pup): sick pups are being treated in the shelter.`,
       4000,
     );
   }
@@ -1903,14 +1949,27 @@ function roomInfoText(room) {
   const rooms = getRoomCounts(true);
   const live = getRoomCounts(false);
   const off = live[room] < rooms[room] ? " (some are flooded and offline)" : "";
-  if (room === "nursery")
-    return `Houses ${NURSERY_CAPACITY} pups each (1 incubator/room, leave 1 tile gap). Colony ${state.dogs.length}/${getMaxCoterieCapacity()} with ${rooms.nursery} nurser${rooms.nursery === 1 ? "y" : "ies"}.${state.birthStatus ? " Births: " + state.birthStatus + "." : " Births are on."}${off}`;
+  if (room === "nursery") {
+    const syn = typeof hasWellFedLitterSynergy === "function" && hasWellFedLitterSynergy()
+      ? " 🍯 Well-Fed Litter active (-20% birth time + 45s newborn rain immunity)."
+      : "";
+    return `Houses ${NURSERY_CAPACITY} pups each (1 incubator/room, leave 1 tile gap). Colony ${state.dogs.length}/${getMaxCoterieCapacity()} with ${rooms.nursery} nurser${rooms.nursery === 1 ? "y" : "ies"}.${state.birthStatus ? " Births: " + state.birthStatus + "." : " Births are on."}${syn}${off}`;
+  }
   if (room === "toilet")
     return `Services up to ${TOILET_PUP_CAP} pups each (${rooms.toiletEff * TOILET_PUP_CAP} total) & composts +2🌾 when 95%+ clean. Hygiene: ${Math.round(state.hygiene)}%.${off}`;
-  if (room === "hospital")
-    return `${HOSPITAL_BED_CAP} beds per room (${live.hospitalEff * HOSPITAL_BED_CAP} active beds). Heals sheltered sick pups for 4🌾 each${state.hygiene < 50 ? " (50% speed: low hygiene)" : ""}.${off}`;
-  if (room === "moss")
-    return `Air Lung (rows 1–3, away from Toilets): slows O₂ drain by 35% & trickles +1.5 O₂/s even when vents are plugged or all holes are Lv.3.${off}`;
+  if (room === "hospital") {
+    const hCost = typeof getHospitalHealCost === "function" ? getHospitalHealCost() : cc(4);
+    const syn = typeof hasPurifiedSporesSynergy === "function" && hasPurifiedSporesSynergy()
+      ? " 🌿 Purified Spores active (+25% heal speed)."
+      : "";
+    return `${HOSPITAL_BED_CAP} beds per room (${live.hospitalEff * HOSPITAL_BED_CAP} active beds). Heals sheltered sick pups for ${hCost}🌾 each${state.hygiene < 50 ? " (50% speed: low hygiene)" : ""}.${syn}${off}`;
+  }
+  if (room === "moss") {
+    const syn = typeof hasPurifiedSporesSynergy === "function" && hasPurifiedSporesSynergy()
+      ? " 🏥 Purified Spores active with adjacent Hospital."
+      : "";
+    return `Air Lung (rows 1–3, away from Toilets): slows O₂ drain by 35% & trickles +1.5 O₂/s even when vents are plugged or all holes are Lv.3.${syn}${off}`;
+  }
   return "";
 }
 function openRoomMenu(clientX, clientY, cell) {
@@ -4279,6 +4338,7 @@ function isDugTileOccupied(row, col) {
   if (!state) return true;
   if (state.rooms?.[row]?.[col]) return true;
   if (state.talismans?.[row]?.[col]) return true;
+  if (typeof hasThornGateAt === "function" && hasThornGateAt(row, col)) return true;
   if (typeof larderAtCell === "function" && larderAtCell(row, col)) return true;
   if (Array.isArray(state.larders) && state.larders.some((l) => l && l.r === row && l.c === col)) return true;
   const av = state.avianSystem;
@@ -4348,12 +4408,22 @@ function undugTileAt(row, col) {
     addPopup("Remove the room/item in this tile first!", px, py, "#fca5a5");
     return false;
   }
+  if (typeof tryCollapseTrapFerret === "function" && tryCollapseTrapFerret(row, col)) {
+    const refundDirt = typeof scaled === "function" ? scaled(1) : 1;
+    state.dirt = (state.dirt || 0) + refundDirt;
+    updateHUD();
+    updateObjectivesUI();
+    return true;
+  }
   if (wouldOrphanTunnels(row, col)) {
     addPopup("Cannot cut off connected tunnels!", px, py, "#fca5a5");
     return false;
   }
 
   state.grid[row][col] = 0;
+  if (typeof onSubterraneanTileUndug === "function") {
+    onSubterraneanTileUndug(row, col);
+  }
   if (state.tileLoad?.[row]) state.tileLoad[row][col] = 0;
 
   if (row === 0) {
@@ -4384,22 +4454,48 @@ function undugTileAt(row, col) {
   return true;
 }
 
+let _lastUndugMenuCell = null;
+
 function openUndugTileMenu(clientX, clientY, cell) {
   if (!state || !state.running || state.paused || state.view !== "burrow" || !cell) return false;
   if (cell.row < 0 || cell.row >= ROWS || state.grid[cell.row]?.[cell.col] !== 1) return false;
   if (isDugTileOccupied(cell.row, cell.col)) return false;
+
+  const pocket = typeof getPocketAt === "function" ? getPocketAt(cell.row, cell.col) : null;
+  const hasRevealedPocket = !!(pocket && pocket.revealed);
+  const now = Date.now();
+  const isSecondRightClick = !!(
+    hasRevealedPocket &&
+    _lastUndugMenuCell &&
+    _lastUndugMenuCell.r === cell.row &&
+    _lastUndugMenuCell.c === cell.col &&
+    _lastUndugMenuCell.mode === "undug" &&
+    now - _lastUndugMenuCell.at < 8000
+  );
+
+  if (isSecondRightClick && typeof openPocketMenu === "function") {
+    _lastUndugMenuCell = { r: cell.row, c: cell.col, mode: "pocket", at: now };
+    return openPocketMenu(clientX, clientY, pocket);
+  }
+
+  _lastUndugMenuCell = hasRevealedPocket
+    ? { r: cell.row, c: cell.col, mode: "undug", at: now }
+    : null;
 
   const menu = document.getElementById("room-menu");
   if (!menu) return false;
   menuCtx = null;
   const refundDirt = typeof scaled === "function" ? scaled(1) : 1;
   const isHole = cell.row === 0;
+  const pocketHint = hasRevealedPocket
+    ? `<br><span style="color:#fde68a;opacity:0.9;">Right-click again to see this feature's function or remove it.</span>`
+    : "";
 
   menu.innerHTML = `<div class="rm-title">${isHole ? "🕳️ Surface Hole" : "🧱 Dug Tunnel Tile"}</div>
     <div class="rm-sub">${
       isHole
         ? `Fill this surface hole back in with dirt (+${refundDirt}🧱).`
-        : `Fill this empty tunnel tile back in with dirt (+${refundDirt}🧱).`
+        : `Fill this empty tunnel tile back in with dirt (+${refundDirt}🧱).${pocketHint}`
     }</div>
     <button type="button" id="rm-undug" style="margin-bottom:6px">🧱 ${isHole ? "Undug hole" : "Undug tile"} (+${refundDirt}🧱)</button>
     <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;

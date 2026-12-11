@@ -275,6 +275,9 @@ function handleCanvasClick(clientX, clientY) {
       return;
     }
     state.grid[row][col] = 1;
+    if (typeof revealSubterraneanPocketAt === "function") {
+      revealSubterraneanPocketAt(row, col);
+    }
     const dirtGain = scaled(2);
     state.dirt += dirtGain;
     addPopup(`+${dirtGain}🧱`, x, y - 6, "#fcd34d");
@@ -393,6 +396,10 @@ function handleCanvasClick(clientX, clientY) {
       sfx.playBuild();
       spawnParticles(x, y, ["#fde047", "#f87171", "#ffffff"], 14, 0.95);
       addPopup("📕 Talisman Book Placed!", x, y, "#fde047");
+    }
+  } else if (state.tool === "thorngate") {
+    if (typeof placeThornGateAt === "function") {
+      placeThornGateAt(row, col);
     }
   } else if (state.tool === "pack" || state.tool === "flatten") {
     addPopup(
