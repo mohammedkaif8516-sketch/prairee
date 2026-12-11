@@ -8,10 +8,22 @@
     diamonds: { icon: "💎", name: "Diamonds" },
   };
   const TOOL_LABEL = {
-    nursery: "🪺 Nursery built", toilet: "🚽 Toilet built",
+    nursery: "🪺 Nursery built",
+    toilet: "🚽 Toilet built",
     prism: "💎 Prism-Shard Piercer built",
-    hospital: "🏥 Hospital built", talisman: "📕 Talisman Book", tree: "🌳 Magical Tree",
-    spire: "🗼 Stone Lookout Spire", condenser: "🔭 Starlight Condenser", sundial: "☀️ Sun-Dial Beacon", moss: "🌿 Moss Chamber built", larder: "🍯 Gilded Larder built", pack: "⛰️ Packing mounds", flatten: "🧹 Flattening mounds",
+    hospital: "🏥 Hospital built",
+    talisman: "📕 Talisman Book",
+    thorngate: "🌵 Thorn-Plug Gate",
+    tree: "🌳 Magical Tree",
+    spire: "🗼 Stone Lookout Spire",
+    condenser: "🔭 Starlight Condenser",
+    sundial: "☀️ Sun-Dial Beacon",
+    moss: "🌿 Moss Chamber built",
+    larder: "🍯 Gilded Larder built",
+    incubator: "🪺 Mythic Egg Incubator",
+    roostTree: "🌳 Mythic Roost Tree",
+    pack: "⛰️ Packing mounds",
+    flatten: "🧹 Flattening mounds",
     dig: "⛏️ Dig tool",
   };
   const fresh = () => ({ totals: { food: {}, dirt: {}, gold: {}, diamonds: {} }, log: [] });
@@ -25,6 +37,13 @@
         const remap = {
           "Other (placeLarderAt)": TOOL_LABEL.larder,
           "Other (updateLarders)": "🍯 Gilded Larder feeding",
+          "Other (placePrismAt)": TOOL_LABEL.prism,
+          "Other (placeThornGateAt)": TOOL_LABEL.thorngate,
+          "Other (plantRoostTreeAt)": TOOL_LABEL.roostTree,
+          "Other (placeIncubatorAndEgg)": TOOL_LABEL.incubator,
+          "Other (clearPocketFromTile)": "⛏️ Cleared subterranean pocket",
+          "Other (handleTownClick)": "🏘️ Founded Town Map mound",
+          "Other (runRandomEvent)": "🪰 Flea outbreak (event)",
         };
         let changed = false;
         L.log.forEach((e) => {
@@ -82,6 +101,9 @@
       if (/fairy\.js/i.test(ln)) return "installFairyInput";
       if (/larder\.js/i.test(ln)) return "placeLarderAt";
       if (/prism\.js/i.test(ln)) return "placePrismAt";
+      if (/ferret\.js/i.test(ln)) return "placeThornGateAt";
+      if (/subterranean\.js/i.test(ln)) return "clearPocketFromTile";
+      if (/mythic-avians\.js/i.test(ln)) return "placeIncubatorAndEgg";
     }
     return "";
   }
@@ -96,6 +118,12 @@
     else if (/placeSundialAt/i.test(name)) reason = TOOL_LABEL.sundial;
     else if (/placeLarderAt/i.test(name)) reason = TOOL_LABEL.larder;
     else if (/placePrismAt/i.test(name)) reason = TOOL_LABEL.prism;
+    else if (/placeThornGateAt/i.test(name)) reason = TOOL_LABEL.thorngate;
+    else if (/plantRoostTreeAt/i.test(name)) reason = TOOL_LABEL.roostTree;
+    else if (/placeIncubatorAndEgg/i.test(name)) reason = TOOL_LABEL.incubator;
+    else if (/clearPocketFromTile/i.test(name)) reason = "⛏️ Cleared subterranean pocket";
+    else if (/handleTownClick/i.test(name)) reason = "🏘️ Founded Town Map mound";
+    else if (/runRandomEvent/i.test(name)) reason = "🪰 Flea outbreak (event)";
     else if (/updateLarders/i.test(name)) {
       const rapid = (state.larders || []).some((l) => (l.activeSec || 0) >= 75);
       reason = rapid ? "🍯 Gilded Larder (rapid drain ⚡)" : "🍯 Gilded Larder feeding";
@@ -115,14 +143,29 @@
     const b = (state.stats && state.stats.births) || 0;
     let nb = b - lastBirths;
     lastBirths = b;
+    const activeHealCost = typeof getHospitalHealCost === "function" ? getHospitalHealCost() : cc(4);
+    const sporesOn = typeof hasPurifiedSporesSynergy === "function" && hasPurifiedSporesSynergy();
     pending.forEach((p) => {
       let r;
       if (p.res === "food") {
-        if (nb > 0 && Math.abs(p.amt - cc(6)) < 0.01) { nb--; r = "🪺 Pup births (Nursery)"; }
-else if (state.healOrder && Math.abs(p.amt - cc(4)) < 0.01) r = "🏥 Hospital healing (" + cc(4) + "🌾/pup)";
-        else if (p.amt < 1) r = "🍽️ Starving sealed pups";
-        else r = "🐹 Colony eating (every 18s)";
-      } else r = "Other (simulation)";
+        if (nb > 0 && Math.abs(p.amt - cc(6)) < 0.01) {
+          nb--;
+          r = "🪺 Pup births (Nursery)";
+        } else if (
+          state.healOrder &&
+          (Math.abs(p.amt - activeHealCost) < 0.01 || Math.abs(p.amt - cc(4)) < 0.01)
+        ) {
+          r = sporesOn && Math.abs(p.amt - activeHealCost) < 0.01
+            ? "🏥 Hospital healing — Purified Spores (" + activeHealCost + "🌾/pup)"
+            : "🏥 Hospital healing (" + cc(4) + "🌾/pup)";
+        } else if (p.amt < 1) {
+          r = "🍽️ Starving sealed pups";
+        } else {
+          r = "🐹 Colony eating (every 18s)";
+        }
+      } else {
+        r = "Other (simulation)";
+      }
       record(p.res, p.amt, r);
     });
     pending = [];

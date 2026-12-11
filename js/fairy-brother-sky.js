@@ -29,7 +29,7 @@
   }
   const TRAIL_LEN = 30;
   const MAX_FX = 110;
-  const BRO_SCALE = 1.2;
+  const BRO_SCALE = 0.9;
 
   const GIFT_BOXES = [
     { kind: "diamonds", label: "+3💎",   amount: 3,   fill: "#f8fafc", stroke: "#cbd5e1", glow: "#ffffff", ribbon: "#93c5fd", textCol: "#0f172a" },
@@ -789,16 +789,16 @@
     if (deadly) {
       ctx.strokeStyle = "#1a0a10"; ctx.lineWidth = 5.4; trace(); ctx.stroke();
       ctx.strokeStyle = "#b91c1c"; ctx.lineWidth = 1.6; ctx.setLineDash([3, 4]); trace(); ctx.stroke(); ctx.setLineDash([]);
-      const tipP = pts[N], pu = 4.2 + Math.sin(t * 2.5) * 0.5;
-      const og = ctx.createRadialGradient(tipP[0], tipP[1], 0, tipP[0], tipP[1], pu * 2.2);
-      og.addColorStop(0, "rgba(254,202,202,0.55)"); og.addColorStop(0.4, "rgba(239,68,68,0.35)"); og.addColorStop(1, "rgba(127,29,29,0)");
-      ctx.fillStyle = og; ctx.beginPath(); ctx.arc(tipP[0], tipP[1], pu * 2.2, 0, Math.PI * 2); ctx.fill();
+      const tipP = pts[N], pu = 3.4 + Math.sin(t * 2.5) * 0.4;
+      const og = ctx.createRadialGradient(tipP[0], tipP[1], 0, tipP[0], tipP[1], pu * 1.7);
+      og.addColorStop(0, "rgba(254,202,202,0.28)"); og.addColorStop(0.45, "rgba(239,68,68,0.16)"); og.addColorStop(1, "rgba(127,29,29,0)");
+      ctx.fillStyle = og; ctx.beginPath(); ctx.arc(tipP[0], tipP[1], pu * 1.7, 0, Math.PI * 2); ctx.fill();
     } else {
       ctx.strokeStyle = "#b45309"; ctx.lineWidth = 4; trace(); ctx.stroke();
       ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 2; trace(); ctx.stroke();
       const tipP = pts[N];
-      ctx.fillStyle = "#fffbeb";
-      drawStar4(tipP[0], tipP[1], 3.4 + Math.sin(t * 2.4) * 0.6, t * 0.8);
+      ctx.fillStyle = "#fef3c7";
+      drawStar4(tipP[0], tipP[1], 2.1 + Math.sin(t * 2.4) * 0.35, t * 0.8);
     }
     ctx.restore();
   }
@@ -1031,22 +1031,21 @@
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    const aura = ctx.createRadialGradient(0, -16, 3, 0, -16, 44);
-    aura.addColorStop(0, rgba(P.glow, 0.22 * pulse));
-    aura.addColorStop(0.55, rgba(P.glow, 0.08));
+    const aura = ctx.createRadialGradient(0, -16, 3, 0, -16, 26);
+    aura.addColorStop(0, rgba(P.glow, 0.09 * pulse));
+    aura.addColorStop(0.6, rgba(P.glow, 0.03));
     aura.addColorStop(1, rgba(P.glow, 0));
     ctx.fillStyle = aura;
-    ctx.beginPath(); ctx.arc(0, -16, 44, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -16, 26, 0, Math.PI * 2); ctx.fill();
 
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
     ctx.translate(0, -22); ctx.rotate(t * 0.05);
     for (let k = 0; k < 8; k++) {
       ctx.rotate(Math.PI / 4);
-      const rg = ctx.createLinearGradient(0, 0, 52, 0);
-      rg.addColorStop(0, "rgba(255,246,205,0.16)"); rg.addColorStop(1, "rgba(255,246,205,0)");
+      const rg = ctx.createLinearGradient(0, 0, 26, 0);
+      rg.addColorStop(0, "rgba(255,246,205,0.05)"); rg.addColorStop(1, "rgba(255,246,205,0)");
       ctx.fillStyle = rg;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(52, -3.2); ctx.lineTo(52, 3.2); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(26, -2.2); ctx.lineTo(26, 2.2); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
 
@@ -1164,9 +1163,9 @@
 
     ctx.save();
     ctx.translate(0, hemY + 3); ctx.scale(1, 0.3);
-    const mg = ctx.createRadialGradient(0, 0, 0, 0, 0, 20);
-    mg.addColorStop(0, rgba("255,255,255", 0.42)); mg.addColorStop(1, rgba("255,255,255", 0));
-    ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
+    const mg = ctx.createRadialGradient(0, 0, 0, 0, 0, 15);
+    mg.addColorStop(0, rgba("255,255,255", 0.14)); mg.addColorStop(1, rgba("255,255,255", 0));
+    ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
     const ng = ctx.createLinearGradient(0, -21, 0, -17);
@@ -1237,31 +1236,31 @@
     const tipx = 9 + Math.cos(-0.8) * 19;
     const tipy = -10 + lift + Math.sin(-0.8) * 19;
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = "#fffbeb";
-    for (let i = 0; i < 4; i++) {
-      const an = t * 1.3 + i * (Math.PI / 2);
-      drawStar4(tipx + Math.cos(an) * 8.5, tipy + Math.sin(an) * 6.5, 1.3, an);
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = "#fef3c7";
+    for (let i = 0; i < 3; i++) {
+      const an = t * 1.3 + i * ((Math.PI * 2) / 3);
+      drawStar4(tipx + Math.cos(an) * 7, tipy + Math.sin(an) * 5.2, 0.85, an);
     }
     ctx.restore();
 
     ctx.save();
     ctx.translate(0, -36); ctx.rotate(-0.12);
-    ctx.strokeStyle = rgba("253,224,130", 0.14 * pulse); ctx.lineWidth = 2.4;
+    ctx.strokeStyle = rgba("253,224,130", 0.08 * pulse); ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.ellipse(0, 0, 8.2, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = rgba("255,248,218", 0.55); ctx.lineWidth = 1.0;
+    ctx.strokeStyle = rgba("255,248,218", 0.34); ctx.lineWidth = 0.9;
     ctx.beginPath(); ctx.ellipse(0, 0, 8.2, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = rgba("253,224,130", 0.35); ctx.lineWidth = 0.6;
+    ctx.strokeStyle = rgba("253,224,130", 0.2); ctx.lineWidth = 0.5;
     ctx.beginPath(); ctx.ellipse(0, 0, 6.6, 1.7, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
 
     ctx.save();
     ctx.fillStyle = "#fde68a";
-    for (let i = 0; i < 4; i++) {
-      const mx = Math.cos(t * 0.6 + i * 1.57) * (18 + (i % 2) * 4);
-      const my = -12 + Math.sin(t * 0.8 + i * 1.7) * 18;
-      ctx.globalAlpha = 0.20 + 0.15 * Math.sin(t * 2 + i);
-      drawStar4(mx, my, 0.7 + (i % 2) * 0.2, t * 0.5 + i);
+    for (let i = 0; i < 3; i++) {
+      const mx = Math.cos(t * 0.6 + i * 2.09) * (15 + (i % 2) * 3);
+      const my = -12 + Math.sin(t * 0.8 + i * 1.7) * 14;
+      ctx.globalAlpha = 0.1 + 0.08 * Math.sin(t * 2 + i);
+      drawStar4(mx, my, 0.55 + (i % 2) * 0.15, t * 0.5 + i);
     }
     ctx.restore();
 
@@ -1287,12 +1286,12 @@
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    const aura = ctx.createRadialGradient(0, -14, 4, 0, -14, 66);
-    aura.addColorStop(0, rgba("239,68,68", 0.42 * pulse));
-    aura.addColorStop(0.45, rgba("127,29,29", 0.2));
+    const aura = ctx.createRadialGradient(0, -14, 4, 0, -14, 34);
+    aura.addColorStop(0, rgba("239,68,68", 0.16 * pulse));
+    aura.addColorStop(0.5, rgba("127,29,29", 0.08));
     aura.addColorStop(1, rgba("60,0,10", 0));
     ctx.fillStyle = aura;
-    ctx.beginPath(); ctx.arc(0, -14, 66, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -14, 34, 0, Math.PI * 2); ctx.fill();
 
     ctx.lineWidth = 2.2;
     for (let i = 0; i < 3; i++) {
@@ -1405,9 +1404,8 @@
     ctx.closePath(); ctx.fill();
 
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const fg = ctx.createLinearGradient(0, hemY + 7, 0, hemY - 12);
-    fg.addColorStop(0, "rgba(255,180,70,0.85)"); fg.addColorStop(0.45, "rgba(239,68,68,0.55)"); fg.addColorStop(1, "rgba(127,29,29,0)");
+    const fg = ctx.createLinearGradient(0, hemY + 7, 0, hemY - 10);
+    fg.addColorStop(0, "rgba(255,180,70,0.42)"); fg.addColorStop(0.45, "rgba(239,68,68,0.26)"); fg.addColorStop(1, "rgba(127,29,29,0)");
     ctx.fillStyle = fg;
     for (let i = 0; i < 8; i++) {
       const x = -13 + i * 3.7 + Math.sin(t * 2 + i) * 0.8;
@@ -1489,10 +1487,9 @@
     ctx.restore();
 
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const eg = ctx.createRadialGradient(2.6, -24.2, 0, 2.6, -24.2, 7.5);
-    eg.addColorStop(0, rgba("255,170,60", 0.65 * flick)); eg.addColorStop(1, rgba("239,68,68", 0));
-    ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(2.6, -24.2, 7.5, 0, Math.PI * 2); ctx.fill();
+    const eg = ctx.createRadialGradient(2.6, -24.2, 0, 2.6, -24.2, 4.2);
+    eg.addColorStop(0, rgba("255,170,60", 0.28 * flick)); eg.addColorStop(1, rgba("239,68,68", 0));
+    ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(2.6, -24.2, 4.2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     const eyeG = ctx.createRadialGradient(2.6, -24.3, 0.1, 2.6, -24.3, 2.4);
     eyeG.addColorStop(0, "#fff7b0"); eyeG.addColorStop(0.5, "#fb923c"); eyeG.addColorStop(1, "#b91c1c");
@@ -1556,51 +1553,49 @@
 
       const tipx = 9 + Math.cos(-0.8) * 24, tipy = -10 + lift + Math.sin(-0.8) * 24;
       ctx.save();
-      ctx.globalCompositeOperation = "lighter";
       for (let i = 0; i < 3; i++) {
-        const h = 7 + Math.sin(t * 7 + i * 2) * 2.5, off = (i - 1) * 2.4;
+        const h = 5 + Math.sin(t * 7 + i * 2) * 1.6, off = (i - 1) * 2.0;
         const fg2 = ctx.createLinearGradient(0, tipy, 0, tipy - h);
-        fg2.addColorStop(0, "rgba(255,150,60,0.8)"); fg2.addColorStop(1, "rgba(239,68,68,0)");
+        fg2.addColorStop(0, "rgba(255,150,60,0.42)"); fg2.addColorStop(1, "rgba(239,68,68,0)");
         ctx.fillStyle = fg2;
         ctx.beginPath();
-        ctx.moveTo(tipx + off - 1.8, tipy + 1);
-        ctx.quadraticCurveTo(tipx + off + Math.sin(t * 5 + i) * 1.5, tipy - h * 0.5, tipx + off + Math.sin(t * 4 + i) * 1.8, tipy - h);
-        ctx.quadraticCurveTo(tipx + off + 1.2, tipy - h * 0.4, tipx + off + 1.8, tipy + 1);
+        ctx.moveTo(tipx + off - 1.5, tipy + 1);
+        ctx.quadraticCurveTo(tipx + off + Math.sin(t * 5 + i) * 1.2, tipy - h * 0.5, tipx + off + Math.sin(t * 4 + i) * 1.4, tipy - h);
+        ctx.quadraticCurveTo(tipx + off + 1.0, tipy - h * 0.4, tipx + off + 1.5, tipy + 1);
         ctx.closePath(); ctx.fill();
       }
+      ctx.globalAlpha = 0.45;
       ctx.fillStyle = "#fecaca";
-      for (let i = 0; i < 3; i++) {
-        const an = t * 1.6 + i * 2.09;
-        drawStar4(tipx + Math.cos(an) * 8.5, tipy + Math.sin(an) * 6.5, 1.2, an);
+      for (let i = 0; i < 2; i++) {
+        const an = t * 1.6 + i * Math.PI;
+        drawStar4(tipx + Math.cos(an) * 7, tipy + Math.sin(an) * 5.2, 0.85, an);
       }
       ctx.restore();
     }
 
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
     ctx.translate(0, -37); ctx.rotate(-0.1);
-    ctx.strokeStyle = rgba("239,68,68", 0.28); ctx.lineWidth = 3;
+    ctx.strokeStyle = rgba("239,68,68", 0.14); ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(0, 0, 9.2, 2.5, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = rgba("255,90,70", 0.9);
+    ctx.fillStyle = rgba("220,70,60", 0.55);
     for (let i = 0; i < 9; i++) {
       const an = t * 0.5 + (i / 9) * Math.PI * 2;
       const sx = Math.cos(an) * 9.2, sy = Math.sin(an) * 2.5;
-      const r = 1.6 + (i % 3) * 0.7 + Math.sin(t * 3 + i) * 0.3;
+      const r = 1.4 + (i % 3) * 0.5 + Math.sin(t * 3 + i) * 0.25;
       ctx.save(); ctx.translate(sx, sy); ctx.rotate(an + Math.PI / 2);
-      ctx.beginPath(); ctx.moveTo(0, -r * 2); ctx.lineTo(r * 0.7, r * 0.6); ctx.lineTo(-r * 0.7, r * 0.6); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, -r * 1.8); ctx.lineTo(r * 0.65, r * 0.55); ctx.lineTo(-r * 0.65, r * 0.55); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
     ctx.restore();
 
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    for (let i = 0; i < 10; i++) {
-      const prog = ((t * 14 + i * 19) % 72) / 72;
-      const ex = Math.sin(t * 0.9 + i * 1.3) * (14 + (i % 4) * 5);
-      const ey = 26 - prog * 70;
-      ctx.globalAlpha = Math.sin(prog * Math.PI) * 0.85 * flick;
+    for (let i = 0; i < 5; i++) {
+      const prog = ((t * 14 + i * 29) % 72) / 72;
+      const ex = Math.sin(t * 0.9 + i * 1.3) * (12 + (i % 3) * 4);
+      const ey = 24 - prog * 62;
+      ctx.globalAlpha = Math.sin(prog * Math.PI) * 0.4 * flick;
       ctx.fillStyle = i % 3 === 0 ? "#fde68a" : (i % 3 === 1 ? "#fb923c" : "#ef4444");
-      ctx.beginPath(); ctx.arc(ex, ey, 0.7 + (i % 3) * 0.35, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(ex, ey, 0.6 + (i % 2) * 0.25, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
 
