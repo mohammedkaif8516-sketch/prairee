@@ -5,7 +5,7 @@
 const PRISM_COST = { diamonds: 10, gold: 150 };
 const PRISM_FIRE_INTERVAL = 9.8; // one shot per 9.8s
 const MAX_PRISMS = 1;
-const PRISM_HOTKEY = "p"; // Q is already used by main.js (dig). Change here if P is taken.
+const PRISM_HOTKEY = "i"; // Q is already used by main.js (dig). Change here if P is taken.
 
 // ----------------------------------------------------------------------------
 // Render-only effect data lives in a WeakMap so it is never written to saves.
@@ -928,6 +928,7 @@ function openPrismMenu(clientX, clientY, room) {
 
   window.addEventListener("keydown", (e) => {
     if (!state || !state.running || state.paused) return;
+    if (typeof codexOpen !== "undefined" && codexOpen) return;
     const tag = e.target && e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
     if (e.key && e.key.toLowerCase() === PRISM_HOTKEY && !e.ctrlKey && !e.metaKey && !e.altKey) {

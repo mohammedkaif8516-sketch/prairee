@@ -938,8 +938,25 @@
 
     function drawTutorialHighlights(W, H) {
       if (!state || !state.tutorial || !state.tutorial.active) return;
-      const step = state.tutorial.step;
-      const pulse = 0.55 + 0.45 * Math.sin(state.time * 6);
+      const stepId = typeof getTutorialStepId === 'function' ? getTutorialStepId() : null;
+      if (!stepId) return;
+      const pulse = 0.55 + 0.45 * Math.sin((performance.now() / 1000) * 6);
+
+      const boxTile = (r, c, label, color = '#fde047') => {
+        const tx = layout.gridLeft + c * layout.tileW;
+        const ty = layout.gridTop + r * layout.tileH;
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color === '#fde047'
+          ? `rgba(253, 224, 71, ${pulse * 0.18})`
+          : `rgba(110, 231, 183, ${pulse * 0.18})`;
+        ctx.strokeRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
+        ctx.fillRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
+        ctx.setLineDash([]);
+        ctx.fillStyle = color;
+        ctx.font = '900 10px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, tx + layout.tileW * 0.5, ty - 4);
+      };
 
       ctx.save();
       ctx.strokeStyle = `rgba(253, 224, 71, ${pulse})`;
@@ -947,7 +964,7 @@
       ctx.lineWidth = 2.5;
       ctx.setLineDash([6, 4]);
 
-      if (step === 0) {
+      if (stepId === 'chew_grass') {
         let targetCol = 10;
         for (let c = 0; c < COLS; c++) {
           if (state.grass[c].height > 0.5 && !state.entrances.some(e => e.col === c)) {
@@ -963,26 +980,27 @@
         ctx.font = '900 10px Nunito, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('CLICK GRASS', gx + layout.tileW * 0.5, layout.surfaceHeight - 42);
-      } else if (step === 2) {
+      } else if (stepId === 'dig_pocket') {
         let tr = 3, tc = 6;
-        outer: for (let r = 1; r < ROWS; r++) {
-          for (let c = 1; c < COLS - 1; c++) {
-            if (state.grid[r][c] === 0 && hasAdjacentTunnel(r, c)) {
-              tr = r; tc = c;
-              break outer;
+        if (state.tutorial.pocketCell && state.grid[state.tutorial.pocketCell.r]?.[state.tutorial.pocketCell.c] === 0) {
+          tr = state.tutorial.pocketCell.r;
+          tc = state.tutorial.pocketCell.c;
+        } else {
+          outer: for (let r = 1; r < ROWS; r++) {
+            for (let c = 1; c < COLS - 1; c++) {
+              if (state.grid[r][c] === 0 && hasAdjacentTunnel(r, c)) {
+                tr = r; tc = c;
+                break outer;
+              }
             }
           }
         }
-        const tx = layout.gridLeft + tc * layout.tileW;
-        const ty = layout.gridTop + tr * layout.tileH;
-        ctx.strokeRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
-        ctx.fillRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#fde047';
-        ctx.font = '900 10px Nunito, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('DIG HERE', tx + layout.tileW * 0.5, ty - 4);
-      } else if (step === 3) {
+        boxTile(tr, tc, 'DIG SHIMMER', '#fde047');
+      } else if (stepId === 'inspect_pocket') {
+        const pc = state.tutorial.pocketCell ||
+          (typeof ensureSubterraneanPockets === 'function' && ensureSubterraneanPockets().find(p => p.revealed && state.grid[p.r]?.[p.c] === 1));
+        if (pc) boxTile(pc.r, pc.c, '2× RIGHT-CLICK', '#fde047');
+      } else if (stepId === 'pack_crater') {
         const ent = state.entrances.find(e => e.level < 3) || state.entrances[0];
         if (ent) {
           const ex = layout.gridLeft + ent.col * layout.tileW;
@@ -993,42 +1011,86 @@
           ctx.textAlign = 'center';
           ctx.fillText('PACK CRATER (Lv.3)', ex + layout.tileW * 0.5, layout.surfaceHeight - 44);
         }
-      } else if (step === 4) {
+      } else if (stepId === 'bernoulli') {
         const targetCol = 8;
         let targetRow = 0;
         for (let r = 2; r >= 0; r--) {
-          if (state.grid[r][targetCol] === 0) {
-            targetRow = r;
-          }
+          if (state.grid[r][targetCol] === 0) targetRow = r;
         }
-        const tx = layout.gridLeft + targetCol * layout.tileW;
-        const ty = layout.gridTop + targetRow * layout.tileH;
-        ctx.strokeRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
-        ctx.fillRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#6ee7b7';
-        ctx.font = '900 10px Nunito, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(targetRow === 0 ? 'DIG 2ND EXIT' : 'DIG TOWARD SURFACE', tx + layout.tileW * 0.5, ty - 4);
-      } else if (step === 5) {
-        let tr = 2, tc = 6;
+        boxTile(targetRow, targetCol, targetRow === 0 ? 'DIG 2ND EXIT' : 'DIG TOWARD SURFACE', '#6ee7b7');
+      } else if (stepId === 'toilet' || stepId === 'hospital') {
         outerRoom: for (let r = 1; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
             if (state.grid[r][c] === 1 && !state.rooms[r][c]) {
-              tr = r; tc = c;
+              boxTile(r, c, stepId === 'toilet' ? 'PLACE TOILET' : 'PLACE HOSPITAL', '#6ee7b7');
               break outerRoom;
             }
           }
         }
-        const tx = layout.gridLeft + tc * layout.tileW;
-        const ty = layout.gridTop + tr * layout.tileH;
-        ctx.strokeRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
-        ctx.fillRect(tx + 2, ty + 2, layout.tileW - 4, layout.tileH - 4);
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#6ee7b7';
-        ctx.font = '900 10px Nunito, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('PLACE ROOM HERE', tx + layout.tileW * 0.5, ty - 4);
+      } else if (stepId === 'nursery') {
+        outerNur: for (let r = 4; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (roomPlacementValid('nursery', r, c)) {
+              boxTile(r, c, 'PLACE NURSERY', '#fde047');
+              break outerNur;
+            }
+          }
+        }
+      } else if (stepId === 'synergy') {
+        // Prefer highlighting a valid Moss tile right beside a Hospital; else any valid Moss tile
+        let picked = null;
+        for (let r = 1; r <= 3 && !picked; r++) {
+          for (let c = 0; c < COLS && !picked; c++) {
+            if (roomPlacementValid('moss', r, c) && hasAdjacentRoomOfType(r, c, 'hospital')) {
+              picked = { r, c, label: 'PLACE MOSS HERE!' };
+            }
+          }
+        }
+        if (!picked) {
+          for (let r = 1; r <= 3 && !picked; r++) {
+            for (let c = 0; c < COLS && !picked; c++) {
+              if (roomPlacementValid('moss', r, c)) {
+                picked = { r, c, label: 'PLACE MOSS, THEN DRAG 🏥' };
+              }
+            }
+          }
+        }
+        if (picked) boxTile(picked.r, picked.c, picked.label, '#6ee7b7');
+      } else if (stepId === 'talisman') {
+        outerTal: for (let r = 1; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (state.grid[r][c] === 1 && !state.rooms[r][c] && !(state.talismans && state.talismans[r][c])) {
+              boxTile(r, c, 'PLACE TALISMAN', '#fde047');
+              break outerTal;
+            }
+          }
+        }
+      } else if (stepId === 'ferret_gate') {
+        const targetCol = state.ferret ? state.ferret.entryCol : (state.entrances[0]?.col ?? 6);
+        let best = null;
+        let bestDist = Infinity;
+        for (let r = 1; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (typeof thornGateDropValid === 'function' && thornGateDropValid(r, c)) {
+              const d = Math.abs(c - targetCol) + r;
+              if (d < bestDist) { bestDist = d; best = { r, c }; }
+            }
+          }
+        }
+        if (best) boxTile(best.r, best.c, 'PLACE GATE [N]', '#6ee7b7');
+      } else if (stepId === 'undug_trap') {
+        outerUndug: for (let r = ROWS - 1; r >= 1; r--) {
+          for (let c = 0; c < COLS; c++) {
+            if (
+              state.grid[r][c] === 1 &&
+              typeof isDugTileOccupied === 'function' && !isDugTileOccupied(r, c) &&
+              typeof wouldOrphanTunnels === 'function' && !wouldOrphanTunnels(r, c)
+            ) {
+              boxTile(r, c, 'RIGHT-CLICK → UNDUG', '#fde047');
+              break outerUndug;
+            }
+          }
+        }
       }
 
       ctx.restore();

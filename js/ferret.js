@@ -376,7 +376,9 @@
       return;
     }
 
-    g[gateR][gateC] = Math.max(0, g[gateR][gateC] - 1);
+    if (!ferret.isPractice) {
+      g[gateR][gateC] = Math.max(0, g[gateR][gateC] - 1);
+    }
     const broke = g[gateR][gateC] === 0;
     const gx = layout.gridLeft + (gateC + 0.5) * layout.tileW;
     const gy = layout.gridTop + (gateR + 0.5) * layout.tileH;
@@ -466,9 +468,35 @@
     }
   }
 
+  function spawnPracticeFerret() {
+    if (!state || !Array.isArray(state.entrances) || state.entrances.length === 0) return null;
+    let ent = openVulnerableEntrances()[0];
+    if (!ent) {
+      ent = [...state.entrances].sort((a, b) => a.level - b.level)[0];
+      if (!ent) return null;
+      ent.plugged = false;
+      ent.level = Math.min(ent.level, 1);
+      if (typeof recalculateAirflow === "function") recalculateAirflow();
+    }
+    spawnFerretAtHole(ent);
+    if (state.ferret) {
+      state.ferret.isPractice = true;
+      state.ferret.timer = FERRET_WARN_SEC;
+    }
+    return state.ferret;
+  }
+
   function updateFerret(dt) {
     if (!state || !state.running || state.paused) return;
-    if (state.tutorial && state.tutorial.active) return;
+    const inTutorial = !!(state.tutorial && state.tutorial.active);
+    if (
+      inTutorial &&
+      !(state.ferret && state.ferret.isPractice) &&
+      gateClashFx.length === 0 &&
+      gateShakes.size === 0
+    ) {
+      return;
+    }
     ensureThornGates();
 
     // 1. Spawn scheduler
@@ -493,6 +521,7 @@
     });
 
     if (!state.ferret) {
+      if (inTutorial) return;
       const blockedBySky =
         state.isStorm ||
         (typeof sanctuaryProtecting === "function" && sanctuaryProtecting()) ||
@@ -537,6 +566,13 @@
       f.x += (hx - f.x) * Math.min(1, dt * 2.2);
       f.y = layout.surfaceHeight - 7;
       f.timer -= dt;
+      if (f.isPractice) {
+        if (getThornGateCount() === 0) {
+          f.timer = Math.max(0.6, f.timer); // keep sniffing until player places a gate
+        } else {
+          f.timer = Math.min(f.timer, 0.25); // dive in promptly once gate is ready
+        }
+      }
       if (f.timer <= 0) {
         f.phase = "underground";
         f.x = hx;
@@ -593,6 +629,10 @@
         f.phase = "retreating";
         f.path = [];
         f.stepIdx = 0;
+        if (f.isPractice && state.tutorial && state.tutorial.active) {
+          state.tutorial.ferretRepelled = true;
+          if (typeof checkTutorialProgress === "function") checkTutorialProgress();
+        }
       }
       return;
     }
@@ -619,8 +659,8 @@
     if (f.phase === "underground") {
       f.prowlTimer -= dt;
 
-      // Check pup capture first
-      const pups = getUndergroundPups();
+      // Check pup capture first (practice Ferret never harms pups)
+      const pups = f.isPractice ? [] : getUndergroundPups();
       for (const pup of pups) {
         const px = layout.gridLeft + pup.x * layout.tileW;
         const py = layout.gridTop + pup.y * layout.tileH;
@@ -655,7 +695,13 @@
         f.blockingGate = null;
         let nextPath = null;
 
-        if (pups.length > 0) {
+        if (f.isPractice) {
+          const gateInfo = findAdjacentGateBlockingPups(fc.r, fc.c);
+          if (gateInfo) {
+            nextPath = gateInfo.approachPath;
+            f.blockingGate = gateInfo.gate;
+          }
+        } else if (pups.length > 0) {
           nextPath = bfsFerretPath(
             fc.r,
             fc.c,
@@ -1162,6 +1208,7 @@
   window.thornGateDropValid = thornGateDropValid;
   window.placeThornGateAt = placeThornGateAt;
   window.tryCollapseTrapFerret = tryCollapseTrapFerret;
+  window.spawnPracticeFerret = spawnPracticeFerret;
   window.updateFerret = updateFerret;
   window.drawThornGates = drawThornGates;
   window.drawFerret = drawFerret;

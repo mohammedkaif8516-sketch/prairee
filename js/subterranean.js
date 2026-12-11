@@ -207,7 +207,52 @@
       }
     }
 
+    if (state && state.tutorial && state.tutorial.active) {
+      state.tutorial.pocketRevealed = true;
+      state.tutorial.pocketCell = { r, c };
+      if (typeof checkTutorialProgress === "function") checkTutorialProgress();
+    }
+
     return p;
+  }
+
+  function ensureTutorialPocket() {
+    if (!state || !Array.isArray(state.grid)) return null;
+    const list = ensureSubterraneanPockets();
+
+    // Reuse an already-adjacent unrevealed non-aquifer pocket if one exists
+    const existing = list.find(
+      (p) =>
+        !p.revealed &&
+        p.type !== "aquifer" &&
+        state.grid[p.r]?.[p.c] === 0 &&
+        typeof hasAdjacentTunnel === "function" &&
+        hasAdjacentTunnel(p.r, p.c)
+    );
+    if (existing) return { r: existing.r, c: existing.c };
+
+    // Otherwise seed a guaranteed Amber Gold Vein right next to a dug tunnel
+    for (let r = 1; r <= Math.min(4, ROWS - 1); r++) {
+      for (let c = 1; c < COLS - 1; c++) {
+        if (
+          state.grid[r][c] === 0 &&
+          typeof hasAdjacentTunnel === "function" &&
+          hasAdjacentTunnel(r, c)
+        ) {
+          state.pockets = list.filter((p) => !(p.r === r && p.c === c));
+          state.pockets.push({
+            r,
+            c,
+            type: "amber",
+            revealed: false,
+            claimed: false,
+            seed: Math.random() * 100,
+          });
+          return { r, c };
+        }
+      }
+    }
+    return null;
   }
 
   function onSubterraneanTileUndug(r, c) {
@@ -553,6 +598,11 @@
       <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
     menu.classList.add("show");
 
+    if (state && state.tutorial && state.tutorial.active) {
+      state.tutorial.pocketInspected = true;
+      if (typeof checkTutorialProgress === "function") checkTutorialProgress();
+    }
+
     const mw = menu.offsetWidth || 205;
     const mh = menu.offsetHeight || 140;
     menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX - mw / 2)) + "px";
@@ -653,6 +703,7 @@
   window.getAquiferDrainMult = getAquiferDrainMult;
   window.revealSubterraneanPocketAt = revealSubterraneanPocketAt;
   window.onSubterraneanTileUndug = onSubterraneanTileUndug;
+  window.ensureTutorialPocket = ensureTutorialPocket;
   window.clearPocketFromTile = clearPocketFromTile;
   window.openPocketMenu = openPocketMenu;
   window.drawSubterraneanPockets = drawSubterraneanPockets;

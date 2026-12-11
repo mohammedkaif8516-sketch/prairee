@@ -203,6 +203,7 @@
           gain(2, 0);
           updateHUD();
           updateObjectivesUI();
+          if (typeof checkTutorialProgress === 'function') checkTutorialProgress();
         };
         canvas.addEventListener('pointerup', e => endPtr(e, false));
         canvas.addEventListener('pointercancel', e => endPtr(e, true));

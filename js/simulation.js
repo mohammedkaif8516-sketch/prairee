@@ -144,6 +144,9 @@ function update(dt) {
       }
     }
 
+    if (typeof updateRoomSynergies === "function") updateRoomSynergies(dt);
+    if (typeof updateFerret === "function") updateFerret(dt);
+
     state.popups.forEach((pop) => {
       pop.y -= dt * 26;
       pop.life -= dt;
@@ -1785,7 +1788,7 @@ const CODEX = [
   [
     "⌨️ Keyboard shortcuts",
     `<ul><li><b>A</b> Dig · <b>S</b> Flat · <b>D</b> Pack</li>
-        <li><b>F</b> Nursery · <b>G</b> Toilet · <b>K</b> Hospital · <b>Z</b> Moss · <b>L</b> Larder · <b>J</b> Diggers</li>
+        <li><b>F</b> Nursery · <b>G</b> Toilet · <b>K</b> Hospital · <b>Z</b> Moss · <b>L</b> Larder · <b>I</b> Prism · <b>J</b> Diggers</li>
         <li><b>T</b> Tree · <b>R</b> Spire · <b>Y</b> Condenser · <b>X</b> Sun-Dial · <b>U</b> Talisman · <b>N</b> Thorn-Plug Gate</li>
         <li><b>1 / 2 / 3</b> Hawk, Coyote, Human alarms · <b>V</b> Heal sick pups</li>
         <li><b>Drag &amp; drop</b> any room or surface structure to move it; <b>right-click</b> (or <b>long-press</b> on mobile) for info &amp; removal.</li>
@@ -4468,6 +4471,10 @@ function undugTileAt(row, col) {
     py,
     "#fcd34d"
   );
+  if (state.tutorial && state.tutorial.active) {
+    state.tutorial.undugCount = (state.tutorial.undugCount || 0) + 1;
+    if (typeof checkTutorialProgress === "function") checkTutorialProgress();
+  }
   updateHUD();
   updateObjectivesUI();
   return true;
