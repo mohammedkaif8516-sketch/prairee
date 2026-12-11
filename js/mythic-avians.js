@@ -3196,6 +3196,117 @@
 
     drawBirdHitAnimations(av);
     drawStrikeFlashes(av);
+    drawRoostBranchHover(av);
+  }
+
+  function drawRoostBranchHover(av) {
+    if (!av || !isRoostTreePlanted(av) || av.roostDrag || (av.fusion && av.fusion.active)) return;
+    if (!state || state.paused || !state.hoverPos) return;
+    if (state.tool === "roostTree" || state.mode === "roostTree") return;
+
+    const hoverFloor = roostFloorAtLocal(state.hoverPos.x, state.hoverPos.y);
+    if (hoverFloor === null) return;
+
+    const rb = getRoostBounds();
+    const t = av.clock || 0;
+    const pulse = 0.8 + 0.2 * Math.sin(t * 7);
+    const branchColors = ["#e2e8f0", "#fde047", "#67e8f9", "#fb923c"];
+
+    ctx.save();
+    ctx.lineCap = "round";
+
+    // Faint target markers on the other 3 perches so all 4 branches are easy to read
+    for (let i = 0; i < 4; i++) {
+      if (i === hoverFloor) continue;
+      const a = getFloorAnchor(i);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.24)";
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, 11, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Focused branch highlight & pulsing target ring
+    const focusAnchor = getFloorAnchor(hoverFloor);
+    const bird = birdOnFloor(hoverFloor);
+    const spec = bird ? EGG_SPECS[bird.type] : null;
+    const focusCol = spec ? spec.glow : branchColors[hoverFloor] || "#fde047";
+
+    // Subtle branch highlight line from trunk to focused perch
+    ctx.strokeStyle = focusCol;
+    ctx.globalAlpha = 0.45 * pulse;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(rb.x, focusAnchor.y + 7);
+    ctx.quadraticCurveTo((rb.x + focusAnchor.x) * 0.5, focusAnchor.y + 3, focusAnchor.x, focusAnchor.y + 2);
+    ctx.stroke();
+
+    // Soft radial focus halo
+    ctx.globalAlpha = 1;
+    const halo = ctx.createRadialGradient(focusAnchor.x, focusAnchor.y, 2, focusAnchor.x, focusAnchor.y, 19);
+    halo.addColorStop(0, focusCol + "55");
+    halo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(focusAnchor.x, focusAnchor.y, 19, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp outer focus ring + rotating dashed inner ring
+    ctx.strokeStyle = focusCol;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(focusAnchor.x, focusAnchor.y, 13.5 + pulse * 1.4, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([4, 4]);
+    ctx.lineDashOffset = -t * 18;
+    ctx.beginPath();
+    ctx.arc(focusAnchor.x, focusAnchor.y, 10.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Small numbered branch badge
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.strokeStyle = focusCol;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(focusAnchor.x + (hoverFloor % 2 === 0 ? -13 : 13), focusAnchor.y - 11, 6.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 8px Nunito, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(hoverFloor + 1), focusAnchor.x + (hoverFloor % 2 === 0 ? -13 : 13), focusAnchor.y - 10.5);
+
+    // Floating focus pill above the Roost Tree canopy
+    const label = bird
+      ? `Branch ${hoverFloor + 1} · ${spec ? spec.badge + " " : ""}${bird.name} · Right-click`
+      : `Branch ${hoverFloor + 1} · Empty · Right-click`;
+    ctx.font = "800 9.5px Nunito, sans-serif";
+    const pillW = Math.max(96, ctx.measureText(label).width + 16);
+    const pillH = 18;
+    const pillX = clamp(rb.x, pillW * 0.5 + 8, layout.width - pillW * 0.5 - 8);
+    const pillY = Math.max(14, rb.baseY - rb.totalH - 22);
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.strokeStyle = focusCol;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(pillX - pillW * 0.5, pillY - pillH * 0.5, pillW, pillH, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, pillX, pillY + 0.5);
+
+    ctx.restore();
   }
 
   // Click on an empty dug tunnel while holding 'incubator' tool to place nest + selected egg
@@ -3426,29 +3537,35 @@
     return true;
   }
 
-  function roostFloorAtClient(clientX, clientY) {
+  function roostFloorAtLocal(mx, my) {
     const av = ensureAvianState();
-    if (
-      !isRoostTreePlanted(av) ||
-      !state ||
-      state.view !== "burrow" ||
-      typeof canvas === "undefined" ||
-      !canvas
-    ) {
-      return null;
-    }
-    const rect = canvas.getBoundingClientRect();
-    const mx = clientX - rect.left;
-    const my = clientY - rect.top;
-    const { x, baseY, floorH, totalH, width } = getRoostBounds();
-    const padX = 10;
+    if (!isRoostTreePlanted(av) || !state || state.view !== "burrow") return null;
+
+    const { x, baseY, totalH, width } = getRoostBounds();
+    const padX = 16;
     const left = x - width * 0.5 - padX;
     const right = x + width * 0.5 + padX;
     const top = baseY - totalH - 22;
 
-    if (mx < left || mx > right || my < top || my > baseY + 4) return null;
-    const clampedY = clamp(my, baseY - totalH, baseY - 1);
-    return clamp(Math.floor((baseY - clampedY) / floorH), 0, 3);
+    if (mx < left || mx > right || my < top || my > baseY + 6) return null;
+
+    let bestFloor = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < 4; i++) {
+      const a = getFloorAnchor(i);
+      const d = Math.hypot(mx - a.x, my - a.y);
+      if (d < bestDist) {
+        bestDist = d;
+        bestFloor = i;
+      }
+    }
+    return bestFloor;
+  }
+
+  function roostFloorAtClient(clientX, clientY) {
+    if (typeof canvas === "undefined" || !canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    return roostFloorAtLocal(clientX - rect.left, clientY - rect.top);
   }
 
   function birdOnFloor(floorIndex) {
@@ -3781,6 +3898,7 @@
 
   window.updateMythicAvians = updateMythicAvians;
   window.drawMythicAvians = drawMythicAvians;
+  window.roostFloorAtLocal = roostFloorAtLocal;
   window.placeIncubatorAndEgg = placeIncubatorAndEgg;
   window.plantRoostTreeAt = plantRoostTreeAt;
   window.removeRoostTree = removeRoostTree;

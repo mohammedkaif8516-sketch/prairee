@@ -870,6 +870,13 @@
       if (col < 0 || col >= COLS) return;
 
       if (y < layout.surfaceHeight) {
+        if (
+          state.tool !== "roostTree" &&
+          typeof roostFloorAtLocal === "function" &&
+          roostFloorAtLocal(x, y) !== null
+        ) {
+          return;
+        }
         const gx = layout.gridLeft + col * layout.tileW;
         ctx.save();
         ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
