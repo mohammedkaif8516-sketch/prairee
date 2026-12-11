@@ -74,7 +74,7 @@
         state.grass[col].height = 0.12;
         const foodGain = typeof scaledFood === "function" ? scaledFood(2) : 2;
         state.food = (state.food || 0) + foodGain;
-        if (typeof sfx !== "undefined" && sfx.playDig) sfx.playDig();
+        if (typeof sfx !== "undefined" && sfx.playChew) sfx.playChew();
         if (typeof spawnParticles === "function") {
           spawnParticles(layout.gridLeft + (col + 0.5) * layout.tileW, layout.surfaceHeight - 4, ["#4ade80", "#86efac", "#fef08a"], 10, 0.7);
         }
