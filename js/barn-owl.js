@@ -4,9 +4,9 @@
 // 6.5s Per Structure After All Gifts Are Dropped)
 // ============================================================================
 (function installBarnOwl() {
-  const OWL_INTERVAL = 100;
-  const OWL_DURATION = 36;
-  const OWL_MAX_HP = 9;
+  const OWL_INTERVAL = 180;
+  const OWL_DURATION = 24;
+  const OWL_MAX_HP = 6;
   const MAX_HUNT_BY_OWL = 2;
 
   // Deliberate pacing & delays so each step feels weighty and readable

@@ -5,7 +5,7 @@
 //                slowly & steadily purifies owl-locked structures
 // ============================================================================
 (function installFairyBrotherSky() {
-  const BROTHER_INTERVAL = 280;
+  const BROTHER_INTERVAL = 320;
   const BROTHER_DURATION = 48;
   const WAND_THROW_SEC = 2.5;          // 2.5s throw arc in air before landing
   const WAND_MORPH_SEC = 3.0;          // 3.0s smooth morph into serpent on ground

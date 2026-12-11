@@ -1810,7 +1810,7 @@ const CODEX = [
   ],
   [
     "🎃 All Hallows' Sky (Temporary Event)",
-    `<p>Every <b>320s</b> when skies are clear, a <b>55-second</b> Harvest Moon Halloween Sky descends—bringing both perks and hazards that end cleanly when the sky lifts:</p>
+    `<p>First at <b>395s</b> and then every <b>380s</b> when skies are clear, a <b>55-second</b> Harvest Moon Halloween Sky descends—bringing both perks and hazards that end cleanly when the sky lifts:</p>
         <ul><li><b>Good — 🎃 Trick-or-Treat Pumpkins:</b> click glowing pumpkins for Treats (🌾, 🧱, 🪙, or 💎) with a 25% Trick-Treat jump-scare that still awards +8🪙.</li>
         <li><b>Good — 🍬 Harvest Bounty:</b> <b>2×</b> alarm food &amp; gold, <b>1.5×</b> foraging, paused hunger drain, and <b>2× faster</b> Mythic Egg hatching.</li>
         <li><b>Bad — 🦇 Haunted Predators &amp; 🌫️ Graveyard Fog:</b> predators move <b>28% faster</b> and arrive <b>30% more often</b>, while fog slows Bernoulli O₂ refill by 40% and drains stale air 35% faster.</li>
@@ -1826,7 +1826,7 @@ const CODEX = [
   ],
   [
     "☄️ Starfall / Meteor Shower (Temporary Event)",
-    `<p>Every <b>380s</b> when skies are clear, a <b>45-second</b> cosmic indigo meteor shower lights up the prairie (tap the top <b>Sky Pill</b> anytime to check upcoming timers):</p>
+    `<p>First at <b>115s</b> and then every <b>260s</b> when skies are clear, a <b>45-second</b> cosmic indigo meteor shower lights up the prairie (tap the top <b>Sky Pill</b> anytime to check upcoming timers):</p>
         <ul><li><b>Good — 🌠 Fallen Star-Shards:</b> click landed shards before they cool for <b>+2–3💎</b>, <b>+10🪙</b>, or an instant <b>+40% power/energy overcharge</b> to your nearest Magical Tree or Stone Lookout Spire.</li>
         <li><b>Good — 🔭 Starfall Overdrive:</b> the Starlight Condenser mines Diamonds at <b>1.5× Night speed</b> throughout the shower.</li>
         <li><b>Bad — ☄️ Rogue Micro-Meteors:</b> flaming micro-meteors target surface mounds (Lv.1+) with a 3s reticle—click to deflect them for <b>+4🧱 &amp; +3🪙</b>, or they chip the mound down by 1 level.</li></ul>`,

@@ -5,7 +5,8 @@
 //        Mischief Will-o'-Wisps draining Tree/Spire power (+50%) until popped (+3🪙)
 // ============================================================================
 (function installHalloweenSky() {
-  const HALLOWEEN_INTERVAL = 320;
+  const HALLOWEEN_FIRST = 395;
+  const HALLOWEEN_INTERVAL = 380;
   const HALLOWEEN_DURATION = 55;
   const PUMPKIN_INTERVAL = 11.0;
   const PUMPKIN_LIFETIME = 12.5;
@@ -21,7 +22,7 @@
     if (!state.halloweenSky) {
       state.halloweenSky = {
         active: false,
-        nextTriggerAt: HALLOWEEN_INTERVAL,
+        nextTriggerAt: HALLOWEEN_FIRST,
         timeLeft: 0,
         skyAlpha: 0,
         clock: 0,
@@ -134,18 +135,19 @@
     hs.wisps = [];
     seedAmbientBatsAndLeaves(hs);
 
-    // Prevent Purple Dome or Brother Sky from colliding mid-event
-    if (state.sanctuary && state.sanctuary.left <= 0 && state.sanctuary.nextAt < (state.time || 0) + HALLOWEEN_DURATION + 4) {
-      state.sanctuary.nextAt = (state.time || 0) + HALLOWEEN_DURATION + 6;
+    // Prevent other special skies from colliding and leave a 15s breather afterward
+    const now = state.time || 0;
+    if (state.sanctuary && state.sanctuary.left <= 0 && state.sanctuary.nextAt < now + HALLOWEEN_DURATION + 15) {
+      state.sanctuary.nextAt = now + HALLOWEEN_DURATION + 15;
     }
-    if (state.brotherSky && !state.brotherSky.active && state.brotherSky.nextTriggerAt < (state.time || 0) + HALLOWEEN_DURATION + 4) {
-      state.brotherSky.nextTriggerAt = (state.time || 0) + HALLOWEEN_DURATION + 8;
+    if (state.brotherSky && !state.brotherSky.active && state.brotherSky.nextTriggerAt < now + HALLOWEEN_DURATION + 15) {
+      state.brotherSky.nextTriggerAt = now + HALLOWEEN_DURATION + 15;
     }
-    if (state.winterSky && !state.winterSky.active && state.winterSky.nextTriggerAt < (state.time || 0) + HALLOWEEN_DURATION + 4) {
-      state.winterSky.nextTriggerAt = (state.time || 0) + HALLOWEEN_DURATION + 10;
+    if (state.winterSky && !state.winterSky.active && state.winterSky.nextTriggerAt < now + HALLOWEEN_DURATION + 18) {
+      state.winterSky.nextTriggerAt = now + HALLOWEEN_DURATION + 18;
     }
-    if (state.starfallSky && !state.starfallSky.active && state.starfallSky.nextTriggerAt < (state.time || 0) + HALLOWEEN_DURATION + 4) {
-      state.starfallSky.nextTriggerAt = (state.time || 0) + HALLOWEEN_DURATION + 10;
+    if (state.starfallSky && !state.starfallSky.active && state.starfallSky.nextTriggerAt < now + HALLOWEEN_DURATION + 15) {
+      state.starfallSky.nextTriggerAt = now + HALLOWEEN_DURATION + 15;
     }
 
     if (typeof sfx !== "undefined" && (sfx.playHalloweenStart || sfx.playWitchSkyStart)) {
@@ -342,7 +344,7 @@
         if (canStartHalloweenNow()) {
           startHalloweenSky();
         } else {
-          hs.nextTriggerAt = now + 10; // retry cleanly after blocking sky finishes
+          hs.nextTriggerAt = now + 5; // retry cleanly after blocking sky finishes
         }
       }
       return;

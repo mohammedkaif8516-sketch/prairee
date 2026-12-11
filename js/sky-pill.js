@@ -185,7 +185,7 @@
     // 2. Purple Dome
     const sc = state.sanctuary;
     if (!sc || !(sc.left > 0)) {
-      const nextDomeAt = sc && typeof sc.nextAt === "number" ? sc.nextAt : (Math.floor(now / 180) + 1) * 180;
+      const nextDomeAt = sc && typeof sc.nextAt === "number" ? sc.nextAt : (now < 180 ? 180 : now + 250);
       items.push({
         icon: "🔮",
         label: "Purple Dome",
@@ -197,7 +197,7 @@
     // 3. Fairy Brother Sky (Grace vs. Wrath)
     const bs = state.brotherSky;
     if (!bs || !bs.active) {
-      const nextBroAt = bs && typeof bs.nextTriggerAt === "number" ? bs.nextTriggerAt : 280;
+      const nextBroAt = bs && typeof bs.nextTriggerAt === "number" ? bs.nextTriggerAt : 320;
       const wrath = hasStatuedSisterView();
       items.push({
         icon: wrath ? "🐍" : "✨",
@@ -210,7 +210,7 @@
     // 4. All Hallows' Sky (Halloween)
     const hs = state.halloweenSky;
     if (!hs || !hs.active) {
-      const nextHalAt = hs && typeof hs.nextTriggerAt === "number" ? hs.nextTriggerAt : 320;
+      const nextHalAt = hs && typeof hs.nextTriggerAt === "number" ? hs.nextTriggerAt : 395;
       items.push({
         icon: "🎃",
         label: "Halloween",
@@ -222,7 +222,7 @@
     // 5. Starfall / Meteor Shower
     const sf = state.starfallSky;
     if (!sf || !sf.active) {
-      const nextSfAt = sf && typeof sf.nextTriggerAt === "number" ? sf.nextTriggerAt : 380;
+      const nextSfAt = sf && typeof sf.nextTriggerAt === "number" ? sf.nextTriggerAt : 115;
       items.push({
         icon: "☄️",
         label: "Starfall",

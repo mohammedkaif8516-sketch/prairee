@@ -6,7 +6,8 @@
 //        click to deflect (+4🧱 +3🪙) or they chip the mound down by 1 level
 // ============================================================================
 (function installStarfallSky() {
-  const STARFALL_INTERVAL = 380;
+  const STARFALL_FIRST = 115;
+  const STARFALL_INTERVAL = 260;
   const STARFALL_DURATION = 45;
   const SHARD_INTERVAL = 10.0;
   const SHARD_LIFETIME = 13.0;
@@ -22,7 +23,7 @@
     if (!state.starfallSky) {
       state.starfallSky = {
         active: false,
-        nextTriggerAt: STARFALL_INTERVAL,
+        nextTriggerAt: STARFALL_FIRST,
         timeLeft: 0,
         skyAlpha: 0,
         clock: 0,
@@ -76,19 +77,19 @@
     sf.rogueMeteors = [];
     sf.streaks = [];
 
-    // Defer other special skies so they do not overlap mid-shower
+    // Defer other special skies so there is normal sky breathing room afterward
     const now = state.time || 0;
-    if (state.sanctuary && state.sanctuary.left <= 0 && state.sanctuary.nextAt < now + STARFALL_DURATION + 5) {
-      state.sanctuary.nextAt = now + STARFALL_DURATION + 6;
+    if (state.sanctuary && state.sanctuary.left <= 0 && state.sanctuary.nextAt < now + STARFALL_DURATION + 15) {
+      state.sanctuary.nextAt = now + STARFALL_DURATION + 15;
     }
-    if (state.brotherSky && !state.brotherSky.active && state.brotherSky.nextTriggerAt < now + STARFALL_DURATION + 5) {
-      state.brotherSky.nextTriggerAt = now + STARFALL_DURATION + 8;
+    if (state.brotherSky && !state.brotherSky.active && state.brotherSky.nextTriggerAt < now + STARFALL_DURATION + 12) {
+      state.brotherSky.nextTriggerAt = now + STARFALL_DURATION + 12;
     }
-    if (state.halloweenSky && !state.halloweenSky.active && state.halloweenSky.nextTriggerAt < now + STARFALL_DURATION + 5) {
+    if (state.halloweenSky && !state.halloweenSky.active && state.halloweenSky.nextTriggerAt < now + STARFALL_DURATION + 10) {
       state.halloweenSky.nextTriggerAt = now + STARFALL_DURATION + 10;
     }
-    if (state.winterSky && !state.winterSky.active && state.winterSky.nextTriggerAt < now + STARFALL_DURATION + 5) {
-      state.winterSky.nextTriggerAt = now + STARFALL_DURATION + 10;
+    if (state.winterSky && !state.winterSky.active && state.winterSky.nextTriggerAt < now + STARFALL_DURATION + 15) {
+      state.winterSky.nextTriggerAt = now + STARFALL_DURATION + 15;
     }
 
     if (typeof sfx !== "undefined" && (sfx.playStarfallStart || sfx.playSanctuaryStart)) {
@@ -328,7 +329,7 @@
         if (canStartStarfallNow()) {
           startStarfallSky();
         } else {
-          sf.nextTriggerAt = now + 10;
+          sf.nextTriggerAt = now + 5;
         }
       }
       return;

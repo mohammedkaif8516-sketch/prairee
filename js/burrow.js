@@ -223,7 +223,7 @@
     const TREE_INTERVAL = 12;
     const TREE_RANGE_COLS = 5;
     const TREE_COLOR = '#c4b5fd';
-    const SANCT_PERIOD = 180, SANCT_DURATION = 50, SANCT_RADIUS_COLS = 3.6;
+    const SANCT_FIRST = 180, SANCT_PERIOD = 250, SANCT_DURATION = 50, SANCT_RADIUS_COLS = 3.6;
 
     function getMaxTrees() {
       const rc = getRoomCounts(true);
@@ -345,7 +345,7 @@ function sanctuaryFactor() {
     }
     function updateSanctuary(dt) {
   let sc = state.sanctuary;
-  if (!sc) sc = state.sanctuary = { nextAt: (Math.floor(state.time / SANCT_PERIOD) + 1) * SANCT_PERIOD, left: 0 };
+  if (!sc) sc = state.sanctuary = { nextAt: state.time < SANCT_FIRST ? SANCT_FIRST : state.time + SANCT_PERIOD, left: 0 };
   // Never start a new Purple Dome during Night, but let an already-active dome finish its full duration
   if (sc.left <= 0) {
     if (isNightLockedPhase()) {
@@ -411,7 +411,7 @@ function sanctuaryFactor() {
       addPopup('🔮 Purple dome active!', layout.width * 0.5, 44, '#e9d5ff');
     } else {
       sfx.playTone(392, 523.25, 0.35, 'sine', 0.1);
-      toast('🔮 The sky turns purple, but you have no unlocked Magical Tree to channel it, so the land is NOT protected. Unlock or free a tree (3 hospitals or 3 nurseries) and plant it to be safe at the next purple sky in 3 minutes.', 9000);
+      toast('🔮 The sky turns purple, but you have no unlocked Magical Tree to channel it, so the land is NOT protected. Unlock or free a tree (3 hospitals or 3 nurseries) and plant it to be safe at the next purple sky in ~4 minutes.', 9000);
       addPopup('🔮 Purple sky: no unlocked tree', layout.width * 0.5, 44, '#fca5a5');
     }
   } else {

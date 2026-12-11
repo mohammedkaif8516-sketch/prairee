@@ -139,19 +139,19 @@
     ws.snowdrifts = [];
     seedSnowflakes(ws);
 
-    // Prevent other special skies from colliding mid-snowfall
+    // Prevent other special skies from colliding and leave a breather afterward
     const now = state.time || 0;
-    if (state.sanctuary && state.sanctuary.left <= 0 && state.sanctuary.nextAt < now + WINTER_DURATION + 5) {
-      state.sanctuary.nextAt = now + WINTER_DURATION + 6;
+    if (state.sanctuary && state.sanctuary.left <= 0 && state.sanctuary.nextAt < now + WINTER_DURATION + 15) {
+      state.sanctuary.nextAt = now + WINTER_DURATION + 15;
     }
-    if (state.brotherSky && !state.brotherSky.active && state.brotherSky.nextTriggerAt < now + WINTER_DURATION + 5) {
-      state.brotherSky.nextTriggerAt = now + WINTER_DURATION + 8;
+    if (state.brotherSky && !state.brotherSky.active && state.brotherSky.nextTriggerAt < now + WINTER_DURATION + 18) {
+      state.brotherSky.nextTriggerAt = now + WINTER_DURATION + 18;
     }
-    if (state.halloweenSky && !state.halloweenSky.active && state.halloweenSky.nextTriggerAt < now + WINTER_DURATION + 5) {
-      state.halloweenSky.nextTriggerAt = now + WINTER_DURATION + 10;
+    if (state.halloweenSky && !state.halloweenSky.active && state.halloweenSky.nextTriggerAt < now + WINTER_DURATION + 18) {
+      state.halloweenSky.nextTriggerAt = now + WINTER_DURATION + 18;
     }
-    if (state.starfallSky && !state.starfallSky.active && state.starfallSky.nextTriggerAt < now + WINTER_DURATION + 5) {
-      state.starfallSky.nextTriggerAt = now + WINTER_DURATION + 10;
+    if (state.starfallSky && !state.starfallSky.active && state.starfallSky.nextTriggerAt < now + WINTER_DURATION + 18) {
+      state.starfallSky.nextTriggerAt = now + WINTER_DURATION + 18;
     }
 
     if (typeof sfx !== "undefined" && (sfx.playWinterStart || sfx.playSanctuaryStart)) {
@@ -352,7 +352,7 @@
         if (canStartWinterNow()) {
           startWinterSky();
         } else {
-          ws.nextTriggerAt = now + 10;
+          ws.nextTriggerAt = now + 5;
         }
       }
       return;
