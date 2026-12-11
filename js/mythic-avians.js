@@ -709,9 +709,10 @@
   }
 
   function updateIncubators(dt, av) {
+    const hatchMult = typeof getHalloweenIncubatorSpeedMult === "function" ? getHalloweenIncubatorSpeedMult() : 1;
     av.incubators.forEach((inc) => {
       if (inc.hatched) return;
-      inc.elapsed += dt;
+      inc.elapsed += dt * hatchMult;
 
       if (Math.random() < dt * 2.2) {
         const spec = EGG_SPECS[inc.eggType] || EGG_SPECS.silver;

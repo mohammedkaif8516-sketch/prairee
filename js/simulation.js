@@ -175,8 +175,10 @@ function update(dt) {
   const rooms = getRoomCounts(false);
   const entrances = state.entrances;
 
-  // 1. Grass Growth (faster during Purple Dome, and 2x near Magical Trees)
-  const baseGrassMult = sanctuaryProtecting() ? 8 : 1;
+  // 1. Grass Growth (faster during Purple Dome, 2x near Magical Trees, frozen during Winter Sky)
+  const winterOn = typeof isWinterSkyActive === "function" && isWinterSkyActive();
+  const winterGrassMult = typeof getWinterGrassMult === "function" ? getWinterGrassMult() : 1;
+  const baseGrassMult = (sanctuaryProtecting() ? 8 : 1) * winterGrassMult;
   for (let c = 0; c < COLS; c++) {
     if (!entrances.some((e) => e.col === c)) {
       const colCenter = layout.gridLeft + (c + 0.5) * layout.tileW;
@@ -196,7 +198,12 @@ function update(dt) {
   }
 
   // 2. Weather & Tiered Flood Physics (with Sump Catch-Basins)
-  if (!(state.sanctuary && state.sanctuary.left > 0 && !state.isStorm))
+  const halloweenOn = typeof isHalloweenSkyActive === "function" && isHalloweenSkyActive();
+  if (
+    !(state.sanctuary && state.sanctuary.left > 0 && !state.isStorm) &&
+    !(halloweenOn && !state.isStorm) &&
+    !(winterOn && !state.isStorm)
+  )
     state.weatherTimer -= hdt;
   if (state.weatherTimer <= 0) {
     if (!state.isStorm && isNightLockedPhase()) {
@@ -321,8 +328,10 @@ function update(dt) {
     );
 
   // 3. Oxygen & Bernoulli Airflow
+  const hO2Gain = typeof getHalloweenO2GainMult === "function" ? getHalloweenO2GainMult() : 1;
+  const hO2Drain = typeof getHalloweenO2DrainMult === "function" ? getHalloweenO2DrainMult() : 1;
   if (state.bernoulliActive) {
-    state.oxygen = Math.min(100, state.oxygen + dt * 11);
+    state.oxygen = Math.min(100, state.oxygen + dt * 11 * hO2Gain);
     const openEnts = entrances.filter((e) => !e.plugged);
     if (Math.random() < dt * 8 && openEnts.length >= 2) {
       const sorted = [...openEnts].sort((a, b) => a.level - b.level);
@@ -338,7 +347,7 @@ function update(dt) {
     const mossTrickle = activeMoss * 1.5;
     state.oxygen = Math.max(
       0,
-      Math.min(100, state.oxygen - hdt * 1.15 * drainMult + dt * mossTrickle),
+      Math.min(100, state.oxygen - hdt * 1.15 * drainMult * hO2Drain + dt * mossTrickle),
     );
   }
 
@@ -425,7 +434,7 @@ function update(dt) {
   state.hungerTimer += dt;
   if (state.hungerTimer >= 18) {
     state.hungerTimer = 0;
-    if (!sanctuaryProtecting()) {
+    if (!sanctuaryProtecting() && !halloweenOn && !winterOn) {
       const consumption = Math.max(1, Math.floor(state.dogs.length * 0.25));
       state.food = Math.max(0, state.food - consumption);
     }
@@ -463,8 +472,9 @@ function update(dt) {
     state.hygiene > 40
   ) {
     const nurseryPace = 0.5 + Math.min(4, rooms.nurseryEff) * 0.3;
+    const winterBirthMult = typeof getWinterBirthMult === "function" ? getWinterBirthMult() : 1;
     const breedDur = typeof getNurseryBreedDuration === "function" ? getNurseryBreedDuration() : 20;
-    state.breedTimer += dt * nurseryPace;
+    state.breedTimer += dt * nurseryPace * winterBirthMult;
     if (state.breedTimer >= breedDur) {
       state.breedTimer = 0;
       state.food -= cc(6);
@@ -672,7 +682,12 @@ function update(dt) {
           layout.tileW * 3,
       );
       const sunBoost = typeof isNearSundialBoost === "function" && isNearSundialBoost(dogPx) ? 1.1 : 1.0;
-      const shadeSpeed = (underTree ? 1.15 : 1.0) * sunBoost;
+      const winterWalkMult =
+        !(typeof isProtectedFromWinterChill === "function" && isProtectedFromWinterChill(dogPx)) &&
+        typeof getWinterForagerSpeedMult === "function"
+          ? getWinterForagerSpeedMult()
+          : 1.0;
+      const shadeSpeed = (underTree ? 1.15 : 1.0) * sunBoost * winterWalkMult;
 
       if (Math.abs(dx) < 0.15) {
         const sanctFoodBoost = sanctuaryProtecting() ? 3 : 1;
@@ -685,7 +700,8 @@ function update(dt) {
               0.15,
               state.grass[col].height - 0.25,
             );
-            state.food += levelMult() * sanctFoodBoost * FOOD_INCOME_MULT;
+            const hFoodMult = typeof getHalloweenFoodMult === "function" ? getHalloweenFoodMult() : 1;
+            state.food += levelMult() * sanctFoodBoost * hFoodMult * FOOD_INCOME_MULT;
           }
           dog.targetX = 1 + Math.random() * (COLS - 2);
         }
@@ -787,7 +803,7 @@ function update(dt) {
           state.sickToastCd = 12;
           toast(
             rooms.hospital > 0
-              ? `🤢 Pups got sick in the rain! Hospitals treat ${HOSPITAL_BED_CAP} pups per room (4🌾 each)—shelter them (B) and press V or right-click 🏥.`
+              ? `🤢 Pups got sick in the rain! Hospitals treat ${HOSPITAL_BED_CAP} pups per room (${healCost}🌾 each)—shelter them (B) and press V or right-click 🏥.`
               : "🤢 Pups got sick in the rain! Build a 🏥 Hospital (K), shelter pups (B), then press V or right-click 🏥 to heal.",
             8000,
           );
@@ -795,6 +811,22 @@ function update(dt) {
       }
     } else {
       dog.wet = Math.max(0, (dog.wet || 0) - dt);
+    }
+
+    const warmCover = typeof isProtectedFromWinterChill === "function" && isProtectedFromWinterChill(dogPx);
+    if (winterOn && outside && !warmCover && !(dog.rainImmune > 0)) {
+      dog.chill = (dog.chill || 0) + dt;
+      if (dog.chill > 6.5) {
+        dog.sick = 40;
+        dog.sickLife = maxSickLife;
+        dog.chill = 0;
+        if (state.sickToastCd <= 0) {
+          state.sickToastCd = 12;
+          toast("🥶 A pup caught Frostbite in the open snow! Shelter pups (B) or keep them near a Tree/Sun-Dial.", 6500);
+        }
+      }
+    } else {
+      dog.chill = Math.max(0, (dog.chill || 0) - dt * 1.5);
     }
   });
 
@@ -940,7 +972,9 @@ function update(dt) {
     );
 
   // 6. Predators (spawn rate reduced by 15%)
-  state.predatorSpawnTimer -= sanctuaryProtecting() ? dt * 1.8 : hdt;
+  const hSpawnMult = typeof getHalloweenPredatorSpawnMult === "function" ? getHalloweenPredatorSpawnMult() : 1;
+  const wSpawnMult = typeof getWinterPredatorSpawnMult === "function" ? getWinterPredatorSpawnMult() : 1;
+  state.predatorSpawnTimer -= sanctuaryProtecting() ? dt * 1.8 : hdt * hSpawnMult * wSpawnMult;
   if (state.predatorSpawnTimer <= 0) {
     spawnPredator();
     const rateScale = 1 / 0.85;
@@ -962,7 +996,9 @@ function update(dt) {
         speedFactor = 1.25;
       }
     }
-    p.x += p.vx * speedFactor * dt * (p.scared ? 1 : pace);
+    const hSpeedMult = !p.scared && typeof getHalloweenPredatorSpeedMult === "function" ? getHalloweenPredatorSpeedMult() : 1;
+    const wSpeedMult = !p.scared && typeof getWinterPredatorSpeedMult === "function" ? getWinterPredatorSpeedMult() : 1;
+    p.x += p.vx * speedFactor * hSpeedMult * wSpeedMult * dt * (p.scared ? 1 : pace);
             if (!p.scared && sanctuaryProtecting() && !witchEraBusy() && sanctuaryZoneHit(p.x)) banishPredator(p);
 
     if (!p.scared && !p.attacked) {
@@ -1113,6 +1149,8 @@ function update(dt) {
   if (typeof updateFerret === "function") updateFerret(dt);
   if (typeof updateRoomSynergies === "function") updateRoomSynergies(dt);
   if (typeof updateSurfaceSynergies === "function") updateSurfaceSynergies(dt);
+  if (typeof updateHalloweenSky === "function") updateHalloweenSky(dt);
+  if (typeof updateWinterSky === "function") updateWinterSky(dt);
 
   updateWitchCycle(dt);
 
@@ -1746,6 +1784,22 @@ const CODEX = [
         <ul><li>Activates automatically during <b>Dawn (0–60s)</b> and <b>Sunset (140–205s)</b> when skies are clear.</li>
         <li><b>Twilight Condensing:</b> keeps the Condenser mining Diamonds at <b>35% of Night speed</b> instead of sitting idle.</li>
         <li><b>Equinox Glint:</b> distills <b>+1🪙 every 20s</b> at the center of the arc (boosted by Alicanto's Gilded Eye).</li></ul>`,
+  ],
+  [
+    "🎃 All Hallows' Sky (Temporary Event)",
+    `<p>Every <b>320s</b> when skies are clear, a <b>55-second</b> Harvest Moon Halloween Sky descends—bringing both perks and hazards that end cleanly when the sky lifts:</p>
+        <ul><li><b>Good — 🎃 Trick-or-Treat Pumpkins:</b> click glowing pumpkins for Treats (🌾, 🧱, 🪙, or 💎) with a 25% Trick-Treat jump-scare that still awards +8🪙.</li>
+        <li><b>Good — 🍬 Harvest Bounty:</b> <b>2×</b> alarm food &amp; gold, <b>1.5×</b> foraging, paused hunger drain, and <b>2× faster</b> Mythic Egg hatching.</li>
+        <li><b>Bad — 🦇 Haunted Predators &amp; 🌫️ Graveyard Fog:</b> predators move <b>28% faster</b> and arrive <b>30% more often</b>, while fog slows Bernoulli O₂ refill by 40% and drains stale air 35% faster.</li>
+        <li><b>Bad — 👻 Will-o'-Wisps:</b> haunt Magical Trees &amp; the Spire (+50% power drain)—click wisps to pop them for <b>+3🪙</b>!</li></ul>`,
+  ],
+  [
+    "❄️ Wintertide Solstice Sky (Temporary Event)",
+    `<p>Every <b>500s</b> when skies are clear, a <b>60-second</b> snowy Christmas sky arrives with Northern Lights and Santa's sleigh—every effect ends cleanly when the snow melts:</p>
+        <ul><li><b>Good — 🎁 Sleigh Gift Drops:</b> click falling presents for festive rewards (🌾, 🧱, 🪙, +3💎, or <b>☕ Warm Cocoa</b> curing all sick pups &amp; +25% O₂).</li>
+        <li><b>Good — 🎄 Cozy Burrow &amp; 🌌 Aurora:</b> predators arrive <b>35% less often</b> and move <b>20% slower</b>, hunger pauses, Nursery births run <b>30% faster</b>, and the Starlight Condenser mines at <b>50% Night speed</b>.</li>
+        <li><b>Bad — 🧊 Frozen Prairie &amp; 🥶 Frostbite:</b> grass stops growing (0×), open-snow foragers walk <b>25% slower</b>, and pups outside away from Trees/Sun-Dial catch chill after ~6.5s.</li>
+        <li><b>Bad — ❄️ Snow-Clogged Vents:</b> snowdrifts cap open burrow holes and pause Bernoulli airflow—click any snowdrift to shovel it off for <b>+4🧱 &amp; +2🪙</b>.</li></ul>`,
   ],
   [
     "☀️ Sun-Dial Beacon",

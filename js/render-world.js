@@ -108,6 +108,8 @@
       }
 
       drawSkyAtmosphere(W, layout.surfaceHeight, state.isStorm || stormApproach > 0.55, state.time, nightFactor, sunsetFactor, sanct);
+      if (typeof drawHalloweenSkyBackdrop === "function") drawHalloweenSkyBackdrop();
+      if (typeof drawWinterSkyBackdrop === "function") drawWinterSkyBackdrop();
 
       ctx.fillStyle = sanct > 0.35
         ? 'rgba(88, 28, 135, 0.6)'
@@ -524,6 +526,8 @@
       if (typeof drawFerret === "function") drawFerret();
       if (typeof drawRoomSynergies === "function") drawRoomSynergies();
       if (typeof drawFairyBrotherSky === "function") drawFairyBrotherSky();
+      if (typeof drawHalloweenSkyEntities === "function") drawHalloweenSkyEntities();
+      if (typeof drawWinterSkyEntities === "function") drawWinterSkyEntities();
       if (typeof drawBarnOwl === "function") drawBarnOwl();
       if (typeof drawMythicAvians === "function") drawMythicAvians();
       if (typeof drawRoostAuras === "function") drawRoostAuras();

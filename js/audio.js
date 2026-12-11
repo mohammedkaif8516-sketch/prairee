@@ -324,5 +324,44 @@
       tone(ac, { type: "sine", f0: 659.25, f1: 783.99, start: 0, dur: 0.18, gain: 0.055 });
       tone(ac, { type: "triangle", f0: 1046.5, start: 0.09, dur: 0.28, gain: 0.05 });
     },
+    playHalloweenStart() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      [293.66, 349.23, 329.63, 277.18, 220.0].forEach((freq, i) => {
+        tone(ac, { type: "triangle", f0: freq, f1: freq * 0.98, start: i * 0.11, dur: 0.34, gain: 0.065 });
+      });
+    },
+    playPumpkinPop() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "triangle", f0: 440, f1: 784, start: 0, dur: 0.12, gain: 0.06 });
+      tone(ac, { type: "sine", f0: 880, f1: 1174.66, start: 0.07, dur: 0.18, gain: 0.055 });
+    },
+    playWispPop() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sine", f0: 1174.66, f1: 1760, start: 0, dur: 0.13, gain: 0.055 });
+    },
+    playWinterStart() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      // Festive sleigh-bell arpeggio
+      [783.99, 987.77, 1174.66, 1567.98, 1975.53].forEach((freq, i) => {
+        tone(ac, { type: "sine", f0: freq, start: i * 0.075, dur: 0.32, gain: 0.055 });
+        tone(ac, { type: "triangle", f0: freq * 2, start: i * 0.075, dur: 0.14, gain: 0.02 });
+      });
+    },
+    playGiftUnwrap() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "triangle", f0: 523.25, f1: 1046.5, start: 0, dur: 0.14, gain: 0.065 });
+      tone(ac, { type: "sine", f0: 1318.5, start: 0.08, dur: 0.22, gain: 0.06 });
+    },
+    playSnowShovel() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "triangle", f0: 320, f1: 180, start: 0, dur: 0.1, gain: 0.06 });
+      tone(ac, { type: "sine", f0: 660, f1: 880, start: 0.06, dur: 0.14, gain: 0.05 });
+    },
   });
 })();

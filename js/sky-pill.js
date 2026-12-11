@@ -60,6 +60,30 @@
       };
     }
 
+    // 2b. All Hallows' Sky (Halloween Theme) override
+    const hs = state.halloweenSky;
+    if (hs && hs.active) {
+      const rem = Math.max(0, Math.ceil(hs.timeLeft || 0));
+      return {
+        icon: "🎃",
+        text: `Halloween · ${rem}s → ${cycle.phase.label}`,
+        title: `All Hallows' Sky active for ${rem}s (temporary treats, faster predators, graveyard fog & wisps)`,
+        accent: "#fb923c",
+      };
+    }
+
+    // 2c. Wintertide Solstice (Snow/Christmas Theme) override
+    const ws = state.winterSky;
+    if (ws && ws.active) {
+      const rem = Math.max(0, Math.ceil(ws.timeLeft || 0));
+      return {
+        icon: "❄️",
+        text: `Wintertide · ${rem}s → ${cycle.phase.label}`,
+        title: `Wintertide Solstice Sky active for ${rem}s (sleigh gifts, aurora condensing, slower predators, frozen grass & snowdrifts)`,
+        accent: "#bae6fd",
+      };
+    }
+
     // 3. Purple Sanctuary Dome override
     if (state.sanctuary && state.sanctuary.left > 0) {
       const rem = Math.max(0, Math.ceil(state.sanctuary.left));
@@ -85,12 +109,18 @@
     // 5. Normal sky cycle (with upcoming Brother Sky or Storm hint if <= 15s away)
     const now = state.time || 0;
     const brotherSoon = bs && typeof bs.nextTriggerAt === "number" && bs.nextTriggerAt > now && (bs.nextTriggerAt - now) <= 15;
+    const halloweenSoon = hs && typeof hs.nextTriggerAt === "number" && hs.nextTriggerAt > now && (hs.nextTriggerAt - now) <= 15;
+    const winterSoon = ws && typeof ws.nextTriggerAt === "number" && ws.nextTriggerAt > now && (ws.nextTriggerAt - now) <= 15;
     const stormSoon = typeof state.weatherTimer === "number" && state.weatherTimer > 0 && state.weatherTimer <= 12;
 
     let upcoming = cycle.nextLabel;
     if (brotherSoon) {
       const bSec = Math.ceil(bs.nextTriggerAt - now);
       upcoming = hasStatuedSisterView() ? `Wrath Sky (${bSec}s)` : `Grace Sky (${bSec}s)`;
+    } else if (halloweenSoon) {
+      upcoming = `Halloween (${Math.ceil(hs.nextTriggerAt - now)}s)`;
+    } else if (winterSoon) {
+      upcoming = `Wintertide (${Math.ceil(ws.nextTriggerAt - now)}s)`;
     } else if (stormSoon) {
       upcoming = `Storm (${Math.ceil(state.weatherTimer)}s)`;
     }

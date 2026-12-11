@@ -157,7 +157,9 @@
     }
 
     function recalculateAirflow() {
-      const openEntrances = state.entrances.filter(e => !e.plugged);
+      const openEntrances = state.entrances.filter(
+        e => !e.plugged && !(typeof isEntranceSnowClogged === "function" && isEntranceSnowClogged(e.col))
+      );
       let hasBernoulli = false;
       for (let i = 0; i < openEntrances.length; i++) {
         for (let j = i + 1; j < openEntrances.length; j++) {
@@ -573,7 +575,8 @@ function sanctuaryFactor() {
           return;
         }
 
-        t.magicPower = Math.max(0, t.magicPower - dt * 0.85 * zharDrain);
+        const hDrainT = typeof getHalloweenStructureDrainMult === "function" ? getHalloweenStructureDrainMult(t) : 1;
+        t.magicPower = Math.max(0, t.magicPower - dt * 0.85 * zharDrain * hDrainT);
         if (t.magicPower <= 0) return;
 
         t.cd = Math.max(0, (t.cd === undefined ? TREE_INTERVAL : t.cd) - dt);
@@ -924,8 +927,10 @@ function sanctuaryFactor() {
 
       state.streak += 1;
       if (state.stats) state.stats.alarms = (state.stats.alarms || 0) + 1;
-      gain(5, typeof applyAlicantoGoldBonus === "function" ? applyAlicantoGoldBonus(1) : 1);
-      const foodBonus = scaledFood(2);
+      const hAlarmMult = typeof getHalloweenAlarmRewardMult === "function" ? getHalloweenAlarmRewardMult() : 1;
+      const spireGold = Math.round(1 * hAlarmMult);
+      gain(5, typeof applyAlicantoGoldBonus === "function" ? applyAlicantoGoldBonus(spireGold) : spireGold);
+      const foodBonus = scaledFood(Math.round(2 * hAlarmMult));
       const dirtBonus = scaled(1);
       state.food += foodBonus;
       state.dirt += dirtBonus;
@@ -972,7 +977,8 @@ function sanctuaryFactor() {
         }
 
         s.outOfRangeWarned = false;
-        s.energy = Math.max(0, s.energy - dt * 0.85 * zharDrain);
+        const hDrainS = typeof getHalloweenStructureDrainMult === "function" ? getHalloweenStructureDrainMult(s) : 1;
+        s.energy = Math.max(0, s.energy - dt * 0.85 * zharDrain * hDrainS);
         if (s.energy <= 0 || s.cd > 0) return;
 
         const rangeCols = getSpireRadarRangeCols(s);
@@ -1526,10 +1532,11 @@ function sanctuaryFactor() {
 
         state.streak += 1;
         if (state.stats) state.stats.alarms = (state.stats.alarms || 0) + 1;
-        const alarmGold = isDoubleTap ? 2 : 1;
+        const hAlarmMult = typeof getHalloweenAlarmRewardMult === "function" ? getHalloweenAlarmRewardMult() : 1;
+        const alarmGold = Math.round((isDoubleTap ? 2 : 1) * hAlarmMult);
         gain(isDoubleTap ? 10 : 5, typeof applyAlicantoGoldBonus === "function" ? applyAlicantoGoldBonus(alarmGold) : alarmGold);
         if (state.tutorial) state.tutorial.alarmedCount += 1;
-        const foodBonus = scaledFood(isDoubleTap ? 5 : 2);
+        const foodBonus = scaledFood(Math.round((isDoubleTap ? 5 : 2) * hAlarmMult));
         const dirtBonus = scaled(isDoubleTap ? 2 : 1);
         state.food += foodBonus;
         state.dirt += dirtBonus;
