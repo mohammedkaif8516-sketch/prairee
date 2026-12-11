@@ -199,10 +199,12 @@ function update(dt) {
 
   // 2. Weather & Tiered Flood Physics (with Sump Catch-Basins)
   const halloweenOn = typeof isHalloweenSkyActive === "function" && isHalloweenSkyActive();
+  const starfallOn = typeof isStarfallSkyActive === "function" && isStarfallSkyActive();
   if (
     !(state.sanctuary && state.sanctuary.left > 0 && !state.isStorm) &&
     !(halloweenOn && !state.isStorm) &&
-    !(winterOn && !state.isStorm)
+    !(winterOn && !state.isStorm) &&
+    !(starfallOn && !state.isStorm)
   )
     state.weatherTimer -= hdt;
   if (state.weatherTimer <= 0) {
@@ -1151,6 +1153,7 @@ function update(dt) {
   if (typeof updateSurfaceSynergies === "function") updateSurfaceSynergies(dt);
   if (typeof updateHalloweenSky === "function") updateHalloweenSky(dt);
   if (typeof updateWinterSky === "function") updateWinterSky(dt);
+  if (typeof updateStarfallSky === "function") updateStarfallSky(dt);
 
   updateWitchCycle(dt);
 
@@ -1800,6 +1803,13 @@ const CODEX = [
         <li><b>Good — 🎄 Cozy Burrow &amp; 🌌 Aurora:</b> predators arrive <b>35% less often</b> and move <b>20% slower</b>, hunger pauses, Nursery births run <b>30% faster</b>, and the Starlight Condenser mines at <b>50% Night speed</b>.</li>
         <li><b>Bad — 🧊 Frozen Prairie &amp; 🥶 Frostbite:</b> grass stops growing (0×), open-snow foragers walk <b>25% slower</b>, and pups outside away from Trees/Sun-Dial catch chill after ~6.5s.</li>
         <li><b>Bad — ❄️ Snow-Clogged Vents:</b> snowdrifts cap open burrow holes and pause Bernoulli airflow—click any snowdrift to shovel it off for <b>+4🧱 &amp; +2🪙</b>.</li></ul>`,
+  ],
+  [
+    "☄️ Starfall / Meteor Shower (Temporary Event)",
+    `<p>Every <b>380s</b> when skies are clear, a <b>45-second</b> cosmic indigo meteor shower lights up the prairie (tap the top <b>Sky Pill</b> anytime to check upcoming timers):</p>
+        <ul><li><b>Good — 🌠 Fallen Star-Shards:</b> click landed shards before they cool for <b>+2–3💎</b>, <b>+10🪙</b>, or an instant <b>+40% power/energy overcharge</b> to your nearest Magical Tree or Stone Lookout Spire.</li>
+        <li><b>Good — 🔭 Starfall Overdrive:</b> the Starlight Condenser mines Diamonds at <b>1.5× Night speed</b> throughout the shower.</li>
+        <li><b>Bad — ☄️ Rogue Micro-Meteors:</b> flaming micro-meteors target surface mounds (Lv.1+) with a 3s reticle—click to deflect them for <b>+4🧱 &amp; +3🪙</b>, or they chip the mound down by 1 level.</li></ul>`,
   ],
   [
     "☀️ Sun-Dial Beacon",

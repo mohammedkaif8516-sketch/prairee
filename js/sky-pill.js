@@ -1,5 +1,5 @@
 // ============================================================================
-// TOP-BAR SKY PILL (Active Sky, Remaining Seconds & Upcoming Sky)
+// TOP-BAR SKY PILL + TAPPABLE 3-LINE UPCOMING SKY FORECAST DRAWER
 // ============================================================================
 (function installSkyPill() {
   const SKY_CYCLE_LEN = 283;
@@ -10,6 +10,16 @@
     { id: "night",  icon: "🌙", label: "Night",  start: 205, end: 283, next: "Dawn",   accent: "#93c5fd" },
   ];
 
+  let drawerOpen = false;
+
+  function fmtEta(sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    if (sec < 60) return `${sec}s`;
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}m ${String(s).padStart(2, "0")}s`;
+  }
+
   function getCycleInfo(timeSec) {
     const pos = (((timeSec || 0) % SKY_CYCLE_LEN) + SKY_CYCLE_LEN) % SKY_CYCLE_LEN;
     for (let i = 0; i < PHASES.length; i++) {
@@ -17,35 +27,45 @@
       if (pos >= p.start && pos < p.end) {
         return {
           phase: p,
+          pos,
           remSec: Math.max(0, Math.ceil(p.end - pos)),
           nextLabel: p.next,
         };
       }
     }
-    return { phase: PHASES[0], remSec: 60, nextLabel: "Day" };
+    return { phase: PHASES[0], pos: 0, remSec: 60, nextLabel: "Day" };
+  }
+
+  function hasStatuedSisterView() {
+    return !!(typeof state !== "undefined" && state && state.fairyStatue && !state.fairyStatue.ascending);
   }
 
   function getSkyDisplay() {
     if (!state) {
-      return { icon: "☀️", text: "Day · 80s → Sunset", title: "Active sky, remaining time, and upcoming sky", accent: "#fde047" };
+      return {
+        icon: "☀️",
+        text: "Day · 80s → Sunset",
+        title: "Tap to view upcoming sky schedule",
+        accent: "#fde047",
+      };
     }
 
     const cycle = getCycleInfo(state.time);
     const wc = state.witchCycle;
     const bs = state.brotherSky;
+    const hs = state.halloweenSky;
+    const ws = state.winterSky;
+    const sf = state.starfallSky;
 
     // 1. Fairy Brother Sky (Wrath Sky vs. Grace Sky)
     if (bs && bs.active) {
       const rem = Math.max(0, Math.ceil(bs.timeLeft || 0));
       const deadly = bs.mode === "deadly";
-      const skyName = deadly ? "Wrath Sky" : "Grace Sky";
-      const icon = deadly ? "🐍" : "✨";
-      const accent = deadly ? "#f87171" : "#fde047";
       return {
-        icon,
-        text: `${skyName} · ${rem}s → ${cycle.phase.label}`,
-        title: `${skyName} active for ${rem}s; returns to ${cycle.phase.label} (${cycle.remSec}s left in phase)`,
-        accent,
+        icon: deadly ? "🐍" : "✨",
+        text: `${deadly ? "Wrath Sky" : "Grace Sky"} · ${rem}s → ${cycle.phase.label}`,
+        title: "Tap for upcoming sky forecast",
+        accent: deadly ? "#f87171" : "#fde047",
       };
     }
 
@@ -55,32 +75,41 @@
       return {
         icon: "🧙‍♀️",
         text: `Witch Sky · ${rem}s → ${cycle.phase.label}`,
-        title: `Dark Witch Sky active for ${rem}s; returns to ${cycle.phase.label} (${cycle.remSec}s left in phase)`,
+        title: "Tap for upcoming sky forecast",
         accent: "#d8b4fe",
       };
     }
 
-    // 2b. All Hallows' Sky (Halloween Theme) override
-    const hs = state.halloweenSky;
+    // 2b. All Hallows' Sky override
     if (hs && hs.active) {
       const rem = Math.max(0, Math.ceil(hs.timeLeft || 0));
       return {
         icon: "🎃",
         text: `Halloween · ${rem}s → ${cycle.phase.label}`,
-        title: `All Hallows' Sky active for ${rem}s (temporary treats, faster predators, graveyard fog & wisps)`,
+        title: "Tap for upcoming sky forecast",
         accent: "#fb923c",
       };
     }
 
-    // 2c. Wintertide Solstice (Snow/Christmas Theme) override
-    const ws = state.winterSky;
+    // 2c. Wintertide Solstice override
     if (ws && ws.active) {
       const rem = Math.max(0, Math.ceil(ws.timeLeft || 0));
       return {
         icon: "❄️",
         text: `Wintertide · ${rem}s → ${cycle.phase.label}`,
-        title: `Wintertide Solstice Sky active for ${rem}s (sleigh gifts, aurora condensing, slower predators, frozen grass & snowdrifts)`,
+        title: "Tap for upcoming sky forecast",
         accent: "#bae6fd",
+      };
+    }
+
+    // 2d. Starfall / Meteor Shower override
+    if (sf && sf.active) {
+      const rem = Math.max(0, Math.ceil(sf.timeLeft || 0));
+      return {
+        icon: "☄️",
+        text: `Starfall · ${rem}s → ${cycle.phase.label}`,
+        title: "Tap for upcoming sky forecast",
+        accent: "#a5b4fc",
       };
     }
 
@@ -90,7 +119,7 @@
       return {
         icon: "🔮",
         text: `Purple Sky · ${rem}s → ${cycle.phase.label}`,
-        title: `Purple Dome active for ${rem}s; returns to ${cycle.phase.label}`,
+        title: "Tap for upcoming sky forecast",
         accent: "#c084fc",
       };
     }
@@ -101,16 +130,17 @@
       return {
         icon: "⛈️",
         text: `Storm · ${stormRem}s → ${cycle.phase.label}`,
-        title: `Storm active for ${stormRem}s; underlying sky is ${cycle.phase.label} (${cycle.remSec}s left, then ${cycle.nextLabel})`,
+        title: "Tap for upcoming sky forecast",
         accent: "#93c5fd",
       };
     }
 
-    // 5. Normal sky cycle (with upcoming Brother Sky or Storm hint if <= 15s away)
+    // 5. Normal sky cycle (with soonest <= 15s special sky or storm hint)
     const now = state.time || 0;
-    const brotherSoon = bs && typeof bs.nextTriggerAt === "number" && bs.nextTriggerAt > now && (bs.nextTriggerAt - now) <= 15;
-    const halloweenSoon = hs && typeof hs.nextTriggerAt === "number" && hs.nextTriggerAt > now && (hs.nextTriggerAt - now) <= 15;
-    const winterSoon = ws && typeof ws.nextTriggerAt === "number" && ws.nextTriggerAt > now && (ws.nextTriggerAt - now) <= 15;
+    const brotherSoon = bs && typeof bs.nextTriggerAt === "number" && bs.nextTriggerAt > now && bs.nextTriggerAt - now <= 15;
+    const halloweenSoon = hs && typeof hs.nextTriggerAt === "number" && hs.nextTriggerAt > now && hs.nextTriggerAt - now <= 15;
+    const winterSoon = ws && typeof ws.nextTriggerAt === "number" && ws.nextTriggerAt > now && ws.nextTriggerAt - now <= 15;
+    const starfallSoon = sf && typeof sf.nextTriggerAt === "number" && sf.nextTriggerAt > now && sf.nextTriggerAt - now <= 15;
     const stormSoon = typeof state.weatherTimer === "number" && state.weatherTimer > 0 && state.weatherTimer <= 12;
 
     let upcoming = cycle.nextLabel;
@@ -121,6 +151,8 @@
       upcoming = `Halloween (${Math.ceil(hs.nextTriggerAt - now)}s)`;
     } else if (winterSoon) {
       upcoming = `Wintertide (${Math.ceil(ws.nextTriggerAt - now)}s)`;
+    } else if (starfallSoon) {
+      upcoming = `Starfall (${Math.ceil(sf.nextTriggerAt - now)}s)`;
     } else if (stormSoon) {
       upcoming = `Storm (${Math.ceil(state.weatherTimer)}s)`;
     }
@@ -128,19 +160,187 @@
     return {
       icon: cycle.phase.icon,
       text: `${cycle.phase.label} · ${cycle.remSec}s → ${upcoming}`,
-      title: `Current sky: ${cycle.phase.label} (${cycle.remSec}s remaining) · Next: ${upcoming}`,
+      title: "Tap to open upcoming sky forecast",
       accent: cycle.phase.accent,
     };
   }
 
-  function hasStatuedSisterView() {
-    return !!(typeof state !== "undefined" && state && state.fairyStatue && !state.fairyStatue.ascending);
+  function getUpcomingEvents() {
+    if (!state) return [];
+    const now = state.time || 0;
+    const pace = Math.max(0.35, state.pace || 0.35);
+    const items = [];
+
+    // 1. Rainstorm (weatherTimer ticks down at `pace` per second)
+    if (!state.isStorm && typeof state.weatherTimer === "number" && state.weatherTimer > 0) {
+      items.push({
+        icon: "⛈️",
+        label: "Rainstorm",
+        eta: state.weatherTimer / pace,
+        color: "#93c5fd",
+        approx: true,
+      });
+    }
+
+    // 2. Purple Dome
+    const sc = state.sanctuary;
+    if (!sc || !(sc.left > 0)) {
+      const nextDomeAt = sc && typeof sc.nextAt === "number" ? sc.nextAt : (Math.floor(now / 180) + 1) * 180;
+      items.push({
+        icon: "🔮",
+        label: "Purple Dome",
+        eta: Math.max(0, nextDomeAt - now),
+        color: "#c084fc",
+      });
+    }
+
+    // 3. Fairy Brother Sky (Grace vs. Wrath)
+    const bs = state.brotherSky;
+    if (!bs || !bs.active) {
+      const nextBroAt = bs && typeof bs.nextTriggerAt === "number" ? bs.nextTriggerAt : 280;
+      const wrath = hasStatuedSisterView();
+      items.push({
+        icon: wrath ? "🐍" : "✨",
+        label: wrath ? "Wrath Sky" : "Grace Sky",
+        eta: Math.max(0, nextBroAt - now),
+        color: wrath ? "#f87171" : "#fde047",
+      });
+    }
+
+    // 4. All Hallows' Sky (Halloween)
+    const hs = state.halloweenSky;
+    if (!hs || !hs.active) {
+      const nextHalAt = hs && typeof hs.nextTriggerAt === "number" ? hs.nextTriggerAt : 320;
+      items.push({
+        icon: "🎃",
+        label: "Halloween",
+        eta: Math.max(0, nextHalAt - now),
+        color: "#fb923c",
+      });
+    }
+
+    // 5. Starfall / Meteor Shower
+    const sf = state.starfallSky;
+    if (!sf || !sf.active) {
+      const nextSfAt = sf && typeof sf.nextTriggerAt === "number" ? sf.nextTriggerAt : 380;
+      items.push({
+        icon: "☄️",
+        label: "Starfall",
+        eta: Math.max(0, nextSfAt - now),
+        color: "#a5b4fc",
+      });
+    }
+
+    // 6. Wintertide Solstice
+    const ws = state.winterSky;
+    if (!ws || !ws.active) {
+      const nextWinAt = ws && typeof ws.nextTriggerAt === "number" ? ws.nextTriggerAt : 500;
+      items.push({
+        icon: "❄️",
+        label: "Wintertide",
+        eta: Math.max(0, nextWinAt - now),
+        color: "#bae6fd",
+      });
+    }
+
+    items.sort((a, b) => a.eta - b.eta);
+    return items.slice(0, 3);
+  }
+
+  function ensureDrawer() {
+    let drawer = document.getElementById("sky-forecast-drawer");
+    if (!drawer) {
+      drawer = document.createElement("div");
+      drawer.id = "sky-forecast-drawer";
+      drawer.setAttribute("role", "dialog");
+      drawer.setAttribute("aria-label", "Upcoming Sky Schedule");
+      drawer.style.cssText = [
+        "display:none",
+        "position:fixed",
+        "z-index:65",
+        "min-width:215px",
+        "max-width:265px",
+        "padding:9px 11px",
+        "border-radius:12px",
+        "background:rgba(20,16,13,0.96)",
+        "border:1px solid rgba(217,179,108,0.55)",
+        "box-shadow:0 12px 30px rgba(0,0,0,0.68)",
+        "backdrop-filter:blur(10px)",
+        "-webkit-backdrop-filter:blur(10px)",
+        "color:#f5ead3",
+        "font-family:Nunito,sans-serif",
+        "font-size:11.5px",
+      ].join(";");
+      document.body.appendChild(drawer);
+    }
+    return drawer;
+  }
+
+  function positionDrawer(pill, drawer) {
+    if (!pill || !drawer) return;
+    const rect = pill.getBoundingClientRect();
+    const dw = drawer.offsetWidth || 225;
+    const left = Math.max(8, Math.min(window.innerWidth - dw - 8, rect.left + rect.width * 0.5 - dw * 0.5));
+    const top = Math.min(window.innerHeight - 140, rect.bottom + 6);
+    drawer.style.left = `${left}px`;
+    drawer.style.top = `${top}px`;
+  }
+
+  function renderDrawer() {
+    const drawer = ensureDrawer();
+    const pill = document.getElementById("sky-cycle-pill");
+    if (!drawerOpen || !state) {
+      drawer.style.display = "none";
+      return;
+    }
+
+    const cycle = getCycleInfo(state.time);
+    const inNight = cycle.phase.id === "night";
+    const nightStatus = inNight
+      ? `<span style="color:#93c5fd">🌙 Night now (${cycle.remSec}s left)</span>`
+      : `<span style="color:#cbd5e1">🌙 Next Night in <b>${fmtEta(205 - cycle.pos)}</b></span>`;
+
+    const upcoming = getUpcomingEvents();
+    const rowsHtml = upcoming
+      .map(
+        (ev) =>
+          `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid rgba(245,234,211,0.08)">
+            <span style="font-weight:800;color:${ev.color}">${ev.icon} ${ev.label}</span>
+            <span style="font-weight:900;color:#fef3c7">${ev.approx ? "~" : ""}${fmtEta(ev.eta)}</span>
+          </div>`
+      )
+      .join("");
+
+    const statueHint = hasStatuedSisterView()
+      ? `<div style="margin-top:5px;font-size:10px;color:#fca5a5">🗿 Statue active — charge Moon at Night</div>`
+      : "";
+
+    drawer.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;font-size:10.5px;font-weight:900;letter-spacing:0.05em;color:#d9b36c">
+        <span>🔭 SKY FORECAST</span>
+        <span style="opacity:0.75">${cycle.phase.icon} ${cycle.phase.label}</span>
+      </div>
+      <div>${rowsHtml || '<div style="opacity:0.65;padding:3px 0">Clear skies ahead</div>'}</div>
+      <div style="margin-top:6px;font-size:10.5px;font-weight:800">${nightStatus}</div>
+      ${statueHint}`;
+
+    drawer.style.display = "block";
+    positionDrawer(pill, drawer);
+  }
+
+  function closeDrawer() {
+    if (!drawerOpen) return;
+    drawerOpen = false;
+    const drawer = document.getElementById("sky-forecast-drawer");
+    if (drawer) drawer.style.display = "none";
+    syncSkyPill();
   }
 
   function findTopBar() {
-    const ledgerBtn = document.getElementById("btn-ledger") || Array.from(document.querySelectorAll("button, a, span, div")).find(
-      (el) => el.children.length <= 2 && /\bLedger\b/i.test((el.textContent || "").trim())
-    );
+    const ledgerBtn =
+      document.getElementById("btn-ledger") ||
+      Array.from(document.querySelectorAll("button, a, span, div")).find(
+        (el) => el.children.length <= 2 && /\bLedger\b/i.test((el.textContent || "").trim())
+      );
     if (ledgerBtn && ledgerBtn.parentElement) return { bar: ledgerBtn.parentElement, ledgerBtn };
 
     const fallback = document.querySelector("header, .top-bar, .hud");
@@ -174,6 +374,8 @@
     if (!pill) {
       pill = document.createElement("span");
       pill.id = "sky-cycle-pill";
+      pill.setAttribute("role", "button");
+      pill.setAttribute("tabindex", "0");
       pill.style.cssText = [
         "display:inline-flex",
         "align-items:center",
@@ -189,8 +391,23 @@
         "border:1px solid rgba(148,163,184,0.28)",
         "color:#f8fafc",
         "margin:0 4px",
-        "cursor:help",
+        "cursor:pointer",
       ].join(";");
+
+      pill.addEventListener("click", (e) => {
+        e.stopPropagation();
+        drawerOpen = !drawerOpen;
+        syncSkyPill();
+        renderDrawer();
+      });
+      pill.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          drawerOpen = !drawerOpen;
+          syncSkyPill();
+          renderDrawer();
+        }
+      });
     }
 
     if (ledgerBtn && ledgerBtn.parentElement === bar && pill.nextSibling !== ledgerBtn) {
@@ -206,11 +423,31 @@
     const pill = ensurePill();
     if (!pill) return;
     const info = getSkyDisplay();
-    pill.textContent = `${info.icon} ${info.text}`;
+    pill.textContent = `${info.icon} ${info.text} ${drawerOpen ? "▴" : "▾"}`;
     pill.title = info.title;
     pill.style.borderColor = `${info.accent}66`;
     pill.style.color = info.accent;
+    if (drawerOpen) renderDrawer();
   }
+
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!drawerOpen) return;
+      const pill = document.getElementById("sky-cycle-pill");
+      const drawer = document.getElementById("sky-forecast-drawer");
+      if ((pill && pill.contains(e.target)) || (drawer && drawer.contains(e.target))) return;
+      closeDrawer();
+    },
+    true
+  );
+
+  window.addEventListener("keydown", (e) => {
+    if (drawerOpen && e.key === "Escape") closeDrawer();
+  });
+  window.addEventListener("resize", () => {
+    if (drawerOpen) renderDrawer();
+  });
 
   window.addEventListener("DOMContentLoaded", syncSkyPill);
   setInterval(syncSkyPill, 250);

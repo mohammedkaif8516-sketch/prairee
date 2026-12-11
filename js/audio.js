@@ -414,5 +414,24 @@
       tone(ac, { type: "triangle", f0: 320, f1: 180, start: 0, dur: 0.1, gain: 0.06 });
       tone(ac, { type: "sine", f0: 660, f1: 880, start: 0.06, dur: 0.14, gain: 0.05 });
     },
+    playStarfallStart() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      [659.25, 880.0, 1174.66, 1567.98].forEach((freq, i) => {
+        tone(ac, { type: "sine", f0: freq, f1: freq * 1.03, start: i * 0.08, dur: 0.34, gain: 0.055 });
+      });
+    },
+    playStarShard() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sine", f0: 1046.5, f1: 1567.98, start: 0, dur: 0.14, gain: 0.06 });
+      tone(ac, { type: "triangle", f0: 1567.98, f1: 2093.0, start: 0.07, dur: 0.2, gain: 0.055 });
+    },
+    playMeteorImpact() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sawtooth", f0: 180, f1: 42, start: 0, dur: 0.32, gain: 0.095 });
+      tone(ac, { type: "triangle", f0: 110, f1: 36, start: 0.05, dur: 0.38, gain: 0.085 });
+    },
   });
 })();

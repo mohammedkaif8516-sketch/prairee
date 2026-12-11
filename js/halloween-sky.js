@@ -53,6 +53,7 @@
     if (state.sanctuary && state.sanctuary.left > 0) return false;
     if (state.brotherSky && state.brotherSky.active) return false;
     if (typeof isWinterSkyActive === "function" && isWinterSkyActive()) return false;
+    if (typeof isStarfallSkyActive === "function" && isStarfallSkyActive()) return false;
     return true;
   }
 
@@ -142,6 +143,9 @@
     }
     if (state.winterSky && !state.winterSky.active && state.winterSky.nextTriggerAt < (state.time || 0) + HALLOWEEN_DURATION + 4) {
       state.winterSky.nextTriggerAt = (state.time || 0) + HALLOWEEN_DURATION + 10;
+    }
+    if (state.starfallSky && !state.starfallSky.active && state.starfallSky.nextTriggerAt < (state.time || 0) + HALLOWEEN_DURATION + 4) {
+      state.starfallSky.nextTriggerAt = (state.time || 0) + HALLOWEEN_DURATION + 10;
     }
 
     if (typeof sfx !== "undefined" && (sfx.playHalloweenStart || sfx.playWitchSkyStart)) {
