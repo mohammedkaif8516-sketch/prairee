@@ -1170,6 +1170,7 @@ function update(dt) {
   if (typeof updatePrisms === "function") updatePrisms(dt);
   if (typeof updateFerret === "function") updateFerret(dt);
   if (typeof updateRoomSynergies === "function") updateRoomSynergies(dt);
+  if (typeof updateHearth === "function") updateHearth(dt);
   if (typeof updateSurfaceSynergies === "function") updateSurfaceSynergies(dt);
   if (typeof updateHalloweenSky === "function") updateHalloweenSky(dt);
   if (typeof updateWinterSky === "function") updateWinterSky(dt);
@@ -1791,7 +1792,16 @@ const CODEX = [
     `<p>Placing matching rooms side by side links them with a glowing wall bridge and unlocks bonus effects while both tiles remain active and unflooded:</p>
         <ul><li><b>🏥 + 🌿 Purified Spores (Hospital + Moss Chamber):</b> cuts healing cost from <b>4🌾 → 2🌾</b> per pup and heals <b>25% faster</b>.</li>
         <li><b>🪺 + 🍯 Well-Fed Litter (Nursery + Gilded Larder):</b> cuts Nursery birth time by <b>20%</b> (20s → 16s) and grants newborn pups <b>45s of rain-sickness immunity</b>.</li>
-        <li><b>📕 + 💎 Resonant Ward (Talisman + Prism-Shard Piercer):</b> each adjacent Talisman (up to 3) trims <b>1.1s</b> off Witch lance cooldown and <b>0.4s</b> off Barn Owl shoo cooldown.</li></ul>`,
+        <li><b>📕 + 💎 Resonant Ward (Talisman + Prism-Shard Piercer):</b> each adjacent Talisman (up to 3) trims <b>1.1s</b> off Witch lance cooldown and <b>0.4s</b> off Barn Owl shoo cooldown.</li>
+        <li><b>🔥 + 🍯 Cozy Feast (Coterie Hearth + Gilded Larder):</b> boosts Hearth hold from <b>75% → 90%</b> and burn time from <b>30s → 40s</b>.</li>
+        <li><b>🔥 + 🏥 Warm Ward (Coterie Hearth + Hospital):</b> pauses sheltered sick-pup death countdowns while the Hearth is lit.</li></ul>`,
+  ],
+  [
+    "🔥 Coterie Hearth (Stay-Inside Chamber)",
+    `<p>Build once underground in <b>rows 1–4</b> (<b>50🌾</b>, max 1, draggable). Press <b>H</b> or tap the Hearth button/tile to stoke it for <b>6🌾</b> (<b>45s cooldown</b> after burn):</p>
+        <ul><li>Keeps <b>75% of foragers</b> cozily inside dry tunnels for <b>30s</b> even when surface holes are completely unpacked—so <b>Bernoulli O₂ airflow never stops</b>.</li>
+        <li>The remaining 25% keep gathering food outside, while sheltered pups stay warm against Winter Frostbite.</li>
+        <li>Goes offline if flooded (unless built on <b>🪵 Ancient Roots</b>).</li></ul>`,
   ],
   [
     "🪶 Passive Roost Auras (Mythical Birds)",
@@ -1872,7 +1882,7 @@ const CODEX = [
   [
     "⌨️ Keyboard shortcuts",
     `<ul><li><b>A</b> Dig · <b>S</b> Flat · <b>D</b> Pack</li>
-        <li><b>F</b> Nursery · <b>G</b> Toilet · <b>K</b> Hospital · <b>Z</b> Moss · <b>L</b> Larder · <b>I</b> Prism · <b>J</b> Diggers</li>
+        <li><b>F</b> Nursery · <b>G</b> Toilet · <b>K</b> Hospital · <b>Z</b> Moss · <b>L</b> Larder · <b>H</b> Hearth · <b>I</b> Prism · <b>J</b> Diggers</li>
         <li><b>T</b> Tree · <b>R</b> Spire · <b>Y</b> Condenser · <b>X</b> Sun-Dial · <b>U</b> Talisman · <b>N</b> Thorn-Plug Gate</li>
         <li><b>1 / 2 / 3</b> Hawk, Coyote, Human alarms · <b>V</b> Heal sick pups</li>
         <li><b>Drag &amp; drop</b> any room or surface structure to move it; <b>right-click</b> (or <b>long-press</b> on mobile) for info &amp; removal.</li>

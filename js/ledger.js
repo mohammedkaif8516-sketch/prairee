@@ -20,6 +20,7 @@
     sundial: "☀️ Sun-Dial Beacon",
     moss: "🌿 Moss Chamber built",
     larder: "🍯 Gilded Larder built",
+    hearth: "🔥 Coterie Hearth built",
     incubator: "🪺 Mythic Egg Incubator",
     roostTree: "🌳 Mythic Roost Tree",
     pack: "⛰️ Packing mounds",
@@ -100,6 +101,7 @@
       if (m) return m[1].replace(/^Object\./, "");
       if (/fairy\.js/i.test(ln)) return "installFairyInput";
       if (/larder\.js/i.test(ln)) return "placeLarderAt";
+      if (/hearth\.js/i.test(ln)) return "placeHearthAt";
       if (/prism\.js/i.test(ln)) return "placePrismAt";
       if (/ferret\.js/i.test(ln)) return "placeThornGateAt";
       if (/subterranean\.js/i.test(ln)) return "clearPocketFromTile";
@@ -117,6 +119,8 @@
     else if (/placeCondenserAt/i.test(name)) reason = TOOL_LABEL.condenser;
     else if (/placeSundialAt/i.test(name)) reason = TOOL_LABEL.sundial;
     else if (/placeLarderAt/i.test(name)) reason = TOOL_LABEL.larder;
+    else if (/placeHearthAt/i.test(name)) reason = TOOL_LABEL.hearth;
+    else if (/stokeHearth/i.test(name)) reason = "🔥 Coterie Hearth stoked";
     else if (/placePrismAt/i.test(name)) reason = TOOL_LABEL.prism;
     else if (/placeThornGateAt/i.test(name)) reason = TOOL_LABEL.thorngate;
     else if (/plantRoostTreeAt/i.test(name)) reason = TOOL_LABEL.roostTree;

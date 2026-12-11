@@ -433,5 +433,16 @@
       tone(ac, { type: "sawtooth", f0: 180, f1: 42, start: 0, dur: 0.32, gain: 0.095 });
       tone(ac, { type: "triangle", f0: 110, f1: 36, start: 0.05, dur: 0.38, gain: 0.085 });
     },
+    playHearthStoke() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "triangle", f0: 261.63, f1: 392.0, start: 0, dur: 0.16, gain: 0.065 });
+      tone(ac, { type: "sine", f0: 523.25, f1: 659.25, start: 0.08, dur: 0.24, gain: 0.055 });
+    },
+    playHearthDouse() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      tone(ac, { type: "sawtooth", f0: 360, f1: 120, start: 0, dur: 0.24, gain: 0.05 });
+    },
   });
 })();

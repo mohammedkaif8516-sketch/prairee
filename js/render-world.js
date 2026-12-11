@@ -516,6 +516,7 @@
       drawCondensers();
       if (typeof drawSundials === 'function') drawSundials();
       if (typeof drawEquinoxBridge === 'function') drawEquinoxBridge();
+      if (typeof drawHearth === 'function') drawHearth();
       if (typeof drawAllWitchLocks === 'function') drawAllWitchLocks();
       drawTalismans();
       drawWitchAndGhosts();

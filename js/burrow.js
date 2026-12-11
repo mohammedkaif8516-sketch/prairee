@@ -81,6 +81,7 @@
       if (typeof larderAtCell === "function" && larderAtCell(r, c)) return true;
       if (Array.isArray(state.larders) && state.larders.some((l) => l && l.r === r && l.c === c)) return true;
       if (typeof hasThornGateAt === "function" && hasThornGateAt(r, c)) return true;
+      if (typeof hearthAtCell === "function" && hearthAtCell(r, c)) return true;
       return false;
     }
 
