@@ -49,14 +49,34 @@ function updateParticlesAndAmbient(dt) {
     if (m.x > 1.04) m.x = -0.04;
   });
 }
+function getSkyTime() {
+  if (!state) return 0;
+  return (state.time || 0) + (state.skyTimeOffset || 0);
+}
+
+function jumpSkyToNight() {
+  if (!state) return;
+  const cur = getSkyTime();
+  const pos = ((cur % 283) + 283) % 283;
+  const NIGHT_START = 214.5; // deep Night immediately (Moon & Condenser active right away)
+  const delta = pos < 205 ? (NIGHT_START - pos) : (283 - pos + NIGHT_START);
+  state.skyTimeOffset = (state.skyTimeOffset || 0) + delta;
+  if (state.sanctuary) {
+    state.sanctuary.nextAt = Math.max(
+      state.sanctuary.nextAt || 0,
+      (state.time || 0) + (283 - NIGHT_START) + 0.5
+    );
+  }
+}
+
 function isNightLockedPhase() {
   if (!state) return false;
-  return ((state.time || 0) % 283) >= 205;
+  return (getSkyTime() % 283) >= 205;
 }
 
 function secondsLeftInNight() {
   if (!isNightLockedPhase()) return 0;
-  return Math.max(0, 283 - ((state.time || 0) % 283));
+  return Math.max(0, 283 - (getSkyTime() % 283));
 }
 
 function update(dt) {

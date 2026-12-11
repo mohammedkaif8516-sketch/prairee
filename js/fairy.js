@@ -9,10 +9,11 @@ const MOON_CHARGE_COST = { diamonds: 4, gold: 20, food: 300 };
 
 function getFairyNightInfo() {
   if (!state) return { isNight: false, nightFactor: 0, nightIdx: 0 };
-  const cycleSec = state.time % 283;
+  const st = typeof getSkyTime === 'function' ? getSkyTime() : state.time;
+  const cycleSec = st % 283;
   const nightFactor = cycleSec >= 205 ? Math.sin(((cycleSec - 205) / 78) * Math.PI) : 0;
   const isNight = !state.isStorm && nightFactor > 0.15;
-  const nightIdx = Math.floor(state.time / 283);
+  const nightIdx = Math.floor(st / 283);
   return { isNight, nightFactor, nightIdx };
 }
 

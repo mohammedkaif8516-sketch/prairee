@@ -102,7 +102,7 @@
     if (state.sanctuary && state.sanctuary.left > 0) return false;
     if (typeof witchEraBusy === "function" && witchEraBusy()) return false;
     if (state.brotherSky && state.brotherSky.active) return false;
-    const cycleSec = (state.time || 0) % 283;
+    const cycleSec = (typeof getSkyTime === "function" ? getSkyTime() : (state.time || 0)) % 283;
     return cycleSec < 60 || (cycleSec >= 140 && cycleSec < 205); // Dawn or Sunset
   }
 

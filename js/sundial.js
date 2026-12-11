@@ -10,7 +10,8 @@ const SUNDIAL_UMBRELLA_COLS = 1.5;
 
 function getSundialDayPhase() {
   if (!state) return { isDay: false, isNight: false, dayProg: 0.5 };
-  const cycleSec = state.time % 283;
+  const st = typeof getSkyTime === 'function' ? getSkyTime() : state.time;
+  const cycleSec = st % 283;
   const isDay = !state.isStorm && cycleSec >= 60 && cycleSec < 140;
   const isNight = !state.isStorm && cycleSec >= 205;
   const dayProg = isDay ? (cycleSec - 60) / 80 : 0.5;

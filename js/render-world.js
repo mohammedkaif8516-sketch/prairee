@@ -14,7 +14,7 @@
       }
 
       // --- 1. DYNAMIC SKY & PRAIRIE SURFACE (283s Cycle: 60s Dawn, 80s Day, 65s Sunset, 78s Night) ---
-      const cycleSec = state.time % 283;
+      const cycleSec = (typeof getSkyTime === 'function' ? getSkyTime() : state.time) % 283;
       const nightFactor = cycleSec >= 205
         ? Math.sin(((cycleSec - 205) / 78) * Math.PI)
         : 0;

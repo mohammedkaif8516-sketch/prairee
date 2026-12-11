@@ -50,7 +50,7 @@
       };
     }
 
-    const cycle = getCycleInfo(state.time);
+    const cycle = getCycleInfo(typeof getSkyTime === "function" ? getSkyTime() : state.time);
     const wc = state.witchCycle;
     const bs = state.brotherSky;
     const hs = state.halloweenSky;
@@ -294,7 +294,7 @@
       return;
     }
 
-    const cycle = getCycleInfo(state.time);
+    const cycle = getCycleInfo(typeof getSkyTime === "function" ? getSkyTime() : state.time);
     const inNight = cycle.phase.id === "night";
     const nightStatus = inNight
       ? `<span style="color:#93c5fd">🌙 Night now (${cycle.remSec}s left)</span>`

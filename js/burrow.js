@@ -346,14 +346,21 @@ function sanctuaryFactor() {
     function updateSanctuary(dt) {
   let sc = state.sanctuary;
   if (!sc) sc = state.sanctuary = { nextAt: (Math.floor(state.time / SANCT_PERIOD) + 1) * SANCT_PERIOD, left: 0 };
-  // Never start or sustain Purple Dome while Night is running its full duration
-  if (isNightLockedPhase()) {
-    if (sc.left > 0) {
-      sc.left = 0;
+  // Never start a new Purple Dome during Night, but let an already-active dome finish its full duration
+  if (sc.left <= 0) {
+    if (isNightLockedPhase()) {
       sc.warnedSec = null;
+      sc.nextAt = Math.max(sc.nextAt || 0, state.time + secondsLeftInNight() + 0.1);
+      return;
     }
-    sc.nextAt = Math.max(sc.nextAt || 0, state.time + secondsLeftInNight() + 0.1);
-    return;
+    // If nextAt would land inside Night, shift it past Night so the 3-2-1 countdown doesn't misfire
+    if (sc.nextAt) {
+      const skyAtNext = sc.nextAt + (state.skyTimeOffset || 0);
+      const posAtNext = ((skyAtNext % 283) + 283) % 283;
+      if (posAtNext >= 205) {
+        sc.nextAt += (283 - posAtNext) + 0.2;
+      }
+    }
   }
   // Witch era cancels any sanctuary and keeps resetting the next one to a full 3 min away.
   // Once the witch is gone and the 5s buffer ends, the countdown runs the full 180s.
@@ -379,9 +386,10 @@ function sanctuaryFactor() {
     }
     if (sc.left === 0) {
       if (protectedNow) sfx.playSanctuaryEnd();
+      if (typeof jumpSkyToNight === 'function') jumpSkyToNight();
       toast(protectedNow
-        ? '🌙 The purple glow fades. The prairie returns to its normal sky cycle and predators can roam again.'
-        : '🌙 The purple sky fades back to the normal cycle.', 6500);
+        ? '🌙 The purple glow fades and Night falls! Moon & Starlight Condenser are active.'
+        : '🌙 The purple sky fades and Night falls!', 6500);
     }
   } else if (state.time >= sc.nextAt) {
     const wc = state.witchCycle;

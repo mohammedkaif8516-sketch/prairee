@@ -8,7 +8,8 @@ const CONDENSER_DOME_SEC = 16.5;  // ~3💎 per 50s Purple Dome when inside a Tr
 
 function getNightFactor() {
   if (!state) return 0;
-  const cycleSec = state.time % 283;
+  const st = typeof getSkyTime === 'function' ? getSkyTime() : state.time;
+  const cycleSec = st % 283;
   return cycleSec >= 205 ? Math.sin(((cycleSec - 205) / 78) * Math.PI) : 0;
 }
 
