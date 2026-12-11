@@ -8,9 +8,15 @@
   const THORN_GATE_DURABILITY = 3;
   const THORN_GATE_BASE_COST = { food: 12, dirt: 6 };
   const FERRET_WARN_SEC = 3.5;
-  const FERRET_SPEED_TILES = 1.35;
-  const FERRET_RETREAT_TILES = 1.95;
+  const FERRET_SPEED_TILES = 1.24;     // 8% slower (was 1.35)
+  const FERRET_RETREAT_TILES = 1.79;   // 8% slower (was 1.95)
   const FERRET_MAX_KILLS = 2;
+  const GATE_CLASH_IMPACT_AT = 0.24;
+  const GATE_CLASH_DUR = 0.96;
+
+  // Render-only animation effects (kept out of save data)
+  const gateShakes = new Map();
+  let gateClashFx = [];
 
   function getThornGateCost() {
     return {
@@ -204,7 +210,13 @@
   // ---------- Dead-End Collapse & Gate Cornering ----------
   function tryCollapseTrapFerret(row, col) {
     const f = state && state.ferret;
-    if (!f || (f.phase !== "underground" && f.phase !== "retreating" && f.phase !== "cornered")) {
+    if (
+      !f ||
+      (f.phase !== "underground" &&
+        f.phase !== "retreating" &&
+        f.phase !== "cornered" &&
+        f.phase !== "gate_clash")
+    ) {
       return false;
     }
     const fc = getFerretGridCell(f);
@@ -329,34 +341,94 @@
     f.stepIdx = 0;
   }
 
-  function hitThornGate(gateR, gateC, ferret) {
+  function spawnGateClashFx(ix, iy, broke = false) {
+    const count = broke ? 12 : 8;
+    const needles = [];
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      const spd = (broke ? 48 : 36) + Math.random() * 28;
+      needles.push({
+        x: ix,
+        y: iy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        ang,
+        len: 5.5 + Math.random() * 3.5,
+        col: i % 3 === 0 ? "#fde047" : i % 2 === 0 ? "#bef264" : "#84cc16",
+      });
+    }
+    gateClashFx.push({
+      x: ix,
+      y: iy,
+      t: 0,
+      dur: broke ? 0.85 : 0.65,
+      maxR: broke ? 34 : 24,
+      broke,
+      needles,
+    });
+  }
+
+  function applyThornGateImpact(gateR, gateC, ferret, ix, iy) {
     const g = ensureThornGates();
-    if (!g || g[gateR][gateC] <= 0) return;
+    if (!g || g[gateR][gateC] <= 0) {
+      ferret.phase = "retreating";
+      ferret.gateClash = null;
+      return;
+    }
+
     g[gateR][gateC] = Math.max(0, g[gateR][gateC] - 1);
+    const broke = g[gateR][gateC] === 0;
     const gx = layout.gridLeft + (gateC + 0.5) * layout.tileW;
     const gy = layout.gridTop + (gateR + 0.5) * layout.tileH;
+
+    gateShakes.set(`${gateR},${gateC}`, { t: 0, dur: 0.55 });
+    spawnGateClashFx(ix, iy, broke);
 
     if (typeof sfx !== "undefined" && (sfx.playThornSnap || sfx.playBuild)) {
       (sfx.playThornSnap || sfx.playBuild)();
     }
     if (typeof spawnParticles === "function") {
-      spawnParticles(gx, gy, ["#bef264", "#84cc16", "#fde047", "#78350f"], 18, 0.9);
+      spawnParticles(
+        ix,
+        iy,
+        broke ? ["#bef264", "#fde047", "#a16207", "#ffffff"] : ["#bef264", "#84cc16", "#fde047", "#78350f"],
+        broke ? 24 : 16,
+        0.95
+      );
     }
 
-    if (g[gateR][gateC] === 0) {
-      addPopup("🌵 Thorn-Plug Gate broke repelling Ferret!", gx, gy - 12, "#fde68a");
+    if (broke) {
+      addPopup("🌵 Thorn-Plug Gate shattered repelling Ferret!", gx, gy - 14, "#fde68a");
     } else {
-      addPopup(`🌵 Gate repelled Ferret! (${g[gateR][gateC]}/${THORN_GATE_DURABILITY})`, gx, gy - 12, "#bef264");
+      addPopup(`🌵 Pricked! Gate (${g[gateR][gateC]}/${THORN_GATE_DURABILITY}) +4🪙`, gx, gy - 14, "#bef264");
     }
 
     if (typeof gain === "function") gain(6, 4);
     else state.gold = (state.gold || 0) + 4;
 
-    ferret.phase = "retreating";
+    ferret.recoilFlash = 0.75;
+    if (typeof updateHUD === "function") updateHUD();
+  }
+
+  function hitThornGate(gateR, gateC, ferret) {
+    const g = ensureThornGates();
+    if (!g || g[gateR][gateC] <= 0) return;
+    const gx = layout.gridLeft + (gateC + 0.5) * layout.tileW;
+    const gy = layout.gridTop + (gateR + 0.5) * layout.tileH;
+
+    ferret.phase = "gate_clash";
     ferret.path = [];
     ferret.stepIdx = 0;
-    ferret.recoilFlash = 0.7;
-    if (typeof updateHUD === "function") updateHUD();
+    ferret.gateClash = {
+      gateR,
+      gateC,
+      startX: ferret.x,
+      startY: ferret.y,
+      gateX: gx,
+      gateY: gy,
+      t: 0,
+      impacted: false,
+    };
   }
 
   // ---------- Main Simulation Update ----------
@@ -403,6 +475,22 @@
     if (typeof state.ferretCooldown !== "number") {
       state.ferretCooldown = 58;
     }
+
+    // Step transient gate shakes and clash needle bursts even after Ferret leaves
+    gateShakes.forEach((sh, key) => {
+      sh.t += dt;
+      if (sh.t >= sh.dur) gateShakes.delete(key);
+    });
+    gateClashFx = gateClashFx.filter((fx) => {
+      fx.t += dt;
+      fx.needles.forEach((n) => {
+        n.x += n.vx * dt;
+        n.y += n.vy * dt;
+        n.vx *= Math.max(0, 1 - dt * 3.2);
+        n.vy *= Math.max(0, 1 - dt * 3.2);
+      });
+      return fx.t < fx.dur;
+    });
 
     if (!state.ferret) {
       const blockedBySky =
@@ -467,6 +555,48 @@
       return;
     }
 
+    if (f.phase === "gate_clash" && f.gateClash) {
+      const cl = f.gateClash;
+      cl.t += dt;
+      const dx = cl.gateX - cl.startX;
+      const dy = cl.gateY - cl.startY;
+      f.ang = Math.atan2(dy, dx);
+      if (Math.abs(dx) > 1) f.dir = dx >= 0 ? 1 : -1;
+
+      if (cl.t < GATE_CLASH_IMPACT_AT) {
+        // Lunge into the thorns
+        const u = Math.min(1, cl.t / GATE_CLASH_IMPACT_AT);
+        const lunge = 0.48 * u * u;
+        f.x = cl.startX + dx * lunge;
+        f.y = cl.startY + dy * lunge;
+      } else {
+        if (!cl.impacted) {
+          cl.impacted = true;
+          const ix = cl.startX + dx * 0.62;
+          const iy = cl.startY + dy * 0.62;
+          applyThornGateImpact(cl.gateR, cl.gateC, f, ix, iy);
+        }
+        // Recoil backward with a decaying sting shudder
+        const p = Math.min(1, (cl.t - GATE_CLASH_IMPACT_AT) / Math.max(0.01, GATE_CLASH_DUR - GATE_CLASH_IMPACT_AT));
+        const recoilFrac = 0.48 * Math.pow(1 - p, 2.6) - 0.24 * Math.sin(p * Math.PI);
+        const shakeAmp = (1 - p) * 3.4;
+        const shake = Math.sin(cl.t * 58) * shakeAmp;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        f.x = cl.startX + dx * recoilFrac + nx * shake;
+        f.y = cl.startY + dy * recoilFrac + ny * shake;
+      }
+
+      if (cl.t >= GATE_CLASH_DUR) {
+        f.gateClash = null;
+        f.phase = "retreating";
+        f.path = [];
+        f.stepIdx = 0;
+      }
+      return;
+    }
+
     if (f.phase === "cornered") {
       f.cornerTimer -= dt;
       f.ang += dt * 10;
@@ -476,6 +606,7 @@
             0,
             state.thornGates[f.cornerGate.r][f.cornerGate.c] - 1
           );
+          gateShakes.set(`${f.cornerGate.r},${f.cornerGate.c}`, { t: 0, dur: 0.45 });
         }
         rewardTrappedFerret(f, [], "gate");
       }
@@ -645,17 +776,28 @@
         const cy = drag ? state.thornGateDrag.py : layout.gridTop + (r + 0.5) * th;
         const rx = Math.min(tw, th) * 0.42;
 
+        const sh = gateShakes.get(`${r},${c}`);
+        const shDecay = sh ? Math.max(0, 1 - sh.t / sh.dur) : 0;
+        const shOffX = sh ? Math.sin(sh.t * 52) * 3.6 * shDecay : 0;
+        const shOffY = sh ? Math.cos(sh.t * 44) * 2.2 * shDecay : 0;
+        const shRot = sh ? Math.sin(sh.t * 48) * 0.16 * shDecay : 0;
+        const shScale = 1 + 0.14 * Math.sin(shDecay * Math.PI);
+
         ctx.save();
         if (drag) ctx.globalAlpha = 0.82;
-        ctx.translate(cx, cy);
+        ctx.translate(cx + shOffX, cy + shOffY);
+        if (sh) {
+          ctx.rotate(shRot);
+          ctx.scale(shScale, shScale);
+        }
 
-        // Soft thorny timber backdrop
-        const bg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx * 1.15);
-        bg.addColorStop(0, "rgba(132, 204, 22, 0.2)");
+        // Soft thorny timber backdrop (flares lime-gold on impact)
+        const bg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx * (1.15 + shDecay * 0.45));
+        bg.addColorStop(0, sh ? `rgba(190, 242, 100, ${0.24 + shDecay * 0.55})` : "rgba(132, 204, 22, 0.2)");
         bg.addColorStop(1, "rgba(63, 98, 18, 0)");
         ctx.fillStyle = bg;
         ctx.beginPath();
-        ctx.arc(0, 0, rx * 1.15, 0, Math.PI * 2);
+        ctx.arc(0, 0, rx * (1.15 + shDecay * 0.45), 0, Math.PI * 2);
         ctx.fill();
 
         // Crossed briar beams
@@ -703,6 +845,52 @@
         ctx.restore();
       }
     }
+
+    // Draw Thorn-Plug Gate clash starbursts, shockwave rings & flying thorn needles
+    gateClashFx.forEach((fx) => {
+      const p = Math.min(1, fx.t / fx.dur);
+      const fade = 1 - p;
+      ctx.save();
+
+      // Expanding prick shockwave ring
+      ctx.globalAlpha = fade * 0.9;
+      ctx.strokeStyle = fx.broke ? "#fde047" : "#bef264";
+      ctx.lineWidth = (fx.broke ? 3.0 : 2.2) * fade + 0.5;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, 4 + fx.maxR * (1 - Math.pow(1 - p, 3)), 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Sharp starburst spikes on initial hit
+      if (p < 0.45) {
+        const spFade = 1 - p / 0.45;
+        ctx.globalAlpha = spFade;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.6 * spFade;
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 + p * 1.4;
+          const r0 = 3;
+          const r1 = 10 + (1 - spFade) * 10;
+          ctx.beginPath();
+          ctx.moveTo(fx.x + Math.cos(a) * r0, fx.y + Math.sin(a) * r0);
+          ctx.lineTo(fx.x + Math.cos(a) * r1, fx.y + Math.sin(a) * r1);
+          ctx.stroke();
+        }
+      }
+
+      // Flying sharp thorn needles
+      ctx.lineCap = "round";
+      fx.needles.forEach((n) => {
+        ctx.globalAlpha = fade * 0.95;
+        ctx.strokeStyle = n.col;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(n.x - Math.cos(n.ang) * n.len * 0.5, n.y - Math.sin(n.ang) * n.len * 0.5);
+        ctx.lineTo(n.x + Math.cos(n.ang) * n.len * 0.5, n.y + Math.sin(n.ang) * n.len * 0.5);
+        ctx.stroke();
+      });
+
+      ctx.restore();
+    });
   }
 
   function drawFerret() {
@@ -801,6 +989,22 @@
     ctx.beginPath();
     ctx.arc(7.3, 0, 1.25, 0, Math.PI * 2);
     ctx.fill();
+
+    // Sting / dizzy sparks orbiting the snout right after getting pricked
+    if (f.phase === "gate_clash" && f.gateClash && f.gateClash.impacted) {
+      const sp = (f.gateClash.t - GATE_CLASH_IMPACT_AT) / Math.max(0.01, GATE_CLASH_DUR - GATE_CLASH_IMPACT_AT);
+      const a = Math.max(0, 1 - sp);
+      ctx.globalAlpha = a;
+      for (let i = 0; i < 3; i++) {
+        const ang = t * 14 + (i * Math.PI * 2) / 3;
+        const sx = 6 + Math.cos(ang) * 7.5;
+        const sy = Math.sin(ang) * 5.2;
+        ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#bef264";
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     ctx.restore();
   }
