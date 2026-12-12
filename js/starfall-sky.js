@@ -18,6 +18,8 @@
   const PURPLE_SHARD_INTERVAL = 18.5;
   const PURPLE_SHARD_FALL_SEC = 5.0;
   const PURPLE_SHARD_CHARGE = 60;
+  const UNLOCK_SHARD_FIRST_SEC = 11.5;
+  const UNLOCK_SHARD_FALL_SEC = 5.2;
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -34,10 +36,14 @@
         shardTimer: 3.5,
         meteorTimer: 6.0,
         purpleShardTimer: PURPLE_SHARD_FIRST_SEC,
+        unlockShardTimer: UNLOCK_SHARD_FIRST_SEC,
+        unlockShardSpawned: false,
         streakTimer: 0.4,
         shards: [],
         purpleShards: [],
         purpleImpacts: [],
+        unlockShards: [],
+        unlockImpacts: [],
         rogueMeteors: [],
         streaks: [],
       };
@@ -46,9 +52,13 @@
     if (!Array.isArray(sf.shards)) sf.shards = [];
     if (!Array.isArray(sf.purpleShards)) sf.purpleShards = [];
     if (!Array.isArray(sf.purpleImpacts)) sf.purpleImpacts = [];
+    if (!Array.isArray(sf.unlockShards)) sf.unlockShards = [];
+    if (!Array.isArray(sf.unlockImpacts)) sf.unlockImpacts = [];
     if (!Array.isArray(sf.rogueMeteors)) sf.rogueMeteors = [];
     if (!Array.isArray(sf.streaks)) sf.streaks = [];
     if (typeof sf.purpleShardTimer !== "number") sf.purpleShardTimer = PURPLE_SHARD_FIRST_SEC;
+    if (typeof sf.unlockShardTimer !== "number") sf.unlockShardTimer = UNLOCK_SHARD_FIRST_SEC;
+    if (typeof sf.unlockShardSpawned !== "boolean") sf.unlockShardSpawned = false;
     return sf;
   }
 
@@ -83,10 +93,14 @@
     sf.shardTimer = 3.2;
     sf.meteorTimer = 6.0;
     sf.purpleShardTimer = PURPLE_SHARD_FIRST_SEC;
+    sf.unlockShardTimer = UNLOCK_SHARD_FIRST_SEC;
+    sf.unlockShardSpawned = false;
     sf.streakTimer = 0.2;
     sf.shards = [];
     sf.purpleShards = [];
     sf.purpleImpacts = [];
+    sf.unlockShards = [];
+    sf.unlockImpacts = [];
     sf.rogueMeteors = [];
     sf.streaks = [];
 
@@ -128,6 +142,7 @@
     sf.timeLeft = 0;
     sf.shards = [];
     sf.purpleShards = [];
+    sf.unlockShards = [];
     sf.rogueMeteors = [];
     if (!silent) {
       if (typeof toast === "function") {
@@ -430,6 +445,127 @@
     if (typeof updateHUD === "function") updateHUD();
   }
 
+  function getLockedSurfaceStructure(sf) {
+    const candidates = [];
+    const scale = typeof treeScale === "function" ? treeScale() : 1;
+
+    const pushIfLocked = (list, kind, label, yOff) => {
+      (list || []).forEach((obj) => {
+        if (!obj || (!obj.witchLocked && !obj.owlLocked)) return;
+        if (sf && (sf.unlockShards || []).some((us) => !us.resolved && us.targetObj === obj)) return;
+        candidates.push({
+          obj,
+          kind,
+          label,
+          yOff,
+          x: layout.gridLeft + obj.x * layout.tileW,
+          y: layout.surfaceHeight - yOff * scale,
+        });
+      });
+    };
+
+    pushIfLocked(state.trees, "tree", "Magical Tree", 46);
+    pushIfLocked(state.spires, "spire", "Lookout Spire", 66);
+    pushIfLocked(state.condensers, "condenser", "Starlight Condenser", 40);
+    pushIfLocked(state.sundials, "sundial", "Sun-Dial Beacon", 38);
+
+    if (!candidates.length) return null;
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  function spawnUnlockStarShard(force = false) {
+    const sf = ensureStarfallState();
+    if (!sf) return null;
+    if (!force && (sf.unlockShardSpawned || sf.unlockShards.length >= 1)) return null;
+
+    const target = getLockedSurfaceStructure(sf);
+    if (!target) return null;
+
+    sf.unlockShardSpawned = true;
+    const driftDir = target.x > layout.width * 0.5 ? -1 : 1;
+    const startX = clamp(target.x + driftDir * 24, layout.gridLeft + 18, layout.width - 18);
+    const startY = -18;
+    const shard = {
+      id: Date.now() + Math.random(),
+      targetObj: target.obj,
+      kind: target.kind,
+      label: target.label,
+      yOff: target.yOff,
+      startX,
+      startY,
+      x: startX,
+      y: startY,
+      targetX: target.x,
+      targetY: target.y,
+      elapsed: 0,
+      dur: UNLOCK_SHARD_FALL_SEC,
+      resolved: false,
+      trail: [],
+      seed: Math.random() * 10,
+    };
+    sf.unlockShards.push(shard);
+    if (typeof addPopup === "function") {
+      addPopup(`✨ Cleansing Shard descending on ${target.label}...`, target.x, Math.max(26, target.y - 26), "#fef08a");
+    }
+    return shard;
+  }
+
+  function impactUnlockStarShard(us) {
+    if (!us || us.resolved) return;
+    us.resolved = true;
+    const sf = ensureStarfallState();
+    const obj = us.targetObj;
+    const listMap = {
+      tree: state.trees,
+      spire: state.spires,
+      condenser: state.condensers,
+      sundial: state.sundials,
+    };
+    const alive = (listMap[us.kind] || []).includes(obj);
+    if (!alive || (!obj.witchLocked && !obj.owlLocked)) return;
+
+    const wasWitch = !!obj.witchLocked;
+    const wasOwl = !!obj.owlLocked;
+    obj.witchLocked = false;
+    obj.owlLocked = false;
+
+    if (state.barnOwlCycle && state.barnOwlCycle.activeUnlock && state.barnOwlCycle.activeUnlock.obj === obj) {
+      state.barnOwlCycle.activeUnlock = null;
+    }
+
+    if (sf) {
+      sf.unlockImpacts.push({
+        x: us.targetX,
+        y: us.targetY,
+        wasWitch,
+        wasOwl,
+        t: 0,
+        dur: 1.25,
+      });
+    }
+
+    if (typeof sfx !== "undefined" && (sfx.playCrownDiamond || sfx.playStarShard || sfx.playMilestone)) {
+      (sfx.playCrownDiamond || sfx.playStarShard || sfx.playMilestone)();
+    }
+    if (typeof spawnParticles === "function") {
+      spawnParticles(
+        us.targetX,
+        us.targetY,
+        ["#fef08a", "#34d399", wasWitch ? "#a855f7" : "#92400e", "#ffffff"],
+        24,
+        0.95
+      );
+    }
+    const lockTag = wasWitch && wasOwl ? "Witch & Owl locks" : wasWitch ? "Witch lock" : "Owl lock";
+    if (typeof addPopup === "function") {
+      addPopup(`🔓 Star-Shard cleared ${lockTag} on ${us.label}!`, us.targetX, Math.max(24, us.targetY - 24), "#fef08a");
+    }
+    if (typeof toast === "function") {
+      toast(`🔓 A Golden Cleansing Shard landed on your ${us.label} and broke the ${lockTag}!`, 4800);
+    }
+    if (typeof updateHUD === "function") updateHUD();
+  }
+
   function impactRogueMeteor(meteor) {
     if (!meteor || meteor.resolved) return;
     meteor.resolved = true;
@@ -470,6 +606,10 @@
       return st.life < st.maxLife;
     });
     sf.purpleImpacts = sf.purpleImpacts.filter((imp) => {
+      imp.t += dt;
+      return imp.t < imp.dur;
+    });
+    sf.unlockImpacts = sf.unlockImpacts.filter((imp) => {
       imp.t += dt;
       return imp.t < imp.dur;
     });
@@ -579,6 +719,55 @@
       return true;
     });
 
+    // Golden Cleansing Star-Shard (max 1 per cycle) -> unlocks 1 Owl-locked or Witch-locked building
+    if (!sf.unlockShardSpawned) {
+      sf.unlockShardTimer -= dt;
+      if (sf.unlockShardTimer <= 0) {
+        const spawned = spawnUnlockStarShard(false);
+        if (!spawned) sf.unlockShardTimer = 2.5;
+      }
+    }
+    sf.unlockShards = sf.unlockShards.filter((us) => {
+      if (us.resolved) return false;
+      const listMap = {
+        tree: state.trees,
+        spire: state.spires,
+        condenser: state.condensers,
+        sundial: state.sundials,
+      };
+      const alive = (listMap[us.kind] || []).includes(us.targetObj);
+      if (!alive || (!us.targetObj.witchLocked && !us.targetObj.owlLocked)) return false;
+
+      const dragPx =
+        state.treeDrag && state.treeDrag.tree === us.targetObj
+          ? state.treeDrag.px
+          : state.spireDrag && state.spireDrag.spire === us.targetObj
+          ? state.spireDrag.px
+          : state.condenserDrag && state.condenserDrag.condenser === us.targetObj
+          ? state.condenserDrag.px
+          : state.sundialDrag && state.sundialDrag.sundial === us.targetObj
+          ? state.sundialDrag.px
+          : null;
+      us.targetX = typeof dragPx === "number" ? dragPx : layout.gridLeft + us.targetObj.x * layout.tileW;
+      us.targetY = layout.surfaceHeight - us.yOff * scale;
+
+      us.elapsed += dt;
+      const u = clamp(us.elapsed / us.dur, 0, 1);
+      const steady = u * 0.72 + (u * u * (3 - 2 * u)) * 0.28;
+      const sway = Math.sin(u * Math.PI * 2 + us.seed) * 4.0 * (1 - u);
+      us.x = us.startX + (us.targetX - us.startX) * steady + sway;
+      us.y = us.startY + (us.targetY - us.startY) * steady;
+
+      us.trail.push({ x: us.x, y: us.y });
+      if (us.trail.length > 20) us.trail.shift();
+
+      if (u >= 1) {
+        impactUnlockStarShard(us);
+        return false;
+      }
+      return true;
+    });
+
     // Rogue Micro-Meteors targeting mounds
     sf.meteorTimer -= dt;
     if (sf.meteorTimer <= 0) {
@@ -607,7 +796,10 @@
   function drawStarfallSkyBackdrop() {
     if (!state || state.view !== "burrow") return;
     const sf = state.starfallSky;
-    if (!sf || (sf.skyAlpha <= 0.01 && (!sf.purpleImpacts || !sf.purpleImpacts.length))) return;
+    const hasPostFx =
+      (sf && sf.purpleImpacts && sf.purpleImpacts.length > 0) ||
+      (sf && sf.unlockImpacts && sf.unlockImpacts.length > 0);
+    if (!sf || (sf.skyAlpha <= 0.01 && !hasPostFx)) return;
 
     const W = layout.width;
     const sh = layout.surfaceHeight;
@@ -682,7 +874,10 @@
   function drawStarfallSkyEntities() {
     if (!state || state.view !== "burrow") return;
     const sf = state.starfallSky;
-    if (!sf || (sf.skyAlpha <= 0.01 && (!sf.purpleImpacts || !sf.purpleImpacts.length))) return;
+    const hasPostFx =
+      (sf && sf.purpleImpacts && sf.purpleImpacts.length > 0) ||
+      (sf && sf.unlockImpacts && sf.unlockImpacts.length > 0);
+    if (!sf || (sf.skyAlpha <= 0.01 && !hasPostFx)) return;
 
     const a = sf.skyAlpha;
     const t = sf.clock || 0;
@@ -953,6 +1148,219 @@
       ctx.restore();
     });
 
+    // 1d. Golden Cleansing Star-Shard (1 per cycle — unlocks Owl/Witch lock)
+    (sf.unlockShards || []).forEach((us) => {
+      if (us.resolved) return;
+      const u = clamp(us.elapsed / us.dur, 0, 1);
+      const pulse = 0.86 + 0.14 * Math.sin(t * 4.8 + us.seed);
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // Crisp dashed golden guide line down to the locked building
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.42)";
+      ctx.lineWidth = 1.15;
+      ctx.setLineDash([4, 5]);
+      ctx.lineDashOffset = -t * 16;
+      ctx.beginPath();
+      ctx.moveTo(us.x, us.y + 10);
+      ctx.lineTo(us.targetX, us.targetY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Target cleansing ring on the locked building
+      const ringR = 17 - u * 4;
+      ctx.strokeStyle = "rgba(254, 240, 138, 0.72)";
+      ctx.lineWidth = 1.35;
+      ctx.beginPath();
+      ctx.arc(us.targetX, us.targetY, ringR * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Twin ivory-gold & emerald ribbon wake
+      for (let i = 1; i < us.trail.length; i++) {
+        const p0 = us.trail[i - 1];
+        const p1 = us.trail[i];
+        const ratio = i / us.trail.length;
+        ctx.globalAlpha = a * ratio * 0.65;
+        ctx.strokeStyle = i % 3 === 0 ? "#34d399" : "#eab308";
+        ctx.lineWidth = 1.1 + ratio * 2.6;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = a;
+
+      ctx.save();
+      ctx.translate(us.x, us.y);
+
+      // Subtle warm halo (non-glare)
+      const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 21 * pulse);
+      aura.addColorStop(0, "rgba(254, 243, 199, 0.34)");
+      aura.addColorStop(0.55, "rgba(52, 211, 153, 0.16)");
+      aura.addColorStop(1, "rgba(16, 185, 129, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 21 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating brass key-ring halo with two emerald beads
+      ctx.save();
+      ctx.rotate(-t * 1.5 + us.seed);
+      ctx.strokeStyle = "rgba(234, 179, 8, 0.72)";
+      ctx.lineWidth = 0.95;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 13, 5.4, -0.25, 0, Math.PI * 2);
+      ctx.stroke();
+      [0, Math.PI].forEach((ang, idx) => {
+        ctx.fillStyle = idx === 0 ? "#34d399" : "#fef3c7";
+        ctx.strokeStyle = "#451a03";
+        ctx.lineWidth = 0.5;
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * 13, Math.sin(ang) * 5.4, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      // Sculpted ivory-gold & emerald prism crystal
+      const rot = Math.sin(t * 2.1 + us.seed) * 0.1;
+      ctx.rotate(rot);
+
+      ctx.fillStyle = "#d97706";
+      ctx.strokeStyle = "#451a03";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(0, -14.5);
+      ctx.lineTo(7.4, -3);
+      ctx.lineTo(4.6, 8.5);
+      ctx.lineTo(0, 13.5);
+      ctx.lineTo(-4.6, 8.5);
+      ctx.lineTo(-7.4, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Sunlit ivory-cream top-left facet
+      ctx.fillStyle = "#fffbeb";
+      ctx.beginPath();
+      ctx.moveTo(0, -14.5);
+      ctx.lineTo(0, -2.5);
+      ctx.lineTo(-7.4, -3);
+      ctx.closePath();
+      ctx.fill();
+
+      // Antique gold top-right facet
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.moveTo(0, -14.5);
+      ctx.lineTo(7.4, -3);
+      ctx.lineTo(0, -2.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Emerald-jade lower-left facet
+      ctx.fillStyle = "#10b981";
+      ctx.beginPath();
+      ctx.moveTo(-7.4, -3);
+      ctx.lineTo(0, -2.5);
+      ctx.lineTo(0, 13.5);
+      ctx.lineTo(-4.6, 8.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Warm bronze-amber lower-right facet
+      ctx.fillStyle = "#b45309";
+      ctx.beginPath();
+      ctx.moveTo(7.4, -3);
+      ctx.lineTo(4.6, 8.5);
+      ctx.lineTo(0, 13.5);
+      ctx.lineTo(0, -2.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp inner facet lines + tiny central keyhole sigil
+      ctx.strokeStyle = "rgba(255, 251, 235, 0.8)";
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(0, -14.5);
+      ctx.lineTo(0, 13.5);
+      ctx.moveTo(-7.4, -3);
+      ctx.lineTo(0, -2.5);
+      ctx.lineTo(7.4, -3);
+      ctx.stroke();
+
+      ctx.fillStyle = "#451a03";
+      ctx.beginPath();
+      ctx.arc(0, -3.5, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-0.9, -2.5);
+      ctx.lineTo(0.9, -2.5);
+      ctx.lineTo(1.2, 1.4);
+      ctx.lineTo(-1.2, 1.4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.rotate(-rot);
+      ctx.font = "900 8px Nunito, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fef08a";
+      ctx.fillText("🔓 UNLOCK", 0, -18.5);
+
+      ctx.restore();
+      ctx.restore();
+    });
+
+    // 1e. Lock-shatter & golden cleansing wave on unlock touchdown
+    (sf.unlockImpacts || []).forEach((imp) => {
+      const p = clamp(imp.t / imp.dur, 0, 1);
+      const fade = 1 - p;
+      ctx.save();
+      ctx.translate(imp.x, imp.y);
+      ctx.globalAlpha = fade * 0.92;
+      ctx.lineCap = "round";
+
+      // Expanding gold & emerald purification rings
+      ctx.strokeStyle = "#eab308";
+      ctx.lineWidth = 2.2 * fade + 0.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 10 + p * 36, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 1.4 * fade + 0.3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6 + p * 26, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 6 snapping lock-curse / owl-feather shards flying outward
+      const shardCol = imp.wasWitch ? "#9333ea" : "#92400e";
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 + p * 0.9;
+        const dist = 8 + p * 30;
+        const sx = Math.cos(ang) * dist;
+        const sy = Math.sin(ang) * dist;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(ang + p * 4);
+        ctx.fillStyle = i % 2 === 0 ? shardCol : "#1e1b4b";
+        ctx.strokeStyle = "#fde68a";
+        ctx.lineWidth = 0.6;
+        ctx.beginPath();
+        ctx.moveTo(-3.2, 0);
+        ctx.lineTo(0, -1.8);
+        ctx.lineTo(3.2, 0);
+        ctx.lineTo(0, 1.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    });
+
     // 2. Rogue Micro-Meteors + Mound Target Reticle
     sf.rogueMeteors.forEach((m) => {
       if (m.resolved) return;
@@ -1090,6 +1498,7 @@
   window.endStarfallSky = endStarfallSky;
   window.spawnStarShard = spawnStarShard;
   window.spawnPurpleChargeShard = spawnPurpleChargeShard;
+  window.spawnUnlockStarShard = spawnUnlockStarShard;
   window.spawnRogueMicroMeteor = spawnRogueMicroMeteor;
   window.getStarfallCondenserRateMult = getStarfallCondenserRateMult;
   window.updateStarfallSky = updateStarfallSky;
