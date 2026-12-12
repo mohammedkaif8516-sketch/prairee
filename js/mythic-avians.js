@@ -248,16 +248,26 @@
     const av = ensureAvianState();
     const planted = isRoostTreePlanted(av);
     const col = planted ? clamp(av.roostCol, 0, COLS - 1) : COLS - 1;
-    const width = Math.max(88, Math.min(112, layout.tileW * 2.55));
-    const minX = width * 0.5 + 10;
-    const maxX = Math.max(minX, layout.width - width * 0.5 - 14);
+    const isCompact = layout.width <= 720 || (layout.surfaceHeight || 180) <= 135;
+    const wRatio = clamp((layout.width - 300) / 420, 0, 1);
+    const scale = isCompact ? lerp(0.48, 0.68, wRatio) : 1;
+    const width = Math.max(88, Math.min(112, layout.tileW * 2.55)) * scale;
+    const minX = width * 0.5 + Math.round(10 * scale);
+    const maxX = Math.max(minX, layout.width - width * 0.5 - Math.round(14 * scale));
     const draggingPx = !ignoreDrag && av && av.roostDrag ? clamp(av.roostDrag.px, minX, maxX) : null;
     // Anchored cleanly in the top-right corner so 100% of the ground stays free
     const x = typeof draggingPx === "number" ? draggingPx : maxX;
-    const floorH = 20;
-    const totalH = 84;
-    const baseY = totalH; // hangs from y = 0 down to y = 84
-    return { x, baseY, floorH, totalH, width, col, planted };
+    const floorH = 20 * scale;
+    const totalH = 84 * scale;
+    const baseY = totalH; // hangs from y = 0 down to scaled baseY
+    return { x, baseY, floorH, totalH, width, col, planted, scale };
+  }
+
+  function getMobileBirdScale() {
+    const isCompact = layout.width <= 720 || (layout.surfaceHeight || 180) <= 135;
+    if (!isCompact) return 1;
+    const wRatio = clamp((layout.width - 300) / 420, 0, 1);
+    return lerp(0.58, 0.78, wRatio);
   }
 
   function roostValidCol(col) {
@@ -286,13 +296,14 @@
       };
     }
     const rb = getRoostBounds(true);
+    const s = rb.scale || 1;
     const armX = rb.width * 0.28;
     // Matches 1 (top-left), 2 (top-right), 3 (bottom-left), 4 (bottom-right)
     const perchSlots = [
-      { x: rb.x - armX, y: 26 },
-      { x: rb.x + armX, y: 26 },
-      { x: rb.x - armX, y: 62 },
-      { x: rb.x + armX, y: 62 },
+      { x: rb.x - armX, y: 26 * s },
+      { x: rb.x + armX, y: 26 * s },
+      { x: rb.x - armX, y: 62 * s },
+      { x: rb.x + armX, y: 62 * s },
     ];
     const p = perchSlots[idx];
     return {
@@ -1404,11 +1415,12 @@
       }
 
       const anchor = getFloorAnchor(bird.floor);
+      const roostScale = anchor.underground ? 1 : getRoostBounds(true).scale || 1;
       const restY = anchor.underground
         ? anchor.y
         : bird.type === "diamond"
-          ? anchor.y - 2.2
-          : anchor.y + 1.4;
+          ? anchor.y - 2.2 * roostScale
+          : anchor.y + 1.4 * roostScale;
 
       // Smooth curved arc-flight when the Roost Tree is dragged to a new column
       if (bird.relocateFlight && treePlanted) {
@@ -2051,6 +2063,9 @@
   // ---------- Drawing: Top-Right Hanging 4-Perch Structure (1, 2 / 3, 4) ----------
   function drawMagicalRoostTreeArt(x, baseY, width, totalH, t, allFour, showBranches, roostingCount = 0) {
     const topY = baseY - totalH; // 0 (top edge of canvas)
+    const s = clamp(totalH / 84, 0.45, 1.15);
+    width = width / s;
+    baseY = topY + 84;
     const row1Y = topY + 32;     // Crossbar 1: slots 1 (left) & 2 (right)
     const row2Y = topY + 68;     // Crossbar 2: slots 3 (left) & 4 (right)
     const halfSpan = width * 0.46;
@@ -2062,8 +2077,9 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Subtle pendulum pivot from the top ceiling bracket
+    // Scale cleanly from the ceiling mount + subtle pendulum pivot
     ctx.translate(x, topY);
+    ctx.scale(s, s);
     ctx.rotate(sway * 0.008);
     ctx.translate(-x, -topY);
 
@@ -2788,14 +2804,13 @@
     const wingPose = isRoosting && bird.type !== "diamond" ? "rest" : isAttacking ? "attack" : "fly";
     const tailPose = isRoosting ? "rest" : isAttacking ? "attack" : "fly";
 
+    const mobileScale = getMobileBirdScale();
     const baseScale =
       scaleOverride !== null
-        ? scaleOverride
+        ? scaleOverride * mobileScale
         : isRoosting
-          ? clamp(rb.floorH / 18.5, 0.85, 1.08)
-          : isAttacking
-            ? 1.22
-            : 1.18;
+          ? clamp(rb.floorH / 18.5, 0.48, 1.08)
+          : (isAttacking ? 1.22 : 1.18) * mobileScale;
 
     const activeWing = isRoosting ? 0.94 : isAttacking ? 1.4 : 1.3;
     const spread = clamp(bird.wingSpread ?? 0.5, 0, 1.35);
@@ -3432,12 +3447,14 @@
     if (!Array.isArray(av.strikeAnimations) || av.strikeAnimations.length === 0) return;
     const t = av.clock;
 
+    const hitScale = getMobileBirdScale();
     av.strikeAnimations.forEach((anim) => {
       const p = clamp(anim.timer / Math.max(0.05, anim.dur), 0, 1);
       const env = Math.sin(p * Math.PI);
 
       ctx.save();
       ctx.translate(anim.x, anim.y);
+      ctx.scale(hitScale, hitScale);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
@@ -3593,6 +3610,7 @@
     const spec = EGG_SPECS[bird.type] || EGG_SPECS.silver;
     const palette = spec.trailColors || [spec.glow, spec.accent];
 
+    const trailScale = getMobileBirdScale();
     ctx.save();
     ctx.lineCap = "round";
     for (let i = 1; i < bird.trail.length; i++) {
@@ -3601,7 +3619,7 @@
       const ratio = i / bird.trail.length;
       ctx.strokeStyle = palette[i % palette.length];
       ctx.globalAlpha = ratio * 0.62 * alphaMult;
-      ctx.lineWidth = 1.3 + ratio * 3.6;
+      ctx.lineWidth = (1.3 + ratio * 3.6) * trailScale;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
       ctx.lineTo(p1.x, p1.y);
@@ -3726,7 +3744,8 @@
     const clampFold = clamp(sov.clampFold || 0, 0, 1);
     const sPhase = (sov.wingPhase || t * 5) * 0.56;
     const dir = sov.dir || 1;
-    const scale = 2.35 * scaleMult;
+    const mobileScale = getMobileBirdScale();
+    const scale = 2.35 * scaleMult * mobileScale;
 
     const fusPal = {
       farFill: "#7f1d1d",
@@ -3752,7 +3771,7 @@
 
     // A) HERALDIC TAPESTRY POSE (graceful arched phoenix wings during Quill-Rain & apex hover)
     if (spread > 0.55 && clampFold < 0.25) {
-      const hScale = 2.05 * scaleMult;
+      const hScale = 2.05 * scaleMult * mobileScale;
       ctx.scale(hScale, hScale);
 
       // 6-plume symmetrical flowing Imperial Simurgh train
@@ -4145,7 +4164,7 @@
       const pal = p1.elem && elemPalettes[p1.elem] ? elemPalettes[p1.elem] : defaultCols;
       ctx.strokeStyle = pal[i % pal.length];
       ctx.globalAlpha = ratio * (frontSide ? 0.68 : 0.35);
-      ctx.lineWidth = 1.8 + ratio * 5.2;
+      ctx.lineWidth = (1.8 + ratio * 5.2) * getMobileBirdScale();
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
       ctx.lineTo(p1.x, p1.y);
@@ -4160,8 +4179,10 @@
     if (fold <= 0.05) return;
     const panes = ["#cbd5e1", "#eab308", "#0d9488", "#dc2626", "#2563eb", "#f59e0b"];
 
+    const ms = getMobileBirdScale();
     ctx.save();
     ctx.translate(wx, wy);
+    ctx.scale(ms, ms);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
@@ -4536,10 +4557,12 @@
       }
 
       // Draw all 16 sculpted elemental judgement quills
+      const qScale = getMobileBirdScale();
       ql.quills.forEach((q) => {
         ctx.save();
         ctx.translate(q.x, q.y);
         ctx.rotate(q.rot);
+        ctx.scale(qScale, qScale);
         drawSculptedFeather(-7.5, 0, 7.5, 0, 2.0, q.palette.fill, q.palette.stroke, q.palette.shaft, q.palette.tip);
         ctx.restore();
       });
@@ -4556,17 +4579,18 @@
     }
 
     // Crisp minimal progress arc around Witch
+    const arcScale = getMobileBirdScale();
     ctx.save();
     ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.4 * arcScale;
     ctx.beginPath();
-    ctx.arc(wx, wy, 30, 0, Math.PI * 2);
+    ctx.arc(wx, wy, 30 * arcScale, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.strokeStyle = "#eab308";
-    ctx.lineWidth = 2.0;
+    ctx.lineWidth = 2.0 * arcScale;
     ctx.beginPath();
-    ctx.arc(wx, wy, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+    ctx.arc(wx, wy, 30 * arcScale, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
     ctx.stroke();
     ctx.restore();
   }
@@ -4589,8 +4613,10 @@
           const prog = clamp(bird.wrapJob.elapsed / Math.max(0.1, bird.wrapJob.dur), 0, 1);
           const breathe = 0.92 + 0.08 * Math.sin(av.clock * 7.5);
           const tighten = 1 - prog * 0.16;
+          const wrapScale = getMobileBirdScale();
           ctx.save();
           ctx.translate(bird.x, bird.y);
+          ctx.scale(wrapScale, wrapScale);
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
 
@@ -4842,6 +4868,7 @@
     if (hoverFloor === null) return;
 
     const rb = getRoostBounds();
+    const s = rb.scale || 1;
     const t = av.clock || 0;
     const pulse = 0.8 + 0.2 * Math.sin(t * 7);
     const branchColors = ["#e2e8f0", "#fde047", "#67e8f9", "#fb923c"];
@@ -4857,7 +4884,7 @@
       ctx.lineWidth = 1.2;
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
-      ctx.arc(a.x, a.y, 11, 0, Math.PI * 2);
+      ctx.arc(a.x, a.y, 11 * s, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.setLineDash([]);
@@ -4871,51 +4898,54 @@
     // Subtle crossbar highlight line from central rod to focused perch
     ctx.strokeStyle = focusCol;
     ctx.globalAlpha = 0.45 * pulse;
-    ctx.lineWidth = 4.2;
+    ctx.lineWidth = 4.2 * s;
     ctx.beginPath();
-    ctx.moveTo(rb.x, focusAnchor.y + 6);
-    ctx.lineTo(focusAnchor.x, focusAnchor.y + 6);
+    ctx.moveTo(rb.x, focusAnchor.y + 6 * s);
+    ctx.lineTo(focusAnchor.x, focusAnchor.y + 6 * s);
     ctx.stroke();
 
     // Soft radial focus halo
     ctx.globalAlpha = 1;
-    const halo = ctx.createRadialGradient(focusAnchor.x, focusAnchor.y, 2, focusAnchor.x, focusAnchor.y, 19);
+    const haloR = 19 * s;
+    const halo = ctx.createRadialGradient(focusAnchor.x, focusAnchor.y, 2 * s, focusAnchor.x, focusAnchor.y, haloR);
     halo.addColorStop(0, focusCol + "55");
     halo.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(focusAnchor.x, focusAnchor.y, 19, 0, Math.PI * 2);
+    ctx.arc(focusAnchor.x, focusAnchor.y, haloR, 0, Math.PI * 2);
     ctx.fill();
 
     // Crisp outer focus ring + rotating dashed inner ring
     ctx.strokeStyle = focusCol;
-    ctx.lineWidth = 2.0;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(focusAnchor.x, focusAnchor.y, 13.5 + pulse * 1.4, 0, Math.PI * 2);
+    ctx.arc(focusAnchor.x, focusAnchor.y, (13.5 + pulse * 1.4) * s, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 1.1;
+    ctx.lineWidth = 1.0;
     ctx.setLineDash([4, 4]);
     ctx.lineDashOffset = -t * 18;
     ctx.beginPath();
-    ctx.arc(focusAnchor.x, focusAnchor.y, 10.5, 0, Math.PI * 2);
+    ctx.arc(focusAnchor.x, focusAnchor.y, 10.5 * s, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
 
     // Small numbered branch badge
+    const badgeX = focusAnchor.x + (hoverFloor % 2 === 0 ? -13 : 13) * s;
+    const badgeY = focusAnchor.y - 11 * s;
     ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
     ctx.strokeStyle = focusCol;
-    ctx.lineWidth = 1.1;
+    ctx.lineWidth = 1.0;
     ctx.beginPath();
-    ctx.arc(focusAnchor.x + (hoverFloor % 2 === 0 ? -13 : 13), focusAnchor.y - 11, 6.2, 0, Math.PI * 2);
+    ctx.arc(badgeX, badgeY, Math.max(4.8, 6.2 * s), 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = "#ffffff";
-    ctx.font = "900 8px Nunito, sans-serif";
+    ctx.font = `900 ${Math.max(7, Math.round(8 * s))}px Nunito, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(String(hoverFloor + 1), focusAnchor.x + (hoverFloor % 2 === 0 ? -13 : 13), focusAnchor.y - 10.5);
+    ctx.fillText(String(hoverFloor + 1), badgeX, badgeY + 0.5);
 
     // Floating focus pill above the Roost Tree canopy
     const label = bird
