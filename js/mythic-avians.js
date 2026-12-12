@@ -98,6 +98,7 @@
         strikeAnimations: [],
         fusionAftermath: [],
         lastFusionMode: null,
+        fusionQueue: [],
       };
     }
     const av = state.avianSystem;
@@ -108,6 +109,7 @@
     if (!Array.isArray(av.strikeFlashes)) av.strikeFlashes = [];
     if (!Array.isArray(av.strikeAnimations)) av.strikeAnimations = [];
     if (!Array.isArray(av.fusionAftermath)) av.fusionAftermath = [];
+    if (!Array.isArray(av.fusionQueue)) av.fusionQueue = [];
     if (typeof av.hitStopTimer !== "number") av.hitStopTimer = 0;
     if (!av.selectedEggType) av.selectedEggType = "silver";
     return av;
@@ -625,13 +627,40 @@
 
   const FUSION_FINISHER_MODES = ["loom", "blitz", "clamp", "quill"];
 
-  function pickFusionFinisherMode(av, forcedMode = null) {
-    if (forcedMode && FUSION_FINISHER_MODES.includes(forcedMode)) {
-      av.lastFusionMode = forcedMode;
-      return forcedMode;
+  function normalizeFusionMode(mode) {
+    if (typeof mode === "number" && Number.isInteger(mode)) {
+      if (mode >= 0 && mode < FUSION_FINISHER_MODES.length) return FUSION_FINISHER_MODES[mode];
+      if (mode >= 1 && mode <= FUSION_FINISHER_MODES.length) return FUSION_FINISHER_MODES[mode - 1];
     }
-    const pool = FUSION_FINISHER_MODES.filter((m) => m !== av.lastFusionMode);
-    const pick = pool[Math.floor(Math.random() * pool.length)] || "loom";
+    if (typeof mode === "string") {
+      const clean = mode.trim().toLowerCase();
+      if (FUSION_FINISHER_MODES.includes(clean)) return clean;
+      const partial = FUSION_FINISHER_MODES.find((m) => clean.includes(m));
+      if (partial) return partial;
+    }
+    return null;
+  }
+
+  function pickFusionFinisherMode(av, forcedMode = null) {
+    const normalized = normalizeFusionMode(forcedMode);
+    if (normalized) {
+      av.lastFusionMode = normalized;
+      if (Array.isArray(av.fusionQueue)) {
+        av.fusionQueue = av.fusionQueue.filter((m) => m !== normalized);
+      }
+      return normalized;
+    }
+    if (!Array.isArray(av.fusionQueue) || av.fusionQueue.length === 0) {
+      av.fusionQueue = [...FUSION_FINISHER_MODES];
+      for (let i = av.fusionQueue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [av.fusionQueue[i], av.fusionQueue[j]] = [av.fusionQueue[j], av.fusionQueue[i]];
+      }
+      if (av.lastFusionMode && av.fusionQueue[0] === av.lastFusionMode) {
+        av.fusionQueue.push(av.fusionQueue.shift());
+      }
+    }
+    const pick = av.fusionQueue.shift() || "loom";
     av.lastFusionMode = pick;
     return pick;
   }
@@ -849,12 +878,13 @@
 
   function updateFusion(dt, av) {
     const wc = state && state.witchCycle;
+    const hasForced = !!normalizeFusionMode(av.forcedFusionMode);
     const witchReadyForFusion = !!(
       wc &&
       wc.active &&
       wc.witch &&
       wc.witch.hp > 0 &&
-      (av.fusion || (Array.isArray(wc.ghosts) && wc.ghosts.length >= 1))
+      (av.fusion || hasForced || (Array.isArray(wc.ghosts) && wc.ghosts.length >= 1))
     );
 
     if (!witchReadyForFusion || !isRoostTreePlanted(av) || !hasAllFourBirds()) {
@@ -1172,12 +1202,10 @@
         const u = clamp((t - 6.8) / (dur - 6.8), 0, 1);
         sov.activeElement = "mythic";
         if (u < 0.42) {
-          const climbU = u / 0.42;
-          const ease = 1 - Math.pow(1 - climbU, 2.5);
-          sov.x = damp(sov.x, wx, 9, dt);
-          sov.y = lerp(sov.y, 16, ease);
-          sov.heraldicSpread = damp(sov.heraldicSpread, 0.85, 7, dt);
-          sov.wingPhase += dt * 11;
+          sov.x = damp(sov.x, wx, 8, dt);
+          sov.y = damp(sov.y, 18, 6.2, dt);
+          sov.heraldicSpread = damp(sov.heraldicSpread, 0.85, 6, dt);
+          sov.wingPhase += dt * 8.5;
         } else if (u < 0.56) {
           // Crisp telegraph hover at apex
           sov.x = damp(sov.x, wx, 12, dt);
@@ -1861,17 +1889,17 @@
 
       let aimX = tx;
       let aimY = baseTy;
-      let moveSpeed = 104;
+      let moveSpeed = 132;
       let bobY = Math.sin(bird.glidePhase * 1.6) * 14 * dt;
 
       if (bird.type === "silver") {
         const arcLift = dist > 28 ? -Math.min(18, dist * 0.14) * Math.sin(Math.min(1, dist / 180) * Math.PI) : 0;
         if (dist <= 44 && dist > 16) {
           aimY = baseTy - 7 + Math.sin(bird.glidePhase * 3.2) * 2.2;
-          moveSpeed = 72;
+          moveSpeed = 94;
         } else {
           aimY = baseTy + arcLift;
-          moveSpeed = 106;
+          moveSpeed = 136;
         }
         bobY = Math.cos(bird.glidePhase * 1.7) * 10 * dt;
       } else if (bird.type === "gold") {
@@ -1879,12 +1907,12 @@
         const loopLift = dist > 24 ? -Math.cos(bird.glidePhase * 1.35) * Math.min(16, dist * 0.14) : 0;
         aimX = tx + loopOffset;
         aimY = baseTy + loopLift;
-        moveSpeed = dist <= 46 ? 76 : 96;
+        moveSpeed = dist <= 46 ? 98 : 126;
         bobY = Math.sin(bird.glidePhase * 1.4) * 12 * dt;
       } else if (bird.type === "diamond") {
         const dipArc = dist > 26 ? Math.sin(Math.min(1, dist / 170) * Math.PI) * 12 - 6 : 0;
         aimY = baseTy + dipArc;
-        moveSpeed = dist <= 42 ? 78 : 102;
+        moveSpeed = dist <= 42 ? 100 : 132;
         bobY = Math.sin(bird.glidePhase * 2.1) * 15 * dt;
       } else {
         moveSpeed = 122;
@@ -2416,64 +2444,76 @@
     ctx.restore();
   }
 
-  // Individual sculpted feather vane with central rachis shaft & subtle barb notches
-  function drawSculptedFeather(x0, y0, x1, y1, halfW, fillCol, strokeCol, shaftCol, tipCol = null) {
+  // Softly curved, tapered feather plume with luminous gradient & delicate rachis
+  function drawSculptedFeather(x0, y0, x1, y1, halfW, fillCol, strokeCol, shaftCol, tipCol = null, curve = 0) {
     const dx = x1 - x0;
     const dy = y1 - y0;
     const len = Math.hypot(dx, dy);
     if (len < 0.8) return;
     const ang = Math.atan2(dy, dx);
+    const bend = curve * len;
 
     ctx.save();
     ctx.translate(x0, y0);
     ctx.rotate(ang);
 
-    // Tapered feather blade
-    ctx.fillStyle = fillCol;
-    ctx.strokeStyle = strokeCol;
-    ctx.lineWidth = 0.58;
+    const fg = ctx.createLinearGradient(0, 0, len, 0);
+    fg.addColorStop(0, fillCol);
+    fg.addColorStop(0.72, fillCol);
+    fg.addColorStop(1, tipCol || fillCol);
+
+    // Smooth curved feather vane
+    ctx.fillStyle = fg;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.bezierCurveTo(len * 0.28, -halfW * 1.15, len * 0.78, -halfW * 0.92, len, 0);
-    ctx.bezierCurveTo(len * 0.78, halfW * 0.92, len * 0.28, halfW * 1.15, 0, 0);
+    ctx.bezierCurveTo(len * 0.28, -halfW * 1.1 + bend * 0.42, len * 0.76, -halfW * 0.82 + bend, len, bend * 0.55);
+    ctx.bezierCurveTo(len * 0.76, halfW * 0.82 + bend, len * 0.28, halfW * 1.1 + bend * 0.42, 0, 0);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
 
-    // Optional contrasting feather-tip chevron
+    // Soft translucent feather edge instead of harsh dark ink
+    ctx.save();
+    ctx.globalAlpha *= 0.45;
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = 0.42;
+    ctx.stroke();
+    ctx.restore();
+
+    // Soft blended feather-tip wash
     if (tipCol) {
+      ctx.save();
+      ctx.globalAlpha *= 0.78;
       ctx.fillStyle = tipCol;
       ctx.beginPath();
-      ctx.moveTo(len * 0.68, -halfW * 0.52);
-      ctx.quadraticCurveTo(len * 0.86, -halfW * 0.36, len, 0);
-      ctx.quadraticCurveTo(len * 0.86, halfW * 0.36, len * 0.68, halfW * 0.52);
-      ctx.quadraticCurveTo(len * 0.76, 0, len * 0.68, -halfW * 0.52);
+      ctx.moveTo(len * 0.66, -halfW * 0.46 + bend * 0.75);
+      ctx.quadraticCurveTo(len * 0.86, -halfW * 0.3 + bend * 0.78, len, bend * 0.55);
+      ctx.quadraticCurveTo(len * 0.86, halfW * 0.3 + bend * 0.78, len * 0.66, halfW * 0.46 + bend * 0.75);
+      ctx.quadraticCurveTo(len * 0.74, bend * 0.72, len * 0.66, -halfW * 0.46 + bend * 0.75);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
     }
 
-    // Crisp central rachis + two subtle barbule ticks
+    // Delicate curved central rachis highlight (no rigid spiky ticks)
+    ctx.save();
+    ctx.globalAlpha *= 0.55;
     ctx.strokeStyle = shaftCol;
-    ctx.lineWidth = 0.55;
+    ctx.lineWidth = 0.44;
     ctx.beginPath();
     ctx.moveTo(0.4, 0);
-    ctx.lineTo(len * 0.92, 0);
-    if (len > 5.5) {
-      ctx.moveTo(len * 0.38, 0);
-      ctx.lineTo(len * 0.52, -halfW * 0.58);
-      ctx.moveTo(len * 0.6, 0);
-      ctx.lineTo(len * 0.74, halfW * 0.55);
-    }
+    ctx.quadraticCurveTo(len * 0.52, bend * 0.68, len * 0.9, bend * 0.52);
     ctx.stroke();
+    ctx.restore();
+
     ctx.restore();
   }
 
-  // Anatomically layered wing supporting 3 poses: 'rest' (folded), 'fly' (soaring), 'attack' (swept flare)
+  // Fluid, multi-jointed organic wing supporting 3 poses: 'rest' (plush folded), 'fly' (silky wave), 'attack' (swept flare)
   function drawDetailedBirdWing(opts) {
-    const { pose, isFar, flap, spread, spanScale, pal, t } = opts;
+    const { pose, isFar, phase, flap, spread, spanScale, pal, t } = opts;
     const isRest = pose === "rest";
     const isAttack = pose === "attack";
-    const alpha = isFar ? 0.88 : 1.0;
+    const alpha = isFar ? 0.82 : 1.0;
 
     ctx.save();
     ctx.globalAlpha *= alpha;
@@ -2481,101 +2521,150 @@
     ctx.lineJoin = "round";
 
     if (isRest) {
-      // Folded resting wing tucked cleanly along the flank with stepped covert & primary layers
+      const restPhase = typeof phase === "number" ? phase : t * 1.8;
+      const breathe = Math.sin(t * 1.8 + restPhase * 0.25) * 0.42;
+
       if (isFar) {
-        // Subtle far-wing shoulder ridge peeking above back
-        ctx.fillStyle = pal.farFill;
-        ctx.strokeStyle = pal.stroke;
-        ctx.lineWidth = 0.65;
+        // Soft tucked far-shoulder silhouette peeking above back
+        const fg = ctx.createLinearGradient(1.5, -4, -10.5, 0);
+        fg.addColorStop(0, pal.covertMid);
+        fg.addColorStop(1, pal.farFill);
+        ctx.fillStyle = fg;
         ctx.beginPath();
-        ctx.moveTo(1.8, -2.1);
-        ctx.quadraticCurveTo(-4.5, -5.2, -10.8, -1.6);
-        ctx.quadraticCurveTo(-5.8, -0.6, 1.4, -0.6);
+        ctx.moveTo(2.0, -1.9);
+        ctx.bezierCurveTo(-1.8, -5.0 + breathe * 0.5, -7.2, -4.4 + breathe * 0.5, -10.6, -1.2 + breathe);
+        ctx.quadraticCurveTo(-5.4, -0.3, 1.5, -0.5);
         ctx.closePath();
         ctx.fill();
+        ctx.save();
+        ctx.globalAlpha *= 0.4;
+        ctx.strokeStyle = pal.stroke;
+        ctx.lineWidth = 0.5;
         ctx.stroke();
+        ctx.restore();
         ctx.restore();
         return;
       }
 
-      const breathe = Math.sin(t * 2.2) * 0.28;
-      // 4 stepped folded primary flight-feather tips extending neatly toward tail base
+      // 1. Gently curved folded primary tips hugging the tail base
       for (let i = 0; i < 4; i++) {
-        const tipX = -13.2 - i * 1.15;
-        const tipY = 2.0 + i * 0.72 + breathe;
+        const tipX = -12.2 - i * 1.05;
+        const tipY = 2.4 + i * 0.72 + breathe * (0.7 + i * 0.12);
         drawSculptedFeather(
-          -3.2,
-          -0.2 + i * 0.55,
+          -2.8,
+          -0.2 + i * 0.5,
           tipX,
           tipY,
-          1.35,
+          1.4,
           i % 2 === 0 ? pal.primaryA : pal.primaryB,
           pal.stroke,
           pal.shaft,
-          pal.tip
+          pal.tip,
+          -0.13
         );
       }
 
-      // Main folded wing covert shield
-      const cg = ctx.createLinearGradient(2.2, -3.5, -12, 4.5);
+      // 2. Plush, smoothly contoured folded wing mantle
+      const cg = ctx.createLinearGradient(2.4, -3.8, -12.2, 4.4);
       cg.addColorStop(0, pal.covertHi);
       cg.addColorStop(0.55, pal.covertMid);
       cg.addColorStop(1, pal.covertLow);
       ctx.fillStyle = cg;
-      ctx.strokeStyle = pal.stroke;
-      ctx.lineWidth = 0.8;
       ctx.beginPath();
-      ctx.moveTo(2.4, -1.2);
-      ctx.bezierCurveTo(-1.8, -4.6, -8.5, -3.6, -12.6, 1.2 + breathe);
-      ctx.bezierCurveTo(-8.4, 4.5 + breathe, -1.8, 3.9, 2.2, 1.6);
+      ctx.moveTo(2.6, -1.1);
+      ctx.bezierCurveTo(-1.2, -4.7 + breathe * 0.6, -8.2, -3.9 + breathe * 0.7, -12.5, 1.4 + breathe);
+      ctx.bezierCurveTo(-8.6, 4.7 + breathe, -1.8, 4.0, 2.3, 1.5);
       ctx.closePath();
       ctx.fill();
-      ctx.stroke();
 
-      // Two scalloped covert feather rows across the folded wing
+      ctx.save();
+      ctx.globalAlpha *= 0.48;
+      ctx.strokeStyle = pal.stroke;
+      ctx.lineWidth = 0.62;
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. Two soft silky plumage-tier folds (replaces rigid geometric arcs)
+      ctx.save();
+      ctx.globalAlpha *= 0.52;
       ctx.strokeStyle = pal.scallop;
-      ctx.lineWidth = 0.72;
-      [
-        [-0.4, -1.4, -3.2, -1.0, -6.0, -0.4, -8.4, 0.4],
-        [-1.6, 0.8, -4.4, 1.3, -7.2, 1.8, -9.8, 2.1],
-      ].forEach((row) => {
-        for (let k = 0; k < row.length - 2; k += 2) {
-          ctx.beginPath();
-          ctx.arc(row[k], row[k + 1], 1.75, 0.35, 2.25);
-          ctx.stroke();
-        }
-      });
-
-      // Contrasting wing-bar trim along greater coverts
-      ctx.strokeStyle = pal.bar;
-      ctx.lineWidth = 0.9;
+      ctx.lineWidth = 0.85;
       ctx.beginPath();
-      ctx.moveTo(-1.0, -1.8);
-      ctx.quadraticCurveTo(-5.6, -1.5, -10.2, 0.9 + breathe);
+      ctx.moveTo(0.8, -1.6);
+      ctx.bezierCurveTo(-2.6, -2.1 + breathe * 0.4, -6.2, -1.3 + breathe * 0.5, -9.4, 0.7 + breathe * 0.8);
+      ctx.moveTo(-0.6, 0.6);
+      ctx.bezierCurveTo(-3.8, 0.8 + breathe * 0.4, -7.0, 1.3 + breathe * 0.6, -10.4, 2.2 + breathe * 0.9);
       ctx.stroke();
+
+      // Delicate upper wing-bar shimmer
+      ctx.globalAlpha = 0.65;
+      ctx.strokeStyle = pal.bar;
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(1.2, -2.0);
+      ctx.quadraticCurveTo(-4.4, -2.5 + breathe * 0.4, -9.4, 0.1 + breathe * 0.7);
+      ctx.stroke();
+      ctx.restore();
 
       ctx.restore();
       return;
     }
 
-    // Active Flying or Attacking Wing: fingered primaries, layered secondaries & sculpted coverts
-    const sweepBack = isAttack ? 1.16 : 1.0;
-    const archY = (isFar ? -9.5 : -10.4) * spanScale;
-    const flapLift = flap * (isAttack ? 13.8 : 11.5) * spanScale;
-    const tipReach = (isFar ? 19.5 : 22.0) * spanScale * sweepBack + spread * 3.2;
-    const tipY = (isAttack ? -5.8 : -2.6) * spanScale - flapLift * 0.92;
-    const wristX = -6.8 * spanScale * sweepBack;
-    const wristY = (archY * 0.72 - flapLift * 0.68) * (isFar ? 0.96 : 1.0);
+    // Active Flying or Attacking Wing: true 3-joint wave propagation (shoulder -> wrist -> lagging feather tips)
+    const p = (typeof phase === "number" ? phase : t * 4.2) - (isFar ? 0.28 : 0);
+    const amp = 0.24 + clamp(spread, 0, 1.25) * 0.48;
+    const hasPhase = typeof phase === "number";
 
-    // 1. Splayed primary flight feathers ("fingered" wingtip fan)
-    const primaryCount = isFar ? 4 : isAttack ? 6 : 5;
+    // Asymmetric organic wingbeat: sweeping power downstroke, softly tucked recovery upstroke
+    const shoulderWave = hasPhase ? Math.sin(p) + 0.15 * Math.sin(2 * p - 0.55) : flap || 0;
+    const wristWave = hasPhase ? Math.sin(p - 0.58) + 0.14 * Math.sin(2 * (p - 0.58) - 0.45) : (flap || 0) * 0.92;
+    const tipWave = hasPhase ? Math.sin(p - 1.18) + 0.12 * Math.sin(2 * (p - 1.18) - 0.35) : (flap || 0) * 0.8;
+
+    const sweepBack = isAttack ? 1.14 : 1.0;
+    const tuck = 1 - Math.max(0, -wristWave) * (isAttack ? 0.08 : 0.14);
+
+    const shX = 1.6;
+    const shY = -0.6;
+    const wristX = -7.6 * spanScale * sweepBack * tuck;
+    const wristY = -6.6 * spanScale - (shoulderWave * 6.4 + wristWave * 3.2) * amp * spanScale * (isAttack ? 1.12 : 1.0);
+    const tipReach = ((isFar ? 19.6 : 22.4) * spanScale * sweepBack + spread * 2.8) * tuck;
+    const tipX = -tipReach;
+    const tipY = (isAttack ? -4.0 : -1.8) * spanScale - (wristWave * 7.0 + tipWave * 6.0) * amp * spanScale * (isAttack ? 1.16 : 1.0);
+
+    // Aerodynamic feather flex opposing instantaneous motion
+    const tipFlex = clamp((tipWave - wristWave) * 0.18, -0.22, 0.22);
+
+    // 1. Continuous soft feathered wing web underneath so there are no mechanical gaps
+    const webGrad = ctx.createLinearGradient(shX, wristY - 2, tipX, tipY + 8);
+    if (isFar) {
+      webGrad.addColorStop(0, pal.covertMid);
+      webGrad.addColorStop(1, pal.farFill);
+    } else {
+      webGrad.addColorStop(0, pal.covertHi);
+      webGrad.addColorStop(0.45, pal.covertMid);
+      webGrad.addColorStop(1, pal.primaryA);
+    }
+    ctx.save();
+    ctx.globalAlpha *= isFar ? 0.85 : 0.92;
+    ctx.fillStyle = webGrad;
+    ctx.beginPath();
+    ctx.moveTo(shX, shY);
+    ctx.quadraticCurveTo(wristX * 0.52, wristY - 2.6, wristX, wristY);
+    ctx.quadraticCurveTo((wristX + tipX) * 0.5, (wristY + tipY) * 0.5 - 2.2, tipX * 0.86, tipY + 1.8);
+    ctx.quadraticCurveTo(wristX * 1.05, tipY + 7.2 * spanScale, -2.4, 2.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Gracefully arched, softly flexing primary flight feathers
+    const primaryCount = isFar ? 5 : isAttack ? 7 : 6;
     for (let i = 0; i < primaryCount; i++) {
       const frac = i / Math.max(1, primaryCount - 1);
-      const fanSpread = isAttack ? 1.28 : 1.0;
-      const sx = lerp(wristX * 0.78, wristX * 1.08, frac * 0.55);
-      const sy = lerp(wristY * 0.78, wristY * 0.5 + 1.4, frac);
-      const ex = -tipReach * (1.06 - frac * 0.25) - (isAttack ? (1 - frac) * 2.8 : 0);
-      const ey = tipY + (frac - 0.28) * 11.5 * spanScale * fanSpread + (isAttack ? frac * 2.4 : 0);
+      const fanSpread = isAttack ? 1.24 : 1.0;
+      const sx = lerp(wristX * 0.82, wristX * 1.06, frac * 0.55);
+      const sy = lerp(wristY * 0.88, wristY * 0.55 + 1.6, frac);
+      const ex = tipX * (1.03 - frac * 0.24) - (isAttack ? (1 - frac) * 2.2 : 0);
+      const ey = tipY + (frac - 0.22) * 10.6 * spanScale * fanSpread + (isAttack ? frac * 2.0 : 0);
       const col = isFar
         ? pal.farFill
         : i === 0
@@ -2589,37 +2678,39 @@
         sy,
         ex,
         ey,
-        (isAttack ? 1.75 : 1.55) * (1 - frac * 0.16),
+        (isAttack ? 1.72 : 1.56) * (1 - frac * 0.14),
         col,
         pal.stroke,
         pal.shaft,
-        isFar ? null : pal.tip
+        isFar ? null : pal.tip,
+        tipFlex * (1 - frac * 0.3) - 0.09 * (1 - frac)
       );
     }
 
-    // 2. Layered secondary feathers bridging inner wing to body
-    const secCount = isFar ? 3 : 4;
+    // 3. Overlapping silky secondary feathers along the inner trailing edge
+    const secCount = isFar ? 4 : 5;
     for (let i = 0; i < secCount; i++) {
       const frac = i / Math.max(1, secCount - 1);
-      const sx = lerp(1.0, wristX * 0.85, frac);
-      const sy = lerp(-0.3, wristY * 0.62, frac);
-      const ex = lerp(-4.5, -tipReach * 0.64, frac);
-      const ey = lerp(4.4, tipY + 8.8 * spanScale, frac) - flapLift * 0.22;
+      const sx = lerp(0.8, wristX * 0.86, frac);
+      const sy = lerp(-0.2, wristY * 0.65, frac);
+      const ex = lerp(-4.2, tipX * 0.62, frac);
+      const ey = lerp(4.2, tipY + 8.4 * spanScale, frac) - wristWave * amp * 2.4;
       drawSculptedFeather(
         sx,
         sy,
         ex,
         ey,
-        1.55,
+        1.52,
         isFar ? pal.farFill : pal.secondary,
         pal.stroke,
         pal.shaft,
-        null
+        null,
+        -0.08 + tipFlex * 0.35
       );
     }
 
-    // 3. Sculpted upper-wing covert deck & alula leading-edge feather
-    const deckGrad = ctx.createLinearGradient(2, wristY - 2, -tipReach * 0.75, 4);
+    // 4. Smoothly blended upper-wing covert plumage mantle
+    const deckGrad = ctx.createLinearGradient(shX, wristY - 2, wristX * 1.1, 4);
     if (isFar) {
       deckGrad.addColorStop(0, pal.covertHi);
       deckGrad.addColorStop(1, pal.farFill);
@@ -2630,48 +2721,56 @@
     }
 
     ctx.fillStyle = deckGrad;
-    ctx.strokeStyle = pal.stroke;
-    ctx.lineWidth = isFar ? 0.7 : 0.9;
     ctx.beginPath();
-    ctx.moveTo(2.0, -0.8);
-    ctx.quadraticCurveTo(wristX * 0.55, wristY - 2.6, wristX * 1.12, wristY + 0.2);
-    ctx.quadraticCurveTo(wristX * 0.92, wristY + 4.8, -1.8, 2.2);
+    ctx.moveTo(shX, shY);
+    ctx.bezierCurveTo(wristX * 0.38, wristY - 3.0, wristX * 0.82, wristY - 1.8, wristX * 1.08, wristY + 0.4);
+    ctx.bezierCurveTo(wristX * 0.86, wristY + 5.2, -3.5, 3.6, -1.4, 2.0);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
 
-    // Small alula feather tuft at the wing wrist bend
+    ctx.save();
+    ctx.globalAlpha *= isFar ? 0.35 : 0.46;
+    ctx.strokeStyle = pal.stroke;
+    ctx.lineWidth = isFar ? 0.5 : 0.65;
+    ctx.stroke();
+    ctx.restore();
+
     if (!isFar) {
+      // Soft alula feather tuft curling smoothly at the wrist
       drawSculptedFeather(
-        wristX * 0.62,
+        wristX * 0.64,
         wristY - 0.8,
-        wristX * 1.05 - 1.2,
-        wristY - 3.6,
-        0.95,
+        wristX * 1.02 - 1.4,
+        wristY - 3.2,
+        0.92,
         pal.bar,
         pal.stroke,
-        pal.shaft
+        pal.shaft,
+        null,
+        -0.15
       );
 
-      // Scalloped covert arcs along the wing deck
+      // Flowing covert plumage contour curves (replaces rigid semicircular stamps)
+      ctx.save();
+      ctx.globalAlpha *= 0.56;
       ctx.strokeStyle = pal.scallop;
-      ctx.lineWidth = 0.75;
-      for (let i = 0; i < 4; i++) {
-        const u = (i + 0.6) / 4.6;
-        const cx = lerp(0.8, wristX * 0.98, u);
-        const cy = lerp(0.2, wristY + 2.2, u);
-        ctx.beginPath();
-        ctx.arc(cx, cy, 1.85, 0.2, 2.15);
-        ctx.stroke();
-      }
-
-      // Crisp leading-edge wing bar & attack-pose feather trim
-      ctx.strokeStyle = isAttack ? pal.attackTrim || pal.bar : pal.bar;
-      ctx.lineWidth = isAttack ? 1.15 : 0.85;
+      ctx.lineWidth = 0.8;
       ctx.beginPath();
-      ctx.moveTo(1.5, -1.0);
-      ctx.quadraticCurveTo(wristX * 0.55, wristY - 2.4, wristX * 1.12, wristY + 0.1);
+      ctx.moveTo(0.6, 0.2);
+      ctx.quadraticCurveTo(wristX * 0.5, wristY * 0.45 + 1.2, wristX * 0.94, wristY + 2.4);
+      ctx.moveTo(-0.4, 1.4);
+      ctx.quadraticCurveTo(wristX * 0.46, wristY * 0.3 + 3.0, wristX * 0.82, wristY + 4.2);
       ctx.stroke();
+
+      // Silky leading-edge shimmer
+      ctx.globalAlpha = isAttack ? 0.85 : 0.65;
+      ctx.strokeStyle = isAttack ? pal.attackTrim || pal.bar : pal.bar;
+      ctx.lineWidth = isAttack ? 1.05 : 0.78;
+      ctx.beginPath();
+      ctx.moveTo(shX - 0.2, shY - 0.2);
+      ctx.quadraticCurveTo(wristX * 0.52, wristY - 2.4, wristX * 1.04, wristY + 0.2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     ctx.restore();
@@ -2698,9 +2797,9 @@
             ? 1.22
             : 1.18;
 
-    const activeWing = isRoosting ? 0.94 : isAttacking ? 1.42 : 1.32;
-    const spread = clamp(bird.wingSpread ?? 0.5, 0, 1.4);
-    const flap = Math.sin(bird.wingPhase || t * 5) * (0.2 + clamp(spread, 0, 1.1) * 0.54);
+    const activeWing = isRoosting ? 0.94 : isAttacking ? 1.4 : 1.3;
+    const spread = clamp(bird.wingSpread ?? 0.5, 0, 1.35);
+    const wingPhase = (bird.wingPhase || t * 4.2) * 0.66;
     const dir = bird.dir || 1;
     const tilt = bird.tilt || 0;
 
@@ -2712,7 +2811,7 @@
     ctx.lineJoin = "round";
 
     if (bird.type === "silver") {
-      // ALICANTO: Sculpted silver-gold-copper metallic lance tail & layered raptor wings
+      // ALICANTO: Sculpted silver-gold-copper metallic lance tail & silky raptor wings
       const shift = (Math.sin(t * 0.9) + 1) * 0.5;
       const sheenCol = shift > 0.65 ? "#facc15" : shift < 0.3 ? "#7dd3fc" : "#e2e8f0";
       const wingPal = {
@@ -2725,16 +2824,16 @@
         primaryA: "#e2e8f0",
         primaryB: "#d97706",
         tip: "#0284c7",
-        stroke: "#334155",
-        shaft: "#475569",
-        scallop: "rgba(180, 83, 9, 0.68)",
+        stroke: "#475569",
+        shaft: "#f8fafc",
+        scallop: "rgba(180, 83, 9, 0.58)",
         bar: "#f59e0b",
         attackTrim: "#38bdf8",
       };
 
       // Perching / tucked talons
       ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 1.25;
+      ctx.lineWidth = 1.2;
       const legY = isRoosting ? 8.2 : 6.2;
       ctx.beginPath();
       ctx.moveTo(-1.5, 3.8);
@@ -2751,11 +2850,11 @@
       ctx.lineTo(1.1, legY + 0.9);
       ctx.stroke();
 
-      // Detailed multi-blade metallic lance tail (drapes on perch, streams in flight, 7-blade fan in attack)
+      // Flowing curved metallic lance tail
       const tailCount = tailPose === "attack" ? 7 : 5;
-      const sway = Math.sin(t * (tailPose === "rest" ? 1.8 : 4.2)) * (tailPose === "rest" ? 0.9 : 1.5);
+      const sway = Math.sin(t * (tailPose === "rest" ? 1.6 : 3.6)) * (tailPose === "rest" ? 0.9 : 1.5);
       for (let i = 0; i < tailCount; i++) {
-        const u = i / (tailCount - 1) - 0.5; // -0.5 .. 0.5
+        const u = i / (tailCount - 1) - 0.5;
         const isCenter = Math.abs(u) < 0.08;
         let tx, ty;
         if (tailPose === "rest") {
@@ -2779,60 +2878,57 @@
           ty,
           isCenter ? 1.75 : 1.4,
           isCenter ? "#f59e0b" : i % 2 === 0 ? "#cbd5e1" : "#94a3b8",
-          "#334155",
+          "#475569",
           "#f8fafc",
-          isCenter ? "#38bdf8" : "#d97706"
+          isCenter ? "#38bdf8" : "#d97706",
+          tailPose === "rest" ? -0.1 : u * 0.14
         );
       }
 
       // Far wing
-      drawDetailedBirdWing({ pose: wingPose, isFar: true, flap, spread, spanScale: activeWing, pal: wingPal, t });
+      drawDetailedBirdWing({ pose: wingPose, isFar: true, phase: wingPhase, spread, spanScale: activeWing, pal: wingPal, t });
 
-      // Metallic body with layered chest scales
+      // Smooth metallic body with soft breast contour
       const bodyG = ctx.createLinearGradient(-7, -4.5, 7, 5);
       bodyG.addColorStop(0, "#f8fafc");
       bodyG.addColorStop(0.45, sheenCol);
       bodyG.addColorStop(0.8, "#94a3b8");
       bodyG.addColorStop(1, "#475569");
       ctx.fillStyle = bodyG;
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = "rgba(51, 65, 85, 0.72)";
+      ctx.lineWidth = 0.7;
       ctx.beginPath();
       ctx.ellipse(0, 0.8, 7.9, 4.7, -0.08, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(180, 83, 9, 0.65)";
+      ctx.strokeStyle = "rgba(180, 83, 9, 0.45)";
       ctx.lineWidth = 0.7;
-      [
-        [2.2, -0.5],
-        [3.6, 1.2],
-        [1.2, 2.2],
-        [-1.0, 2.5],
-      ].forEach(([bx, by]) => {
-        ctx.beginPath();
-        ctx.arc(bx, by, 1.65, -0.4, 1.2);
-        ctx.stroke();
-      });
+      ctx.beginPath();
+      ctx.moveTo(4.2, -1.2);
+      ctx.quadraticCurveTo(3.4, 1.4, 0.2, 2.8);
+      ctx.moveTo(2.4, -1.0);
+      ctx.quadraticCurveTo(1.6, 1.2, -1.4, 2.4);
+      ctx.stroke();
 
       // Near wing
-      drawDetailedBirdWing({ pose: wingPose, isFar: false, flap, spread, spanScale: activeWing, pal: wingPal, t });
+      drawDetailedBirdWing({ pose: wingPose, isFar: false, phase: wingPhase, spread, spanScale: activeWing, pal: wingPal, t });
 
-      // Head, crest plume, hooked copper beak & sapphire eye
+      // Head, curved crest plume, hooked copper beak & sapphire eye
       ctx.fillStyle = "#f1f5f9";
-      ctx.strokeStyle = "#475569";
-      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = "rgba(71, 85, 105, 0.75)";
+      ctx.lineWidth = 0.7;
       ctx.beginPath();
       ctx.arc(6.5, -2.5, 3.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      drawSculptedFeather(5.8, -5.6, 0.8, -8.4, 0.9, "#fbbf24", "#78350f", "#fffbeb");
-      drawSculptedFeather(5.0, -5.2, 1.8, -6.9, 0.7, "#cbd5e1", "#475569", "#ffffff");
+      drawSculptedFeather(5.8, -5.6, 0.8, -8.4, 0.9, "#fbbf24", "#78350f", "#fffbeb", null, -0.14);
+      drawSculptedFeather(5.0, -5.2, 1.8, -6.9, 0.7, "#cbd5e1", "#475569", "#ffffff", null, -0.1);
 
       ctx.fillStyle = "#d97706";
       ctx.strokeStyle = "#78350f";
-      ctx.lineWidth = 0.65;
+      ctx.lineWidth = 0.6;
       ctx.beginPath();
       ctx.moveTo(9.5, -3.5);
       ctx.quadraticCurveTo(13.6, -3.2, 13.1, -0.3);
@@ -2850,7 +2946,7 @@
       ctx.arc(7.8, -3.2, 0.55, 0, Math.PI * 2);
       ctx.fill();
     } else if (bird.type === "gold") {
-      // CALADRIUS: Ivory-gold sacred heron with lacy cascading tail plumes & detailed arched wings
+      // CALADRIUS: Ivory-gold sacred heron with silky cascading tail plumes & graceful arched wings
       const wingPal = {
         farFill: "#fde68a",
         covertHi: "#fffbeb",
@@ -2861,9 +2957,9 @@
         primaryA: "#fef9c3",
         primaryB: "#fde68a",
         tip: "#d97706",
-        stroke: "#92400e",
-        shaft: "#b45309",
-        scallop: "rgba(217, 119, 6, 0.58)",
+        stroke: "#a16207",
+        shaft: "#d97706",
+        scallop: "rgba(217, 119, 6, 0.48)",
         bar: "#f59e0b",
         attackTrim: "#0284c7",
       };
@@ -2879,9 +2975,9 @@
         ctx.stroke();
       }
 
-      // Layered lacy heron tail plumes (draped gracefully at rest, streaming in flight, fanned in strike)
+      // Layered lacy heron tail plumes
       const tailCount = tailPose === "attack" ? 6 : 5;
-      const sway = Math.sin(t * (tailPose === "rest" ? 1.6 : 3.8)) * (tailPose === "rest" ? 1.1 : 1.8);
+      const sway = Math.sin(t * (tailPose === "rest" ? 1.5 : 3.4)) * (tailPose === "rest" ? 1.1 : 1.8);
       for (let i = 0; i < tailCount; i++) {
         const u = i / (tailCount - 1) - 0.5;
         let tx, ty;
@@ -2908,12 +3004,13 @@
           i % 2 === 0 ? "#fffbeb" : "#fef3c7",
           "#b45309",
           "#d97706",
-          "#f59e0b"
+          "#f59e0b",
+          tailPose === "rest" ? -0.14 : u * 0.12
         );
       }
 
       // Far wing
-      drawDetailedBirdWing({ pose: wingPose, isFar: true, flap, spread, spanScale: activeWing, pal: wingPal, t });
+      drawDetailedBirdWing({ pose: wingPose, isFar: true, phase: wingPhase, spread, spanScale: activeWing, pal: wingPal, t });
 
       // Ivory body
       const bodyG = ctx.createLinearGradient(-6, -3, 6, 5);
@@ -2921,19 +3018,19 @@
       bodyG.addColorStop(0.65, "#fef3c7");
       bodyG.addColorStop(1, "#fde68a");
       ctx.fillStyle = bodyG;
-      ctx.strokeStyle = "#b45309";
-      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = "rgba(180, 83, 9, 0.72)";
+      ctx.lineWidth = 0.72;
       ctx.beginPath();
       ctx.ellipse(0, 1.1, 7.1, 4.3, -0.1, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       // Near wing
-      drawDetailedBirdWing({ pose: wingPose, isFar: false, flap, spread, spanScale: activeWing, pal: wingPal, t });
+      drawDetailedBirdWing({ pose: wingPose, isFar: false, phase: wingPhase, spread, spanScale: activeWing, pal: wingPal, t });
 
       // Graceful curved heron neck & golden collar
-      ctx.strokeStyle = "#b45309";
-      ctx.lineWidth = 4.2;
+      ctx.strokeStyle = "rgba(180, 83, 9, 0.8)";
+      ctx.lineWidth = 4.0;
       ctx.beginPath();
       ctx.moveTo(4.2, -0.5);
       ctx.bezierCurveTo(6.6, -3.2, 5.2, -6.2, 6.8, -8.2);
@@ -2947,23 +3044,23 @@
       ctx.stroke();
 
       ctx.strokeStyle = "#d97706";
-      ctx.lineWidth = 1.15;
+      ctx.lineWidth = 1.05;
       ctx.beginPath();
       ctx.moveTo(2.6, -1.6);
       ctx.quadraticCurveTo(4.4, -0.6, 5.8, -1.8);
       ctx.stroke();
 
-      // Head, dual crown plumes, slender beak & bright eye
+      // Head, flowing crown plumes, slender beak & bright eye
       ctx.fillStyle = "#fffbeb";
-      ctx.strokeStyle = "#b45309";
-      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = "rgba(180, 83, 9, 0.75)";
+      ctx.lineWidth = 0.7;
       ctx.beginPath();
       ctx.arc(7.1, -8.6, 3.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      drawSculptedFeather(5.8, -11.0, 0.4, -14.2, 0.85, "#fde68a", "#b45309", "#d97706");
-      drawSculptedFeather(6.5, -11.3, 2.2, -15.0, 0.72, "#fffbeb", "#b45309", "#f59e0b");
+      drawSculptedFeather(5.8, -11.0, 0.4, -14.2, 0.85, "#fde68a", "#b45309", "#d97706", null, -0.18);
+      drawSculptedFeather(6.5, -11.3, 2.2, -15.0, 0.72, "#fffbeb", "#b45309", "#f59e0b", null, -0.14);
 
       ctx.fillStyle = "#d97706";
       ctx.beginPath();
@@ -2982,7 +3079,7 @@
       ctx.arc(8.2, -9.1, 0.5, 0, Math.PI * 2);
       ctx.fill();
     } else if (bird.type === "diamond") {
-      // HUMA: Bird-of-paradise with emerald-turquoise layered wings & 3 barbed ribbon tails with spade rackets
+      // HUMA: Bird-of-paradise with silky emerald-turquoise wings & 3 flowing ribbon tails
       const wingPal = {
         farFill: "#be123c",
         covertHi: "#bae6fd",
@@ -2993,24 +3090,24 @@
         primaryA: "#14b8a6",
         primaryB: "#f59e0b",
         tip: "#e11d48",
-        stroke: "#134e4a",
+        stroke: "#0f766e",
         shaft: "#fde68a",
-        scallop: "rgba(253, 224, 71, 0.65)",
+        scallop: "rgba(253, 224, 71, 0.56)",
         bar: "#eab308",
         attackTrim: "#67e8f9",
       };
 
-      // 1. Short scalloped tail-covert fan at base of ribbons
+      // 1. Short soft tail-covert fan
       for (let i = 0; i < 4; i++) {
         const u = i / 3 - 0.5;
         const bx = tailPose === "rest" ? -8.2 + u * 2.5 : -11.8;
         const by = tailPose === "rest" ? 8.2 - Math.abs(u) * 1.4 : 1.5 + u * (tailPose === "attack" ? 7.5 : 4.2);
-        drawSculptedFeather(-5.0, 0.8, bx, by, 1.35, i % 2 === 0 ? "#0d9488" : "#0284c7", "#134e4a", "#fde68a");
+        drawSculptedFeather(-5.0, 0.8, bx, by, 1.35, i % 2 === 0 ? "#0d9488" : "#0284c7", "#0f766e", "#fde68a", null, u * 0.12);
       }
 
-      // 2. Three ornate undulating paradise ribbons with fine barb tufts & spade-tip rackets
-      const w1 = Math.sin(t * (tailPose === "rest" ? 2.1 : 4.8) + bird.wingPhase * 0.4) * (tailPose === "rest" ? 1.8 : 3.4);
-      const w2 = Math.cos(t * (tailPose === "rest" ? 1.9 : 4.2) + bird.wingPhase * 0.4) * (tailPose === "rest" ? 1.6 : 3.0);
+      // 2. Three undulating paradise ribbons with spade-tip rackets
+      const w1 = Math.sin(t * (tailPose === "rest" ? 1.8 : 4.0) + wingPhase * 0.35) * (tailPose === "rest" ? 1.8 : 3.4);
+      const w2 = Math.cos(t * (tailPose === "rest" ? 1.6 : 3.6) + wingPhase * 0.35) * (tailPose === "rest" ? 1.6 : 3.0);
 
       const ribbons =
         tailPose === "rest"
@@ -3058,26 +3155,14 @@
         ctx.bezierCurveTo(rbItem.c1[0], rbItem.c1[1], rbItem.c2[0], rbItem.c2[1], rbItem.end[0], rbItem.end[1]);
         ctx.stroke();
 
-        // Fine mid-ribbon barbule ticks
-        const midX = (rbItem.c1[0] + rbItem.c2[0]) * 0.5;
-        const midY = (rbItem.c1[1] + rbItem.c2[1]) * 0.5;
-        ctx.strokeStyle = rbItem.tip;
-        ctx.lineWidth = 0.65;
-        ctx.beginPath();
-        ctx.moveTo(midX, midY);
-        ctx.lineTo(midX - 2.2, midY - 2.2);
-        ctx.moveTo(midX, midY);
-        ctx.lineTo(midX - 2.2, midY + 2.2);
-        ctx.stroke();
-
         // Ornate spade-racket plume tip
         const rAng = Math.atan2(rbItem.end[1] - rbItem.c2[1], rbItem.end[0] - rbItem.c2[0]);
         ctx.save();
         ctx.translate(rbItem.end[0], rbItem.end[1]);
         ctx.rotate(rAng);
         ctx.fillStyle = rbItem.tip;
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 0.6;
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+        ctx.lineWidth = 0.5;
         ctx.beginPath();
         ctx.moveTo(-1.2, 0);
         ctx.quadraticCurveTo(0.8, -2.4, 3.2, 0);
@@ -3092,12 +3177,12 @@
         ctx.restore();
       });
 
-      // Far wing (Huma gracefully semi-hovers even while resting)
+      // Far wing (Huma softly hovers even while resting)
       drawDetailedBirdWing({
         pose: isAttacking ? "attack" : "fly",
         isFar: true,
-        flap: isRoosting ? flap * 0.55 : flap,
-        spread: isRoosting ? 0.35 : spread,
+        phase: wingPhase,
+        spread: isRoosting ? 0.34 : spread,
         spanScale: isRoosting ? 0.82 : activeWing,
         pal: wingPal,
         t,
@@ -3110,47 +3195,46 @@
       bodyG.addColorStop(0.75, "#f59e0b");
       bodyG.addColorStop(1, "#ea580c");
       ctx.fillStyle = bodyG;
-      ctx.strokeStyle = "#0f766e";
-      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = "rgba(15, 118, 110, 0.72)";
+      ctx.lineWidth = 0.72;
       ctx.beginPath();
       ctx.ellipse(0, 0.2, 7.7, 4.4, -0.08, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 0.75;
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.75)";
+      ctx.lineWidth = 0.72;
       ctx.beginPath();
       ctx.moveTo(3.5, -1.8);
-      ctx.lineTo(5.2, 0.2);
-      ctx.lineTo(3.2, 2.2);
+      ctx.quadraticCurveTo(5.2, 0.2, 3.2, 2.2);
       ctx.stroke();
 
       // Near wing
       drawDetailedBirdWing({
         pose: isAttacking ? "attack" : "fly",
         isFar: false,
-        flap: isRoosting ? flap * 0.55 : flap,
-        spread: isRoosting ? 0.35 : spread,
+        phase: wingPhase,
+        spread: isRoosting ? 0.34 : spread,
         spanScale: isRoosting ? 0.82 : activeWing,
         pal: wingPal,
         t,
       });
 
-      // Dual beaded paradise crest, turquoise head & golden beak
-      drawSculptedFeather(5.8, -5.0, -1.2, -9.4, 0.85, "#f59e0b", "#78350f", "#fde68a");
-      drawSculptedFeather(6.4, -5.4, 0.8, -10.6, 0.75, "#38bdf8", "#0369a1", "#e0f2fe");
+      // Dual curved beaded paradise crest, turquoise head & golden beak
+      drawSculptedFeather(5.8, -5.0, -1.2, -9.4, 0.85, "#f59e0b", "#78350f", "#fde68a", null, -0.18);
+      drawSculptedFeather(6.4, -5.4, 0.8, -10.6, 0.75, "#38bdf8", "#0369a1", "#e0f2fe", null, -0.15);
       ctx.fillStyle = "#06b6d4";
       ctx.beginPath();
-      ctx.arc(-1.2, -9.4, 1.3, 0, Math.PI * 2);
+      ctx.arc(-1.2, -9.4, 1.25, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#fde047";
       ctx.beginPath();
-      ctx.arc(0.8, -10.6, 1.1, 0, Math.PI * 2);
+      ctx.arc(0.8, -10.6, 1.05, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#38bdf8";
-      ctx.strokeStyle = "#0369a1";
-      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = "rgba(3, 105, 161, 0.75)";
+      ctx.lineWidth = 0.7;
       ctx.beginPath();
       ctx.arc(6.6, -2.6, 3.3, 0, Math.PI * 2);
       ctx.fill();
@@ -3173,7 +3257,7 @@
       ctx.arc(7.7, -3.2, 0.45, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // ZHAR-PTITSA (FIREBIRD): Crimson-amber-gold layered wings & ornate peacock ocellus train plumes
+      // ZHAR-PTITSA (FIREBIRD): Crimson-amber-gold silky wings & ornate peacock ocellus train plumes
       const wingPal = {
         farFill: "#991b1b",
         covertHi: "#fde68a",
@@ -3183,10 +3267,10 @@
         primaryLead: "#fde047",
         primaryA: "#f97316",
         primaryB: "#dc2626",
-        tip: "#7f1d1d",
-        stroke: "#7f1d1d",
+        tip: "#991b1b",
+        stroke: "#9a3412",
         shaft: "#fef08a",
-        scallop: "rgba(254, 240, 138, 0.72)",
+        scallop: "rgba(254, 240, 138, 0.62)",
         bar: "#f59e0b",
         attackTrim: "#fde047",
       };
@@ -3196,11 +3280,11 @@
         const u = i / 3 - 0.5;
         const bx = tailPose === "rest" ? -8.4 + u * 2.8 : -11.5;
         const by = tailPose === "rest" ? 8.6 - Math.abs(u) * 1.4 : 1.4 + u * (tailPose === "attack" ? 8.2 : 4.2);
-        drawSculptedFeather(-5.0, 1.0, bx, by, 1.45, i % 2 === 0 ? "#dc2626" : "#ea580c", "#7f1d1d", "#fde047");
+        drawSculptedFeather(-5.0, 1.0, bx, by, 1.45, i % 2 === 0 ? "#dc2626" : "#ea580c", "#9a3412", "#fde047", null, u * 0.12);
       }
 
-      // 2. Detailed peacock eye-spot train plumes (3 draped at rest / streaming in flight, 5 flared wide in attack)
-      const tailWave = Math.sin(t * (tailPose === "rest" ? 1.8 : 4.0) + bird.wingPhase * 0.35) * (tailPose === "rest" ? 1.3 : 2.8);
+      // 2. Flowing peacock eye-spot train plumes
+      const tailWave = Math.sin(t * (tailPose === "rest" ? 1.6 : 3.5) + wingPhase * 0.3) * (tailPose === "rest" ? 1.3 : 2.8);
       const plumeList =
         tailPose === "rest"
           ? [
@@ -3234,26 +3318,15 @@
         ctx.quadraticCurveTo(tc.ctrl[0], tc.ctrl[1], tc.ex, tc.ey);
         ctx.stroke();
 
-        // Fine golden barb-fronds along each train shaft
-        const fx = (tc.ctrl[0] + tc.ex) * 0.5;
-        const fy = (tc.ctrl[1] + tc.ey) * 0.5;
         const pAng = Math.atan2(tc.ey - tc.ctrl[1], tc.ex - tc.ctrl[0]);
-        ctx.strokeStyle = "rgba(253, 224, 71, 0.72)";
-        ctx.lineWidth = 0.62;
-        [-1, 1].forEach((side) => {
-          ctx.beginPath();
-          ctx.moveTo(fx, fy);
-          ctx.lineTo(fx + Math.cos(pAng + side * 0.85) * 3.0, fy + Math.sin(pAng + side * 0.85) * 3.0);
-          ctx.stroke();
-        });
 
-        // Detailed 4-ring peacock ocellus eye-spot (crisp, non-glare)
+        // Detailed 4-ring peacock ocellus eye-spot
         ctx.save();
         ctx.translate(tc.ex, tc.ey);
         ctx.rotate(pAng);
         ctx.fillStyle = "#f59e0b";
-        ctx.strokeStyle = "#7f1d1d";
-        ctx.lineWidth = 0.55;
+        ctx.strokeStyle = "rgba(127, 29, 29, 0.6)";
+        ctx.lineWidth = 0.5;
         ctx.beginPath();
         ctx.ellipse(0, 0, 3.3, 2.3, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -3277,57 +3350,53 @@
       });
 
       // Far wing
-      drawDetailedBirdWing({ pose: wingPose, isFar: true, flap, spread, spanScale: activeWing, pal: wingPal, t });
+      drawDetailedBirdWing({ pose: wingPose, isFar: true, phase: wingPhase, spread, spanScale: activeWing, pal: wingPal, t });
 
-      // Crimson-amber scalloped body
+      // Smooth crimson-amber body
       const fg = ctx.createLinearGradient(0, -6, 0, 6);
       fg.addColorStop(0, "#fde047");
       fg.addColorStop(0.45, "#ea580c");
       fg.addColorStop(1, "#991b1b");
       ctx.fillStyle = fg;
-      ctx.strokeStyle = "#7f1d1d";
-      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = "rgba(127, 29, 29, 0.72)";
+      ctx.lineWidth = 0.72;
       ctx.beginPath();
       ctx.ellipse(0, 0.4, 7.9, 5.0, -0.06, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(254, 240, 138, 0.75)";
-      ctx.lineWidth = 0.75;
-      [
-        [2.4, -1.0],
-        [3.8, 0.8],
-        [1.6, 2.2],
-        [-0.8, 2.6],
-      ].forEach(([bx, by]) => {
-        ctx.beginPath();
-        ctx.arc(bx, by, 1.65, -0.35, 1.15);
-        ctx.stroke();
-      });
+      ctx.strokeStyle = "rgba(254, 240, 138, 0.55)";
+      ctx.lineWidth = 0.72;
+      ctx.beginPath();
+      ctx.moveTo(4.0, -1.2);
+      ctx.quadraticCurveTo(3.2, 1.4, 0.2, 2.9);
+      ctx.moveTo(2.0, -0.8);
+      ctx.quadraticCurveTo(1.2, 1.5, -1.4, 2.6);
+      ctx.stroke();
 
       // Near wing
-      drawDetailedBirdWing({ pose: wingPose, isFar: false, flap, spread, spanScale: activeWing, pal: wingPal, t });
+      drawDetailedBirdWing({ pose: wingPose, isFar: false, phase: wingPhase, spread, spanScale: activeWing, pal: wingPal, t });
 
-      // Crown crest plumes, head, golden beak & azure eye
+      // Curved crown crest plumes, head, golden beak & azure eye
       const crestTips = [
-        [3.2, -9.8],
-        [6.0, -11.0],
-        [8.8, -9.6],
+        [3.2, -9.8, -0.15],
+        [6.0, -11.0, -0.06],
+        [8.8, -9.6, 0.14],
       ];
-      crestTips.forEach(([cx, cy]) => {
-        drawSculptedFeather(6.2, -5.2, cx, cy, 0.72, "#f59e0b", "#7f1d1d", "#fde047");
+      crestTips.forEach(([cx, cy, curv]) => {
+        drawSculptedFeather(6.2, -5.2, cx, cy, 0.72, "#f59e0b", "#9a3412", "#fde047", null, curv);
         ctx.fillStyle = "#fde047";
-        ctx.strokeStyle = "#92400e";
-        ctx.lineWidth = 0.45;
+        ctx.strokeStyle = "rgba(146, 64, 14, 0.65)";
+        ctx.lineWidth = 0.42;
         ctx.beginPath();
-        ctx.arc(cx, cy, 1.05, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 1.0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       });
 
       ctx.fillStyle = "#fed7aa";
-      ctx.strokeStyle = "#9a3412";
-      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = "rgba(154, 52, 18, 0.75)";
+      ctx.lineWidth = 0.7;
       ctx.beginPath();
       ctx.arc(6.8, -2.6, 3.4, 0, Math.PI * 2);
       ctx.fill();
@@ -3335,7 +3404,7 @@
 
       ctx.fillStyle = "#eab308";
       ctx.strokeStyle = "#78350f";
-      ctx.lineWidth = 0.55;
+      ctx.lineWidth = 0.5;
       ctx.beginPath();
       ctx.moveTo(9.8, -3.2);
       ctx.lineTo(13.5, -2.0);
@@ -3356,6 +3425,8 @@
 
     ctx.restore();
   }
+
+
   // ---------- Drawing: Signature Hit Animations for Silver, Gold & Diamond Birds ----------
   function drawBirdHitAnimations(av) {
     if (!Array.isArray(av.strikeAnimations) || av.strikeAnimations.length === 0) return;
@@ -3653,24 +3724,24 @@
   function drawColossalFusionBird(sov, t, scaleMult = 1) {
     const spread = clamp(sov.heraldicSpread || 0, 0, 1);
     const clampFold = clamp(sov.clampFold || 0, 0, 1);
-    const flap = Math.sin(sov.wingPhase || t * 8) * (0.58 * (1 - clampFold * 0.75));
+    const sPhase = (sov.wingPhase || t * 5) * 0.56;
     const dir = sov.dir || 1;
     const scale = 2.35 * scaleMult;
 
     const fusPal = {
-      farFill: "#991b1b",
-      covertHi: "#e2e8f0",
-      covertMid: "#1d4ed8",
+      farFill: "#7f1d1d",
+      covertHi: "#f1f5f9",
+      covertMid: "#2563eb",
       covertLow: "#0f766e",
       secondary: "#0d9488",
-      primaryLead: "#cbd5e1",
+      primaryLead: "#e2e8f0",
       primaryA: "#0284c7",
       primaryB: "#dc2626",
-      tip: "#b45309",
-      stroke: "#0f172a",
+      tip: "#d97706",
+      stroke: "#1e293b",
       shaft: "#fde68a",
-      scallop: "rgba(234, 179, 8, 0.78)",
-      bar: "#d97706",
+      scallop: "rgba(253, 224, 71, 0.65)",
+      bar: "#eab308",
       attackTrim: "#38bdf8",
     };
 
@@ -3679,30 +3750,30 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // A) HERALDIC TAPESTRY POSE (used during Quill-Rain Judgement & apex flare)
+    // A) HERALDIC TAPESTRY POSE (graceful arched phoenix wings during Quill-Rain & apex hover)
     if (spread > 0.55 && clampFold < 0.25) {
       const hScale = 2.05 * scaleMult;
       ctx.scale(hScale, hScale);
 
-      // 6-plume symmetrical fanned Imperial Simurgh train behind body
+      // 6-plume symmetrical flowing Imperial Simurgh train
       for (let i = 0; i < 6; i++) {
         const u = i / 5 - 0.5;
-        const ang = Math.PI * 0.5 + u * 1.15;
-        const len = 18.5 - Math.abs(u) * 3.5;
-        const ex = Math.cos(ang) * len;
+        const ang = Math.PI * 0.5 + u * 1.12;
+        const len = 18.8 - Math.abs(u) * 3.4;
+        const wave = Math.sin(t * 2.6 + i * 0.9) * 1.2;
+        const ex = Math.cos(ang) * len + wave * 0.6;
         const ey = 2 + Math.sin(ang) * len;
         if (i % 2 === 0) {
-          // Ringed sapphire-crimson ocellus plume
           ctx.strokeStyle = "#b45309";
-          ctx.lineWidth = 1.4;
+          ctx.lineWidth = 1.35;
           ctx.beginPath();
           ctx.moveTo(0, 3);
-          ctx.quadraticCurveTo(ex * 0.5, ey * 0.6, ex, ey);
+          ctx.quadraticCurveTo(ex * 0.55 - wave * 0.4, ey * 0.6, ex, ey);
           ctx.stroke();
 
           ctx.fillStyle = "#eab308";
-          ctx.strokeStyle = "#0f172a";
-          ctx.lineWidth = 0.5;
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.5)";
+          ctx.lineWidth = 0.45;
           ctx.beginPath();
           ctx.ellipse(ex, ey, 2.3, 3.0, ang - Math.PI * 0.5, 0, Math.PI * 2);
           ctx.fill();
@@ -3716,81 +3787,110 @@
           ctx.arc(ex, ey + 0.2, 0.65, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          // Banded silver-gold metallic lance blade with sapphire bead
-          drawSculptedFeather(0, 3, ex, ey, 1.5, "#cbd5e1", "#0f172a", "#f8fafc", "#d97706");
+          drawSculptedFeather(0, 3, ex, ey, 1.48, "#cbd5e1", "#334155", "#f8fafc", "#d97706", u * 0.16);
           ctx.fillStyle = "#38bdf8";
           ctx.beginPath();
-          ctx.arc(ex * 0.85, 3 + (ey - 3) * 0.85, 0.85, 0, Math.PI * 2);
+          ctx.arc(ex * 0.85, 3 + (ey - 3) * 0.85, 0.82, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // Symmetrical outstretched Astrolabe-Armoured Wings (left & right)
+      // Symmetrical softly arching outstretched wings (wave propagates outward along tips)
       [-1, 1].forEach((side) => {
         ctx.save();
         ctx.scale(side, 1);
-        const wFlap = Math.sin(sov.wingPhase || t * 6) * 2.2;
-        for (let f = 0; f < 6; f++) {
-          const frac = f / 5;
-          const fx = 5 + frac * 11;
-          const fy = -2 + frac * 4;
-          const ex = 29 - frac * 9;
-          const ey = -7 + frac * 16 + wFlap * (1 - frac * 0.4);
+        const wInner = Math.sin(sPhase) * 2.0;
+        const wOuter = Math.sin(sPhase - 0.85) * 3.1;
+
+        // Soft feathered wing web
+        const wg = ctx.createLinearGradient(4, -8, 28, 6);
+        wg.addColorStop(0, "#f1f5f9");
+        wg.addColorStop(0.42, "#2563eb");
+        wg.addColorStop(0.78, "#0d9488");
+        wg.addColorStop(1, "#dc2626");
+        ctx.fillStyle = wg;
+        ctx.beginPath();
+        ctx.moveTo(3.5, -2.5);
+        ctx.bezierCurveTo(11, -10.5 + wInner * 0.7, 20, -11.0 + wOuter * 0.6, 29.5, -6.5 + wOuter);
+        ctx.bezierCurveTo(24.5, 2.8 + wOuter * 0.5, 14.5, 8.2 + wInner * 0.4, 3.8, 3.5);
+        ctx.closePath();
+        ctx.fill();
+
+        // 7 gracefully curving fanned feathers
+        for (let f = 0; f < 7; f++) {
+          const frac = f / 6;
+          const lagWave = Math.sin(sPhase - 0.35 - frac * 0.75) * 2.6;
+          const fx = 5.0 + frac * 9.5;
+          const fy = -3.0 + frac * 4.2 + wInner * 0.28;
+          const ex = 30.0 - frac * 10.2;
+          const ey = -7.2 + frac * 16.5 + lagWave * (1 - frac * 0.32);
           drawSculptedFeather(
             fx,
             fy,
             ex,
             ey,
-            1.75 - frac * 0.15,
-            f % 2 === 0 ? "#0284c7" : "#dc2626",
-            "#0f172a",
+            1.75 - frac * 0.14,
+            f === 0 ? "#e2e8f0" : f % 2 === 0 ? "#0284c7" : "#dc2626",
+            "#1e293b",
             "#fde68a",
-            "#d97706"
+            "#d97706",
+            0.12 - frac * 0.08
           );
         }
-        // Overlapping silver & copper armour pauldrons along leading edge
+
+        // Flowing gilded shoulder mantle plumes (replaces rigid oval plates)
         for (let p = 0; p < 3; p++) {
-          ctx.fillStyle = p % 2 === 0 ? "#cbd5e1" : "#d97706";
-          ctx.strokeStyle = "#1e293b";
-          ctx.lineWidth = 0.7;
-          ctx.beginPath();
-          ctx.ellipse(6.5 + p * 4.5, -4.5 + p * 0.6 + wFlap * 0.3, 3.6, 2.2, -0.18 + p * 0.12, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+          const sx = 4.2 + p * 3.8;
+          const sy = -3.8 - p * 0.4 + wInner * 0.3;
+          drawSculptedFeather(
+            sx,
+            sy,
+            sx + 6.4,
+            sy - 1.4 + p * 0.8 + wInner * 0.25,
+            1.55,
+            p % 2 === 0 ? "#e2e8f0" : "#eab308",
+            "#475569",
+            "#fffbeb",
+            "#d97706",
+            -0.14
+          );
         }
         ctx.restore();
       });
 
-      // Lapis-and-gold chest shield + rotating brass astrolabe rings
+      // Lapis-and-gold chest shield + subtle rotating brass astrolabe rings
       const cg = ctx.createLinearGradient(0, -8, 0, 8);
       cg.addColorStop(0, "#1d4ed8");
       cg.addColorStop(0.55, "#0d9488");
       cg.addColorStop(1, "#b45309");
       ctx.fillStyle = cg;
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.65)";
+      ctx.lineWidth = 0.72;
       ctx.beginPath();
       ctx.ellipse(0, 0.5, 5.8, 7.6, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
+      ctx.save();
+      ctx.globalAlpha = 0.72;
       drawAstrolabeRings(0, -1, 10.5, t, 0.25, -0.25);
+      ctx.restore();
 
-      // Regal Simurgh head, tri-plume brass crest & sharp raptor beak
+      // Regal Simurgh head, tri-plume crest & raptor beak
       ctx.fillStyle = "#fffbeb";
-      ctx.strokeStyle = "#78350f";
-      ctx.lineWidth = 0.75;
+      ctx.strokeStyle = "rgba(120, 53, 15, 0.75)";
+      ctx.lineWidth = 0.7;
       ctx.beginPath();
       ctx.arc(0, -9.2, 3.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       [
-        [-4.2, -14.2],
-        [0, -15.4],
-        [4.2, -14.2],
-      ].forEach(([cx, cy]) => {
-        drawSculptedFeather(0, -11.6, cx, cy, 0.75, "#eab308", "#78350f", "#fffbeb");
+        [-4.2, -14.2, -0.16],
+        [0, -15.4, 0],
+        [4.2, -14.2, 0.16],
+      ].forEach(([cx, cy, curv]) => {
+        drawSculptedFeather(0, -11.6, cx, cy, 0.75, "#eab308", "#78350f", "#fffbeb", null, curv);
         ctx.fillStyle = "#0284c7";
         ctx.beginPath();
         ctx.arc(cx, cy, 0.85, 0, Math.PI * 2);
@@ -3799,7 +3899,7 @@
 
       ctx.fillStyle = "#d97706";
       ctx.strokeStyle = "#451a03";
-      ctx.lineWidth = 0.55;
+      ctx.lineWidth = 0.5;
       ctx.beginPath();
       ctx.moveTo(-1.4, -8.5);
       ctx.lineTo(1.4, -8.5);
@@ -3812,13 +3912,13 @@
       return;
     }
 
-    // B) STANDARD PROFILE FLIGHT / ATTACK POSE (Imperial Simurgh x Astrolabe Armoured Raptor)
+    // B) STANDARD PROFILE FLIGHT / ATTACK POSE (Fluid Imperial Simurgh)
     ctx.scale(dir * scale, scale);
     ctx.rotate((sov.tilt || 0) * dir);
 
-    // 1. Cascading 6-plume Imperial Simurgh train (alternating ocellus eye-spots & metallic lance blades)
-    const w1 = Math.sin(t * 4.8) * 2.8;
-    const w2 = Math.cos(t * 4.2) * 2.5;
+    // 1. Flowing 6-plume Imperial Simurgh train
+    const w1 = Math.sin(t * 3.8) * 2.8;
+    const w2 = Math.cos(t * 3.3) * 2.5;
     for (let i = 0; i < 6; i++) {
       const u = i / 5 - 0.5;
       const isOcellus = i % 2 === 0;
@@ -3840,8 +3940,8 @@
         ctx.stroke();
 
         ctx.fillStyle = "#eab308";
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 0.55;
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+        ctx.lineWidth = 0.48;
         ctx.beginPath();
         ctx.ellipse(ex, ey, 3.0, 2.1, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -3855,11 +3955,10 @@
         ctx.arc(ex + 0.3, ey, 0.72, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // Banded silver-copper metallic lance feather + sapphire bead
-        drawSculptedFeather(-5.5, 0.8 + u * 2.2, ex + 2.5, ey, 1.45, "#cbd5e1", "#1e293b", "#f8fafc", "#d97706");
+        drawSculptedFeather(-5.5, 0.8 + u * 2.2, ex + 2.5, ey, 1.45, "#cbd5e1", "#334155", "#f8fafc", "#d97706", u * 0.16);
         ctx.fillStyle = "#38bdf8";
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 0.4;
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.45)";
+        ctx.lineWidth = 0.38;
         ctx.beginPath();
         ctx.arc(lerp(-5.5, ex + 2.5, 0.78), lerp(0.8, ey, 0.78), 0.9, 0, Math.PI * 2);
         ctx.fill();
@@ -3867,12 +3966,20 @@
       }
     }
 
-    // 2. Sweeping far armoured wing
-    drawDetailedBirdWing({ pose: "attack", isFar: true, flap, spread: 1.05, spanScale: 1.18, pal: fusPal, t });
+    // 2. Fluid far wing
+    drawDetailedBirdWing({
+      pose: "attack",
+      isFar: true,
+      phase: sPhase,
+      spread: 1.05 * (1 - clampFold * 0.55),
+      spanScale: 1.18,
+      pal: fusPal,
+      t,
+    });
 
-    // 3. Curved gilded raptor talons beneath torso
+    // 3. Curved gilded talons
     ctx.strokeStyle = "#b45309";
-    ctx.lineWidth = 1.25;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(-1.2, 4.2);
     ctx.lineTo(1.2, 7.2);
@@ -3884,59 +3991,68 @@
     ctx.lineTo(6.0, 7.2);
     ctx.stroke();
 
-    // 4. Lapis-ivory-vermilion tapestry torso with filigree coverts
+    // 4. Lapis-ivory-vermilion tapestry torso
     const bodyG = ctx.createLinearGradient(-8, -5, 8, 5);
     bodyG.addColorStop(0, "#1d4ed8");
     bodyG.addColorStop(0.38, "#0d9488");
     bodyG.addColorStop(0.72, "#fffbeb");
     bodyG.addColorStop(1, "#b45309");
     ctx.fillStyle = bodyG;
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 0.85;
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.65)";
+    ctx.lineWidth = 0.72;
     ctx.beginPath();
     ctx.ellipse(0, 0.4, 9.0, 4.9, -0.08, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Engraved antique-gold filigree scallops on chest
-    ctx.strokeStyle = "#eab308";
-    ctx.lineWidth = 0.72;
-    [
-      [3.0, -1.2],
-      [4.6, 0.7],
-      [2.1, 2.3],
-      [-0.4, 2.7],
-    ].forEach(([bx, by]) => {
-      ctx.beginPath();
-      ctx.arc(bx, by, 1.8, -0.45, 1.25);
-      ctx.stroke();
+    // Flowing chest filigree strokes
+    ctx.strokeStyle = "rgba(234, 179, 8, 0.68)";
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(5.0, -1.2);
+    ctx.quadraticCurveTo(3.8, 1.8, 0.4, 3.1);
+    ctx.moveTo(2.6, -1.0);
+    ctx.quadraticCurveTo(1.4, 1.6, -2.0, 2.8);
+    ctx.stroke();
+
+    // 5. Fluid near wing + soft curved silver-and-gold shoulder mantle feathers
+    drawDetailedBirdWing({
+      pose: "attack",
+      isFar: false,
+      phase: sPhase,
+      spread: 1.08 * (1 - clampFold * 0.55),
+      spanScale: 1.22,
+      pal: fusPal,
+      t,
     });
 
-    // 5. Sweeping near wing + overlapping silver-and-copper metallic shoulder pauldrons
-    drawDetailedBirdWing({ pose: "attack", isFar: false, flap, spread: 1.08, spanScale: 1.22, pal: fusPal, t });
-
+    const shWave = Math.sin(sPhase) * (1 - clampFold * 0.65);
     for (let p = 0; p < 3; p++) {
-      const px = -1.0 - p * 3.1;
-      const py = -1.2 - flap * (1.8 + p * 1.1) - p * 0.7;
-      ctx.fillStyle = p % 2 === 0 ? "#cbd5e1" : "#d97706";
-      ctx.strokeStyle = "#1e293b";
-      ctx.lineWidth = 0.65;
-      ctx.beginPath();
-      ctx.ellipse(px, py, 3.0, 1.75, -0.35 - flap * 0.25, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#fef08a";
-      ctx.beginPath();
-      ctx.arc(px + 0.6, py - 0.3, 0.45, 0, Math.PI * 2);
-      ctx.fill();
+      const sx = 0.6 - p * 2.2;
+      const sy = -0.8 - shWave * (1.2 + p * 0.85) - p * 0.55;
+      drawSculptedFeather(
+        sx,
+        sy,
+        sx - 5.2,
+        sy - 1.2 - shWave * (1.4 + p * 0.5),
+        1.45,
+        p % 2 === 0 ? "#e2e8f0" : "#eab308",
+        "#334155",
+        "#fffbeb",
+        "#d97706",
+        -0.14
+      );
     }
 
-    // 6. Rotating engraved brass Astrolabe rings around chest & neck base
-    drawAstrolabeRings(4.6, -2.8, 7.6, t, 0.38, -0.48);
+    // 6. Subtle rotating brass Astrolabe rings around chest
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    drawAstrolabeRings(4.6, -2.8, 7.4, t, 0.38, -0.48);
+    ctx.restore();
 
-    // 7. S-curved Imperial Simurgh neck with layered teal-gold feather ruff
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 4.6;
+    // 7. S-curved Imperial Simurgh neck with silky layered ruff
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.7)";
+    ctx.lineWidth = 4.4;
     ctx.beginPath();
     ctx.moveTo(4.6, -0.6);
     ctx.bezierCurveTo(7.8, -3.5, 5.8, -6.6, 7.8, -8.8);
@@ -3949,48 +4065,45 @@
     ctx.bezierCurveTo(7.8, -3.5, 5.8, -6.6, 7.8, -8.8);
     ctx.stroke();
 
-    // Layered teal & gold neck ruff feathers
     [
       [4.2, -2.0, 1.2, -3.4, "#0d9488"],
       [5.2, -3.8, 2.0, -5.2, "#eab308"],
       [5.8, -5.6, 2.8, -7.0, "#0284c7"],
     ].forEach(([x0, y0, x1, y1, col]) => {
-      drawSculptedFeather(x0, y0, x1, y1, 0.9, col, "#0f172a", "#fde68a");
+      drawSculptedFeather(x0, y0, x1, y1, 0.9, col, "#1e293b", "#fde68a", null, -0.14);
     });
 
-    // 8. Sharp metallic brow crest, Simurgh tri-plume crown, ivory head & hooked raptor beak
+    // 8. Simurgh tri-plume crown, ivory head & hooked raptor beak
     [
-      [3.6, -13.6],
-      [6.8, -15.0],
-      [10.2, -13.2],
-    ].forEach(([cx, cy], idx) => {
-      drawSculptedFeather(7.2, -10.6, cx, cy, 0.85, idx === 1 ? "#eab308" : "#cbd5e1", "#0f172a", "#fffbeb");
+      [3.6, -13.6, -0.16],
+      [6.8, -15.0, -0.05],
+      [10.2, -13.2, 0.14],
+    ].forEach(([cx, cy, curv], idx) => {
+      drawSculptedFeather(7.2, -10.6, cx, cy, 0.85, idx === 1 ? "#eab308" : "#cbd5e1", "#334155", "#fffbeb", null, curv);
       ctx.fillStyle = idx === 1 ? "#dc2626" : "#38bdf8";
       ctx.beginPath();
-      ctx.arc(cx, cy, 1.0, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 0.95, 0, Math.PI * 2);
       ctx.fill();
     });
 
     ctx.fillStyle = "#fffbeb";
-    ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = "rgba(51, 65, 85, 0.72)";
+    ctx.lineWidth = 0.72;
     ctx.beginPath();
     ctx.arc(7.8, -9.0, 3.4, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Sharp metallic raptor brow ridge
     ctx.strokeStyle = "#b45309";
-    ctx.lineWidth = 1.0;
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
     ctx.moveTo(6.6, -10.8);
-    ctx.lineTo(10.4, -10.0);
+    ctx.quadraticCurveTo(8.6, -10.7, 10.4, -10.0);
     ctx.stroke();
 
-    // Hooked copper-gold raptor beak
     ctx.fillStyle = "#d97706";
     ctx.strokeStyle = "#451a03";
-    ctx.lineWidth = 0.65;
+    ctx.lineWidth = 0.6;
     ctx.beginPath();
     ctx.moveTo(10.7, -9.8);
     ctx.quadraticCurveTo(15.4, -9.4, 14.7, -6.1);
@@ -4042,9 +4155,10 @@
   }
 
   // Living Stained-Glass Feather Cocoon drawn around the Witch during Clamp finisher
+  // Living Stained-Glass Feather Cocoon drawn around the Witch during Clamp finisher
   function drawStainedGlassWingClamp(wx, wy, fold, crackleT) {
     if (fold <= 0.05) return;
-    const panes = ["#cbd5e1", "#d97706", "#0d9488", "#dc2626", "#1d4ed8"];
+    const panes = ["#cbd5e1", "#eab308", "#0d9488", "#dc2626", "#2563eb", "#f59e0b"];
 
     ctx.save();
     ctx.translate(wx, wy);
@@ -4052,36 +4166,42 @@
     ctx.lineJoin = "round";
 
     [-1, 1].forEach((side) => {
-      const closeX = lerp(38, 2, fold);
+      const closeX = lerp(38, 1.5, fold);
       const wingW = lerp(34, 24, fold);
       const wingH = 30;
 
       ctx.save();
       ctx.scale(side, 1);
 
-      // 5 mosaic leaded feather panes forming each clamped wing half
-      for (let i = 0; i < 5; i++) {
-        const y0 = -wingH * 0.72 + i * 9.5;
-        const y1 = y0 + 10.5;
-        const outerX = closeX + wingW * (0.72 + Math.sin((i / 4) * Math.PI) * 0.34);
+      // 6 softly arched, overlapping stained-glass feather plumes cupping inward
+      for (let i = 0; i < 6; i++) {
+        const frac = i / 5;
+        const yMid = lerp(-wingH * 0.68, wingH * 0.68, frac);
+        const arcOut = closeX + wingW * (0.7 + Math.sin(frac * Math.PI) * 0.34);
+        const col = panes[(i + (side > 0 ? 2 : 0)) % panes.length];
 
-        ctx.fillStyle = panes[(i + (side > 0 ? 2 : 0)) % panes.length];
-        ctx.strokeStyle = "#0f172a"; // bold leaded ink border
-        ctx.lineWidth = 2.0;
+        const pg = ctx.createLinearGradient(closeX, yMid - 4, arcOut, yMid + 4);
+        pg.addColorStop(0, "#f8fafc");
+        pg.addColorStop(0.32, col);
+        pg.addColorStop(1, col);
+
+        ctx.fillStyle = pg;
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.72)";
+        ctx.lineWidth = 1.15;
         ctx.beginPath();
-        ctx.moveTo(closeX, y0 + 1);
-        ctx.quadraticCurveTo(closeX + wingW * 0.55, y0 - 4, outerX, (y0 + y1) * 0.5);
-        ctx.quadraticCurveTo(closeX + wingW * 0.55, y1 + 4, closeX, y1);
+        ctx.moveTo(closeX, yMid - 4.2);
+        ctx.bezierCurveTo(closeX + wingW * 0.45, yMid - 8.5, arcOut * 0.92, yMid - 4.8, arcOut, yMid + 0.5);
+        ctx.bezierCurveTo(arcOut * 0.9, yMid + 5.8, closeX + wingW * 0.45, yMid + 7.5, closeX, yMid + 4.4);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // Internal antique-gold leaded mullion rib
-        ctx.strokeStyle = "rgba(253, 230, 138, 0.7)";
-        ctx.lineWidth = 0.85;
+        // Delicate curved golden rachis rib
+        ctx.strokeStyle = "rgba(253, 230, 138, 0.75)";
+        ctx.lineWidth = 0.75;
         ctx.beginPath();
-        ctx.moveTo(closeX + 2, (y0 + y1) * 0.5);
-        ctx.lineTo(outerX - 3, (y0 + y1) * 0.5);
+        ctx.moveTo(closeX + 2, yMid);
+        ctx.quadraticCurveTo((closeX + arcOut) * 0.52, yMid - 1.5, arcOut - 2.5, yMid + 0.4);
         ctx.stroke();
       }
       ctx.restore();
@@ -4091,7 +4211,7 @@
     if (fold > 0.85 && crackleT > 0) {
       const fade = clamp(1 - crackleT / 4.6, 0.15, 1);
       ctx.strokeStyle = "#a855f7";
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.6;
       ctx.globalAlpha = fade * (0.55 + 0.45 * Math.sin(crackleT * 28));
       for (let b = 0; b < 3; b++) {
         const startY = -14 + b * 12;
@@ -4107,7 +4227,6 @@
 
     ctx.restore();
   }
-
   function drawFusionAftermath(av) {
     if (!Array.isArray(av.fusionAftermath) || !av.fusionAftermath.length) return;
     av.fusionAftermath.forEach((af) => {
@@ -5461,9 +5580,9 @@
   window.saveAvianState = saveAvianState;
   window.restoreAvianState = restoreAvianState;
   window.syncEggButtonsUI = syncEggButtonsUI;
-  window.testFusionFinisher = (mode = "loom") => {
+  window.testFusionFinisher = (mode = null) => {
     const av = ensureAvianState();
-    if (!av || !state) return;
+    if (!av || !state) return null;
     if (!isRoostTreePlanted(av)) av.roostCol = COLS - 1;
     const specs = [
       { type: "silver", name: "Alicanto", targetSpecies: "coyote", floor: 0 },
@@ -5474,20 +5593,61 @@
     specs.forEach((s) => {
       if (!av.birds.some((b) => b.type === s.type)) {
         const a = getFloorAnchor(s.floor);
-        av.birds.push({ ...s, x: a.x, y: a.y, vx: 0, vy: 0, dir: -1, tilt: 0, wingSpread: 0.1, attackCd: 0, phoenixCd: 0, status: "roosting", ascendTimer: 0, wingPhase: 0, glidePhase: 0, trail: [] });
+        av.birds.push({
+          ...s,
+          x: a.x,
+          y: a.y,
+          vx: 0,
+          vy: 0,
+          dir: -1,
+          tilt: 0,
+          wingSpread: 0.1,
+          attackCd: 0,
+          phoenixCd: 0,
+          status: "roosting",
+          ascendTimer: 0,
+          wingPhase: 0,
+          glidePhase: 0,
+          trail: [],
+        });
       }
     });
     if (!state.witchCycle) state.witchCycle = {};
     state.witchCycle.active = true;
     state.witchCycle.timeLeft = 40;
-    state.witchCycle.witch = state.witchCycle.witch || { x: layout.width * 0.48, y: Math.max(52, layout.surfaceHeight * 0.45), hp: 10, maxHp: 10, dir: 1, phase: 0 };
+    if (!state.witchCycle.witch) {
+      state.witchCycle.witch = {
+        x: layout.width * 0.48,
+        y: Math.max(52, layout.surfaceHeight * 0.45),
+        hp: 10,
+        maxHp: 10,
+        dir: 1,
+        phase: 0,
+      };
+    } else {
+      state.witchCycle.witch.hp = Math.max(10, state.witchCycle.witch.hp || 10);
+      state.witchCycle.witch.maxHp = Math.max(10, state.witchCycle.witch.maxHp || 10);
+    }
     if (!Array.isArray(state.witchCycle.ghosts) || !state.witchCycle.ghosts.length) {
       state.witchCycle.ghosts = [{ x: layout.width * 0.5, y: layout.gridTop + 40, path: [], idx: 0 }];
     }
+
+    // Resolve explicit mode ("loom" | "blitz" | "clamp" | "quill" or 0-3) or cycle in exact order when omitted
+    let chosen = normalizeFusionMode(mode);
+    if (!chosen) {
+      const idx = av.lastFusionMode ? (FUSION_FINISHER_MODES.indexOf(av.lastFusionMode) + 1) % FUSION_FINISHER_MODES.length : 0;
+      chosen = FUSION_FINISHER_MODES[idx];
+    }
+
     av.fusion = null;
-    av.forcedFusionMode = mode;
+    av.forcedFusionMode = chosen;
     state.paused = false;
+    state.view = "burrow";
+    // Start fusion immediately so the game's witch loop cannot clear the ghost before updateFusion runs
+    updateFusion(0.016, av);
     if (typeof updateHUD === "function") updateHUD();
+    console.info("[MythicAvians] Triggered fusion finisher:", av.fusion ? av.fusion.mode : chosen);
+    return av.fusion ? av.fusion.mode : chosen;
   };
   window.setSelectedMagicalEgg = (eggType) => {
     const av = ensureAvianState();

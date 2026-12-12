@@ -527,7 +527,7 @@
       if (typeof drawThornGates === "function") drawThornGates();
       if (typeof drawFerret === "function") drawFerret();
       if (typeof drawRoomSynergies === "function") drawRoomSynergies();
-      if (typeof drawFairyBrotherSky === "function") drawFairyBrotherSky();
+      if (!(wc && wc.active) && typeof drawFairyBrotherSky === "function") drawFairyBrotherSky();
       if (typeof drawHalloweenSkyEntities === "function") drawHalloweenSkyEntities();
       if (typeof drawWinterSkyEntities === "function") drawWinterSkyEntities();
       if (typeof drawStarfallSkyEntities === "function") drawStarfallSkyEntities();

@@ -268,6 +268,13 @@
   function startBrotherSky() {
   const bs = ensureCycleState();
   if (!bs || !state) return;
+  const witchBusy =
+    (typeof witchEraBusy === "function" && witchEraBusy()) ||
+    !!(state.witchCycle && (state.witchCycle.active || state.witchCycle.pendingTimer > 0));
+  if (witchBusy) {
+    bs.nextTriggerAt = Math.max(bs.nextTriggerAt || 0, (state.time || 0) + 15);
+    return;
+  }
   if (isNightLockedPhase()) {
     bs.nextTriggerAt = (state.time || 0) + secondsLeftInNight() + 0.1;
     return;
@@ -579,10 +586,64 @@
     const bs = ensureCycleState();
     if (!bs) return;
     dt = Math.min(dt, 0.1);
+    const now = state.time || 0;
+
+    // Dark Witch Sky overrides both Grace Sky & Wrath Sky completely
+    const wc = state.witchCycle;
+    if (wc && wc.active) {
+      const hadActive = bs.active;
+      const wasDeadly = bs.mode === "deadly";
+      const hasResiduals =
+        hadActive ||
+        !!bs.brother ||
+        bs.skyAlpha > 0 ||
+        (bs.snakeRun && bs.snakeRun.phase !== "idle" && bs.snakeRun.phase !== "done") ||
+        (Array.isArray(bs.gifts) && bs.gifts.length > 0) ||
+        (Array.isArray(bs.fx) && bs.fx.length > 0);
+
+      if (hasResiduals) {
+        bs.active = false;
+        bs.timeLeft = 0;
+        bs.skyAlpha = 0;
+        bs.brother = null;
+        bs.snakeRun = newSnakeRun();
+        bs.gifts = [];
+        bs.fx = [];
+        bs.fadingPups = [];
+        if (state.barnOwlCycle && state.barnOwlCycle.activeUnlock) {
+          state.barnOwlCycle.activeUnlock = null;
+        }
+        if (hadActive) {
+          if (typeof toast === "function") {
+            toast(
+              wasDeadly
+                ? "🧙‍♀️ The Witch's darkness overrides and shatters Wrath Sky!"
+                : "🧙‍♀️ The Witch's darkness overrides and shatters Grace Sky!",
+              4500
+            );
+          }
+          if (typeof addPopup === "function") {
+            addPopup(
+              wasDeadly ? "🧙‍♀️ Wrath Sky shattered!" : "🧙‍♀️ Grace Sky shattered!",
+              layout.width * 0.5,
+              64,
+              "#c084fc"
+            );
+          }
+        }
+      }
+      bs.nextTriggerAt = Math.max(bs.nextTriggerAt || 0, now + 90);
+      return;
+    }
+
+    // Hold off new starts during the 10s Witch arrival warning
+    if (wc && wc.pendingTimer > 0 && !bs.active) {
+      bs.nextTriggerAt = Math.max(bs.nextTriggerAt || 0, now + 15);
+    }
+
     bs.clock += dt;
     bs.skyAlpha = clamp(bs.skyAlpha + (bs.active ? dt * 0.6 : -dt * 0.6), 0, 1);
 
-    const now = state.time || 0;
     if (!bs.active && !bs.brother && now >= bs.nextTriggerAt) {
       bs.nextTriggerAt = now + BROTHER_INTERVAL;
       startBrotherSky();
@@ -1633,6 +1694,7 @@
 
   function drawFairyBrotherSky() {
     if (!state || state.view !== "burrow") return;
+    if (state.witchCycle && state.witchCycle.active) return;
     const bs = state.brotherSky;
     if (!bs) return;
     drawSkyOverlay(bs);
@@ -1650,6 +1712,7 @@
     (e) => {
       if (!state || !state.running || state.paused || state.view !== "burrow") return;
       if (typeof canvas === "undefined" || e.target !== canvas) return;
+      if (state.witchCycle && state.witchCycle.active) return;
       const bs = state.brotherSky;
       if (!bs || !Array.isArray(bs.gifts) || bs.gifts.length === 0) return;
 

@@ -2518,12 +2518,47 @@ function updateWitchCycle(dt) {
   }
   const wc = state.witchCycle;
   if (!wc.fx) wc.fx = [];
+
+  const suppressBrotherSkyForWitch = (shatterActive) => {
+    const bs = state.brotherSky;
+    if (!bs) return;
+    const now = state.time || 0;
+    if (shatterActive && bs.active) {
+      const wasWrath = bs.mode === "deadly" || !!state.fairyStatue;
+      bs.active = false;
+      bs.timeLeft = 0;
+      bs.skyAlpha = 0;
+      bs.brother = null;
+      if (Array.isArray(bs.snakes)) bs.snakes = [];
+      if (Array.isArray(bs.bolts)) bs.bolts = [];
+      if (Array.isArray(bs.beams)) bs.beams = [];
+      if (Array.isArray(bs.blessings)) bs.blessings = [];
+      if (Array.isArray(bs.fx)) bs.fx = [];
+      if (Array.isArray(bs.particles)) bs.particles = [];
+      bs.nextTriggerAt = Math.max(bs.nextTriggerAt || 0, now + 90);
+      toast(
+        wasWrath
+          ? "🧙‍♀️ The Witch's darkness overrides and shatters Wrath Sky!"
+          : "🧙‍♀️ The Witch's darkness overrides and shatters Grace Sky!",
+        4500,
+      );
+      addPopup(
+        wasWrath ? "🧙‍♀️ Wrath Sky shattered!" : "🧙‍♀️ Grace Sky shattered!",
+        layout.width * 0.5,
+        64,
+        "#c084fc",
+      );
+    } else if (!bs.active) {
+      bs.nextTriggerAt = Math.max(bs.nextTriggerAt || 0, now + 15);
+    }
+  };
   const targetFade = wc.active ? 1 : 0;
   wc.skyFade =
     (wc.skyFade || 0) +
     (targetFade - (wc.skyFade || 0)) * Math.min(1, dt * 1.6);
 
   if (wc.pendingTimer > 0 && !wc.active) {
+    suppressBrotherSkyForWitch(false);
     // Hold countdown while Night is active so Night finishes its full duration first
     if (!isNightLockedPhase()) {
       wc.pendingTimer = Math.max(0, wc.pendingTimer - dt);
@@ -2568,6 +2603,7 @@ function updateWitchCycle(dt) {
     if (wc.pendingTimer <= 0 && !isNightLockedPhase()) {
       wc.active = true;
       wc.timeLeft = WITCH_SKY_DURATION;
+      suppressBrotherSkyForWitch(true);
       wc.lockTarget = null;
       wc.wardBlockedObjs = [];
       wc.summonDone = false;
@@ -2643,6 +2679,7 @@ function updateWitchCycle(dt) {
     return;
   }
 
+  suppressBrotherSkyForWitch(true);
   const w = wc.witch;
   const wdt = dt * WITCH_ANIM_SPEED;
   w.phase += wdt * 2.6;
