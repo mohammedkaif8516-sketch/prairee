@@ -733,8 +733,8 @@
         ctx.restore();
       }
       const isMobile = window.innerWidth <= 640 || (typeof isTouchDevice === 'function' && isTouchDevice());
-      const popSize = isMobile ? 7.2 : 12;
-      const maxW = isMobile ? Math.max(90, layout.width * 0.46) : layout.width * 0.75;
+      const popSize = isMobile ? 6.5 : 12;
+      const maxW = isMobile ? Math.max(72, layout.width * 0.36) : layout.width * 0.75;
 
       state.popups.forEach(pop => {
         ctx.save();
