@@ -96,6 +96,8 @@
         hatchBeams: [],
         strikeFlashes: [],
         strikeAnimations: [],
+        fusionAftermath: [],
+        lastFusionMode: null,
       };
     }
     const av = state.avianSystem;
@@ -105,6 +107,7 @@
     if (!Array.isArray(av.hatchBeams)) av.hatchBeams = [];
     if (!Array.isArray(av.strikeFlashes)) av.strikeFlashes = [];
     if (!Array.isArray(av.strikeAnimations)) av.strikeAnimations = [];
+    if (!Array.isArray(av.fusionAftermath)) av.fusionAftermath = [];
     if (typeof av.hitStopTimer !== "number") av.hitStopTimer = 0;
     if (!av.selectedEggType) av.selectedEggType = "silver";
     return av;
@@ -620,7 +623,20 @@
     if (typeof updateHUD === "function") updateHUD();
   }
 
-  function finishWitchSkyByFusion() {
+  const FUSION_FINISHER_MODES = ["loom", "blitz", "clamp", "quill"];
+
+  function pickFusionFinisherMode(av, forcedMode = null) {
+    if (forcedMode && FUSION_FINISHER_MODES.includes(forcedMode)) {
+      av.lastFusionMode = forcedMode;
+      return forcedMode;
+    }
+    const pool = FUSION_FINISHER_MODES.filter((m) => m !== av.lastFusionMode);
+    const pick = pool[Math.floor(Math.random() * pool.length)] || "loom";
+    av.lastFusionMode = pick;
+    return pick;
+  }
+
+  function finishWitchSkyByFusion(finisherMode = "loom") {
     const wc = state && state.witchCycle;
     if (!wc || !wc.active) return;
     const av = ensureAvianState();
@@ -632,34 +648,115 @@
       av.strikeFlashes.push({
         x: wx,
         y: wy,
-        color: "#fde047",
-        accent: "#67e8f9",
+        color: "#eab308",
+        accent: "#38bdf8",
         timer: 0,
-        dur: 1.0,
+        dur: 0.95,
         big: true,
       });
-      for (let i = 0; i < 36; i++) {
-        const a = (i / 36) * Math.PI * 2;
-        const spd = 50 + Math.random() * 85;
-        const cols = ["#f8fafc", "#fef08a", "#67e8f9", "#fb923c"];
+
+      const burstCols = ["#cbd5e1", "#fde68a", "#2dd4bf", "#dc2626"];
+      for (let i = 0; i < 28; i++) {
+        const a = (i / 28) * Math.PI * 2;
+        const spd = 42 + Math.random() * 72;
         pushMote(
           av,
           wx,
           wy,
           Math.cos(a) * spd,
           Math.sin(a) * spd,
-          cols[i % cols.length],
-          2.8 + Math.random() * 2.2,
-          1.2 + Math.random() * 0.5,
+          burstCols[i % burstCols.length],
+          2.5 + Math.random() * 1.8,
+          1.15 + Math.random() * 0.45,
           "feather"
         );
       }
+
+      // Finisher-specific lingering aftermath props
+      if (finisherMode === "clamp") {
+        // Empty pointed Witch hat fluttering down to the prairie grass
+        av.fusionAftermath.push({
+          kind: "hat",
+          x: wx,
+          y: wy - 8,
+          t: 0,
+          dur: 4.8,
+          groundY: layout.surfaceHeight - 5,
+          seed: Math.random() * 6,
+        });
+      } else if (finisherMode === "blitz") {
+        // Dark purple sky veil splitting open like parting curtains
+        av.fusionAftermath.push({
+          kind: "curtain",
+          x: wx,
+          y: wy,
+          t: 0,
+          dur: 1.85,
+        });
+      } else if (finisherMode === "loom") {
+        // Snapped broomstick halves & unravelling dark cloak ash
+        [-1, 1].forEach((side) => {
+          av.fusionAftermath.push({
+            kind: "broomHalf",
+            x: wx + side * 6,
+            y: wy + 6,
+            vx: side * (46 + Math.random() * 18),
+            vy: -26 - Math.random() * 14,
+            rot: side * 0.3,
+            vrot: side * 6.5,
+            isBrush: side > 0,
+            t: 0,
+            dur: 2.2,
+          });
+        });
+        for (let i = 0; i < 6; i++) {
+          av.fusionAftermath.push({
+            kind: "cloakRibbon",
+            x: wx + (Math.random() - 0.5) * 18,
+            y: wy + (Math.random() - 0.5) * 14,
+            vx: (Math.random() - 0.5) * 34,
+            vy: 14 + Math.random() * 14,
+            phase: Math.random() * 6,
+            t: 0,
+            dur: 2.4,
+          });
+        }
+      } else if (finisherMode === "quill") {
+        // Shattered wand halves & 4 settling elemental judgement quills
+        [-1, 1].forEach((side) => {
+          av.fusionAftermath.push({
+            kind: "wandShard",
+            x: wx + side * 4,
+            y: wy,
+            vx: side * 52,
+            vy: -32,
+            rot: side * 0.4,
+            vrot: side * 8.2,
+            t: 0,
+            dur: 1.9,
+          });
+        });
+        burstCols.forEach((col, idx) => {
+          av.fusionAftermath.push({
+            kind: "settlingQuill",
+            x: wx + (idx - 1.5) * 18,
+            y: wy - 6,
+            vy: 15 + idx * 2,
+            col,
+            seed: idx * 1.7,
+            t: 0,
+            dur: 3.1,
+          });
+        });
+      }
+
       av.birds.forEach((b, idx) => {
         const ang = (idx * Math.PI) / 2;
         b.x = wx + Math.cos(ang) * 18;
         b.y = wy + Math.sin(ang) * 14;
         b.status = "roosting";
         b.hitAnim = null;
+        b.relocateFlight = null;
         b.trail = [];
         b.fusionZ = 0;
       });
@@ -678,19 +775,36 @@
     wc.warned10s = false;
     wc.witchEndAt = state.time || 0;
 
+    const labels = {
+      loom: {
+        pop: "🧵 Loom of Four Winds unravelled the Witch!",
+        toast: "🧵 The Simurgh Sovereign wove the Loom of Four Winds, snapped the Witch's broomstick, and unravelled her sky!",
+      },
+      blitz: {
+        pop: "⚔️ Elemental Blitz parted the Witch Sky!",
+        toast: "⚔️ Four elemental passes shattered the Witch's broomstick, froze her curse, and split the dark sky open!",
+      },
+      clamp: {
+        pop: "🪽 Stained-Glass Wing Clamp sealed the Witch!",
+        toast: "🪽 The Sovereign clamped its leaded wings around the Witch—turning her to dust while her empty hat drifted down!",
+      },
+      quill: {
+        pop: "🪶 Quill-Rain Judgement shattered her wand!",
+        toast: "🪶 Sixteen elemental quills pinned the Witch in a judgement circle and shattered her curse!",
+      },
+    };
+    const msg = labels[finisherMode] || labels.loom;
+
     if (state.stats) state.stats.witchKills = (state.stats.witchKills || 0) + 1;
     if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
     if (typeof spawnParticles === "function") {
-      spawnParticles(wx, wy, ["#fde047", "#67e8f9", "#fb923c", "#ffffff"], 44, 1.35);
+      spawnParticles(wx, wy, ["#cbd5e1", "#fde68a", "#2dd4bf", "#dc2626"], 36, 1.25);
     }
     if (typeof addPopup === "function") {
-      addPopup("✨ Colossal Mythic Bird Vanquished the Witch!", wx, wy - 18, "#fde047");
+      addPopup(msg.pop, wx, Math.max(24, wy - 18), "#fde68a");
     }
     if (typeof toast === "function") {
-      toast(
-        "✨ All 4 Mythical Birds fused into one colossal bird, spiraled around the Witch for 12s, and ended her sky!",
-        5200
-      );
+      toast(msg.toast, 5200);
     }
     if (typeof updateHUD === "function") updateHUD();
   }
@@ -740,8 +854,7 @@
       wc.active &&
       wc.witch &&
       wc.witch.hp > 0 &&
-      Array.isArray(wc.ghosts) &&
-      wc.ghosts.length >= 1
+      (av.fusion || (Array.isArray(wc.ghosts) && wc.ghosts.length >= 1))
     );
 
     if (!witchReadyForFusion || !isRoostTreePlanted(av) || !hasAllFourBirds()) {
@@ -753,12 +866,16 @@
     const wy = wc.witch.y;
 
     if (!av.fusion) {
+      const mode = pickFusionFinisherMode(av, av.forcedFusionMode || null);
+      av.forcedFusionMode = null;
+      const modeDur = mode === "blitz" || mode === "quill" ? 9.4 : 9.2;
       av.fusion = {
         active: true,
+        mode,
         phase: "approach",
         timer: 0,
         mergeDur: FUSION_MERGE_SEC,
-        wrapDur: FUSION_WRAP_SEC,
+        wrapDur: modeDur,
         wrapAngle: 0,
         mergeCx: wx,
         mergeCy: Math.max(36, wy - 28),
@@ -769,8 +886,15 @@
           tilt: 0,
           wingPhase: 0,
           z: 1,
+          heraldicSpread: 0,
+          clampFold: 0,
+          activeElement: null,
           trail: [],
         },
+        loom: { cords: [], broomSnapped: false, snapDone: false, diveStarted: false },
+        blitz: { passIdx: -1, broomKnocked: null, freezeAlpha: 0, auraStripped: false, slashFx: [] },
+        clamp: { cracklePhase: 0, burstDone: false },
+        quill: { quills: [], spawned: 0, locked: false, converged: false },
       };
       av.birds.forEach((b) => {
         b.trail = [];
@@ -780,8 +904,14 @@
         b.statueBlessing = null;
       });
       if (state.fairyStatue) state.fairyStatue.caladriusChanneling = false;
+      const modeTitle = {
+        loom: "🧵 Loom of Four Winds",
+        blitz: "⚔️ Four-Pass Elemental Blitz",
+        clamp: "🪽 Stained-Glass Wing Clamp",
+        quill: "🪶 Quill-Rain Judgement",
+      }[mode];
       if (typeof toast === "function") {
-        toast("✨ All 4 Mythical Birds are converging to fuse into one colossal bird!", 4000);
+        toast(`✨ All 4 Mythical Birds are fusing for ${modeTitle}!`, 4000);
       }
     }
 
@@ -821,7 +951,10 @@
         fus.timer = 0;
         fus.wrapAngle = 0;
       }
-    } else if (fus.phase === "merging") {
+      return;
+    }
+
+    if (fus.phase === "merging") {
       fus.timer += dt;
       const p = clamp(fus.timer / fus.mergeDur, 0, 1);
       const easeIn = p * p;
@@ -843,18 +976,18 @@
         b.wingPhase += dt * (12 + p * 10);
         recordBirdTrail(b, 20);
 
-        if (Math.random() < dt * (8 + p * 16)) {
+        if (Math.random() < dt * (7 + p * 12)) {
           const spec = EGG_SPECS[b.type] || EGG_SPECS.silver;
           pushMote(
             av,
             b.x,
             b.y,
-            (fus.mergeCx - b.x) * 2.2,
-            (fus.mergeCy - b.y) * 2.2,
-            spec.glow,
-            1.8 + p * 1.4,
-            0.45,
-            "spark"
+            (fus.mergeCx - b.x) * 2.1,
+            (fus.mergeCy - b.y) * 2.1,
+            spec.accent,
+            1.7 + p * 1.1,
+            0.42,
+            "feather"
           );
         }
       });
@@ -864,74 +997,362 @@
       fus.sovereign.wingPhase += dt * 11;
 
       if (fus.timer >= fus.mergeDur) {
-        fus.phase = "wrapping";
+        fus.phase = "finisher";
         fus.timer = 0;
         fus.wrapAngle = 0;
         fus.sovereign.trail = [];
+        fus.sovereign.heraldicSpread = 0;
+        fus.sovereign.clampFold = 0;
         av.strikeFlashes.push({
           x: fus.mergeCx,
           y: fus.mergeCy,
-          color: "#fde047",
-          accent: "#67e8f9",
+          color: "#eab308",
+          accent: "#38bdf8",
           timer: 0,
-          dur: 0.65,
+          dur: 0.6,
           big: true,
         });
         if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
         if (typeof spawnParticles === "function") {
-          spawnParticles(fus.mergeCx, fus.mergeCy, ["#ffffff", "#fde047", "#67e8f9", "#f97316"], 30, 1.1);
+          spawnParticles(fus.mergeCx, fus.mergeCy, ["#cbd5e1", "#fde68a", "#2dd4bf", "#dc2626"], 26, 1.0);
         }
       }
-    } else if (fus.phase === "wrapping") {
-      fus.timer += dt;
-      const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
-      const coilTighten = 1 - prog * 0.24;
-      const angularSpd = 2.15 + prog * 1.45;
-      fus.wrapAngle += dt * angularSpd;
+      return;
+    }
 
-      const sov = fus.sovereign;
-      const rx = (42 + Math.sin(fus.timer * 2.4) * 3.5) * coilTighten;
-      const ry = (34 + Math.cos(fus.timer * 2.1) * 3.0) * coilTighten;
+    // ---- FINISHER CHOREOGRAPHIES (loom | blitz | clamp | quill) ----
+    fus.timer += dt;
+    const t = fus.timer;
+    const dur = fus.wrapDur;
+    const sov = fus.sovereign;
+    const prevX = sov.x;
+    const prevY = sov.y;
 
-      const nx = wx + Math.cos(fus.wrapAngle) * rx;
-      const ny = wy + Math.sin(fus.wrapAngle) * ry;
+    if (fus.mode === "loom") {
+      // 🧵 LOOM OF FOUR WINDS: 4 corner darts pulling 4 coloured cords -> cinch -> centre dive
+      const loom = fus.loom;
+      const cinch = t > 5.6 ? clamp((t - 5.6) / 2.2, 0, 1) : 0;
+      const rx = lerp(56, 26, cinch);
+      const ry = lerp(30, 18, cinch);
+      const corners = [
+        { x: wx - rx, y: wy - ry }, // 0: TL
+        { x: wx + rx, y: wy + ry }, // 1: BR
+        { x: wx + rx, y: wy - ry }, // 2: TR
+        { x: wx - rx, y: wy + ry }, // 3: BL
+      ];
+      const cordDefs = [
+        { from: 0, to: 1, col: "#cbd5e1", accent: "#d97706" }, // Silver (Alicanto)
+        { from: 1, to: 2, col: "#fde68a", accent: "#b45309" }, // Ivory-Gold (Caladrius)
+        { from: 2, to: 3, col: "#2dd4bf", accent: "#0284c7" }, // Turquoise (Huma)
+        { from: 3, to: 0, col: "#dc2626", accent: "#f59e0b" }, // Crimson (Zhar-ptitsa)
+      ];
 
-      const tx = -Math.sin(fus.wrapAngle) * rx;
-      const ty = Math.cos(fus.wrapAngle) * ry;
-      sov.dir = tx >= 0 ? 1 : -1;
-      sov.tilt = damp(
-        sov.tilt || 0,
-        clamp(Math.atan2(ty, Math.abs(tx) + 0.001) * 0.55, -0.55, 0.55),
-        11,
-        dt
+      sov.heraldicSpread = damp(sov.heraldicSpread, 0, 8, dt);
+      sov.clampFold = 0;
+
+      if (t < 5.6) {
+        const segIdx = Math.min(3, Math.floor(t / 1.4));
+        const segU = (t - segIdx * 1.4) / 1.4;
+        const ease = segU * segU * (3 - 2 * segU);
+        const cd = cordDefs[segIdx];
+        const pA = corners[cd.from];
+        const pB = corners[cd.to];
+        sov.x = lerp(pA.x, pB.x, ease);
+        sov.y = lerp(pA.y, pB.y, ease) - Math.sin(segU * Math.PI) * 14;
+        sov.activeElement = ["silver", "gold", "diamond", "mythic"][segIdx];
+        sov.wingPhase += dt * 13.5;
+
+        while (loom.cords.length <= segIdx) {
+          loom.cords.push({ ...cordDefs[loom.cords.length], prog: 0 });
+        }
+        loom.cords[segIdx].prog = ease;
+        for (let k = 0; k < segIdx; k++) loom.cords[k].prog = 1;
+
+        if (segIdx >= 2 && !loom.snapDone && segU > 0.65) {
+          loom.snapDone = true;
+          loom.broomSnapped = true;
+          if (typeof sfx !== "undefined" && (sfx.playZharFlare || sfx.playPop)) {
+            (sfx.playZharFlare || sfx.playPop)();
+          }
+          if (typeof spawnParticles === "function") {
+            spawnParticles(wx, wy + 8, ["#78350f", "#b45309", "#fde68a"], 14, 0.75);
+          }
+          if (typeof addPopup === "function") {
+            addPopup("💥 Broomstick snapped!", wx, wy - 20, "#fde68a");
+          }
+        }
+      } else if (t < 7.8) {
+        // Cinch cage tightly while bird hovers poised at the upper apex
+        loom.cords.forEach((c) => (c.prog = 1));
+        const hoverX = wx + Math.sin(t * 4) * 10;
+        const hoverY = Math.max(22, wy - 44);
+        sov.x = damp(sov.x, hoverX, 7, dt);
+        sov.y = damp(sov.y, hoverY, 7, dt);
+        sov.heraldicSpread = damp(sov.heraldicSpread, 0.55, 5, dt);
+        sov.wingPhase += dt * 11;
+      } else {
+        // Final centre dive straight through the Witch
+        const diveU = clamp((t - 7.8) / (dur - 7.8), 0, 1);
+        const diveEase = diveU * diveU;
+        if (!loom.diveStarted) {
+          loom.diveStarted = true;
+          loom.diveStartX = sov.x;
+          loom.diveStartY = sov.y;
+          if (typeof sfx !== "undefined" && (sfx.playZharFlare || sfx.playMilestone)) {
+            (sfx.playZharFlare || sfx.playMilestone)();
+          }
+        }
+        sov.x = lerp(loom.diveStartX, wx + 22, diveEase);
+        sov.y = lerp(loom.diveStartY, wy + 12, diveEase);
+        sov.heraldicSpread = damp(sov.heraldicSpread, 0, 12, dt);
+        sov.wingPhase += dt * 16;
+      }
+      sov.z = 1;
+    } else if (fus.mode === "blitz") {
+      // ⚔️ FOUR-PASS ELEMENTAL BLITZ: Alicanto -> Caladrius -> Huma -> Zhar-ptitsa vertical dive
+      const bl = fus.blitz;
+      bl.slashFx = bl.slashFx.filter((s) => {
+        s.t += dt;
+        return s.t < s.dur;
+      });
+      if (bl.broomKnocked) {
+        bl.broomKnocked.x += bl.broomKnocked.vx * dt;
+        bl.broomKnocked.y += bl.broomKnocked.vy * dt;
+        bl.broomKnocked.vy += 65 * dt;
+        bl.broomKnocked.rot += bl.broomKnocked.vrot * dt;
+      }
+
+      if (t < 2.2) {
+        // Pass 1: Alicanto silver-copper slash knocks away broomstick
+        const u = t / 2.2;
+        const ease = u * u * (3 - 2 * u);
+        sov.activeElement = "silver";
+        sov.x = lerp(wx - 125, wx + 120, ease);
+        sov.y = lerp(wy - 22, wy + 16, ease) - Math.sin(u * Math.PI) * 12;
+        sov.wingPhase += dt * 15;
+        if (bl.passIdx < 0 && u >= 0.48) {
+          bl.passIdx = 0;
+          bl.broomKnocked = { x: wx + 4, y: wy + 8, vx: 95, vy: -38, rot: 0, vrot: 9 };
+          bl.slashFx.push({ kind: "silver", x: wx, y: wy, t: 0, dur: 0.7 });
+          if (typeof sfx !== "undefined" && (sfx.playStarShard || sfx.playBuild)) (sfx.playStarShard || sfx.playBuild)();
+          if (typeof addPopup === "function") addPopup("🥈 Alicanto Slash! Broom knocked away!", wx, wy - 22, "#e2e8f0");
+        }
+      } else if (t < 4.4) {
+        // Pass 2: Caladrius ivory-gold lunar ring freezes her in place
+        const u = (t - 2.2) / 2.2;
+        const ease = u * u * (3 - 2 * u);
+        sov.activeElement = "gold";
+        sov.x = lerp(wx + 120, wx - 115, ease);
+        sov.y = lerp(wy - 28, wy - 6, ease) - Math.sin(u * Math.PI) * 20;
+        sov.wingPhase += dt * 13;
+        if (bl.passIdx < 1 && u >= 0.48) {
+          bl.passIdx = 1;
+          bl.freezeAlpha = 1;
+          bl.slashFx.push({ kind: "gold", x: wx, y: wy, t: 0, dur: 0.9 });
+          if (typeof sfx !== "undefined" && (sfx.playMercyFeather || sfx.playPop)) (sfx.playMercyFeather || sfx.playPop)();
+          if (typeof addPopup === "function") addPopup("🥇 Caladrius Lunar Ring!", wx, wy - 24, "#fef3c7");
+        }
+      } else if (t < 6.8) {
+        // Pass 3: Huma turquoise ribbon whip strips her dark aura
+        const u = (t - 4.4) / 2.4;
+        const ease = u * u * (3 - 2 * u);
+        sov.activeElement = "diamond";
+        sov.x = lerp(wx - 115, wx + 95, ease);
+        sov.y = wy + Math.sin(u * Math.PI * 2) * 26;
+        sov.wingPhase += dt * 14;
+        if (bl.passIdx < 2 && u >= 0.48) {
+          bl.passIdx = 2;
+          bl.auraStripped = true;
+          bl.slashFx.push({ kind: "diamond", x: wx, y: wy, t: 0, dur: 0.95 });
+          if (typeof sfx !== "undefined" && (sfx.playRoyalWard || sfx.playPop)) (sfx.playRoyalWard || sfx.playPop)();
+          if (typeof addPopup === "function") addPopup("💎 Huma Ribbon Whip! Curse stripped!", wx, wy - 24, "#5eead4");
+        }
+      } else {
+        // Pass 4: Zhar-ptitsa climbs above & plunges straight down from the top edge
+        const u = clamp((t - 6.8) / (dur - 6.8), 0, 1);
+        sov.activeElement = "mythic";
+        if (u < 0.42) {
+          const climbU = u / 0.42;
+          const ease = 1 - Math.pow(1 - climbU, 2.5);
+          sov.x = damp(sov.x, wx, 9, dt);
+          sov.y = lerp(sov.y, 16, ease);
+          sov.heraldicSpread = damp(sov.heraldicSpread, 0.85, 7, dt);
+          sov.wingPhase += dt * 11;
+        } else if (u < 0.56) {
+          // Crisp telegraph hover at apex
+          sov.x = damp(sov.x, wx, 12, dt);
+          sov.y = damp(sov.y, 16, 12, dt);
+          sov.heraldicSpread = 1;
+          sov.wingPhase += dt * 14;
+        } else {
+          // Vertical plunge straight through the Witch
+          const diveU = (u - 0.56) / 0.44;
+          const diveEase = diveU * diveU;
+          if (bl.passIdx < 3) {
+            bl.passIdx = 3;
+            if (typeof sfx !== "undefined" && (sfx.playZharFlare || sfx.playMilestone)) (sfx.playZharFlare || sfx.playMilestone)();
+          }
+          sov.x = wx;
+          sov.y = lerp(16, wy + 24, diveEase);
+          sov.heraldicSpread = damp(sov.heraldicSpread, 0, 14, dt);
+          sov.wingPhase += dt * 18;
+        }
+      }
+      sov.z = 1;
+    } else if (fus.mode === "clamp") {
+      // 🪽 STAINED-GLASS WING CLAMP: climb & flare -> swoop & wrap leaded wing cocoon -> crackle -> snap wide
+      const cl = fus.clamp;
+      if (t < 1.8) {
+        const u = t / 1.8;
+        const ease = 1 - Math.pow(1 - u, 2.2);
+        sov.x = damp(sov.x, wx, 6, dt);
+        sov.y = lerp(fus.mergeCy, Math.max(22, wy - 44), ease);
+        sov.heraldicSpread = damp(sov.heraldicSpread, 1.0, 5.5, dt);
+        sov.clampFold = 0;
+        sov.wingPhase += dt * 8.5;
+      } else if (t < 3.2) {
+        const u = (t - 1.8) / 1.4;
+        const ease = u * u * (3 - 2 * u);
+        sov.x = damp(sov.x, wx, 10, dt);
+        sov.y = lerp(Math.max(22, wy - 44), wy - 4, ease);
+        sov.heraldicSpread = lerp(1.0, 0.2, ease);
+        sov.clampFold = ease;
+        sov.wingPhase += dt * 10;
+      } else if (t < 7.6) {
+        // Sealed living feather cocoon holding back purple witch lightning
+        cl.cracklePhase += dt;
+        const tremble = Math.sin(t * 36) * (1.8 * (1 - (t - 3.2) / 5.5));
+        sov.x = wx + tremble;
+        sov.y = wy - 4 + Math.cos(t * 29) * 1.0;
+        sov.heraldicSpread = 0;
+        sov.clampFold = 1;
+        sov.wingPhase += dt * 3.5;
+      } else {
+        // Snap both wings wide open
+        const u = clamp((t - 7.6) / (dur - 7.6), 0, 1);
+        const ease = 1 - Math.pow(1 - u, 3);
+        if (!cl.burstDone) {
+          cl.burstDone = true;
+          if (typeof sfx !== "undefined" && (sfx.playRoyalWard || sfx.playMilestone)) (sfx.playRoyalWard || sfx.playMilestone)();
+          if (typeof spawnParticles === "function") {
+            spawnParticles(wx, wy, ["#fde68a", "#38bdf8", "#cbd5e1", "#dc2626"], 28, 1.1);
+          }
+        }
+        sov.x = wx;
+        sov.y = wy - 4 - ease * 16;
+        sov.clampFold = 1 - ease;
+        sov.heraldicSpread = ease;
+        sov.wingPhase += dt * 12;
+      }
+      sov.z = 1;
+    } else {
+      // 🪶 QUILL-RAIN JUDGEMENT: heraldic upper hover -> rain 16 sculpted quills into rotating circle -> converge
+      const ql = fus.quill;
+      const apexX = clamp(wx, 95, layout.width - 95);
+      const apexY = Math.max(24, Math.min(44, wy - 44));
+      const quillCols = [
+        { fill: "#e2e8f0", stroke: "#334155", shaft: "#f8fafc", tip: "#d97706" },
+        { fill: "#fffbeb", stroke: "#92400e", shaft: "#d97706", tip: "#f59e0b" },
+        { fill: "#2dd4bf", stroke: "#134e4a", shaft: "#fde68a", tip: "#0284c7" },
+        { fill: "#ea580c", stroke: "#7f1d1d", shaft: "#fde047", tip: "#dc2626" },
+      ];
+
+      sov.clampFold = 0;
+      sov.x = damp(sov.x, apexX + Math.sin(t * 1.4) * 8, 5, dt);
+      sov.y = damp(sov.y, apexY + Math.cos(t * 2.2) * 2.5, 5, dt);
+      sov.heraldicSpread = damp(sov.heraldicSpread, 1.0, 4.5, dt);
+      sov.wingPhase += dt * 6.2;
+
+      if (t >= 1.5 && ql.spawned < 16) {
+        const targetSpawned = Math.min(16, Math.floor((t - 1.5) / 0.28) + 1);
+        while (ql.spawned < targetSpawned) {
+          const idx = ql.spawned++;
+          const slotAngle = (idx / 16) * Math.PI * 2;
+          const side = idx % 2 === 0 ? -1 : 1;
+          ql.quills.push({
+            idx,
+            slotAngle,
+            palette: quillCols[idx % 4],
+            sx: sov.x + side * (22 + (idx % 4) * 6),
+            sy: sov.y + 4,
+            x: sov.x,
+            y: sov.y,
+            rot: 0,
+            age: 0,
+            flightDur: 0.72,
+          });
+        }
+      }
+
+      const ringSpin = t * (t > 6.6 ? 2.4 : 1.15);
+      const convergeU = t > 8.0 ? clamp((t - 8.0) / (dur - 8.0), 0, 1) : 0;
+      const ringR = lerp(38, 3, convergeU * convergeU);
+
+      if (t > 8.0 && !ql.converged) {
+        ql.converged = true;
+        if (typeof sfx !== "undefined" && (sfx.playCrownDiamond || sfx.playStarShard)) {
+          (sfx.playCrownDiamond || sfx.playStarShard)();
+        }
+      }
+
+      ql.quills.forEach((q) => {
+        q.age += dt;
+        const a = q.slotAngle + ringSpin;
+        const tx = wx + Math.cos(a) * ringR;
+        const ty = wy + Math.sin(a) * (ringR * 0.72);
+        if (q.age < q.flightDur) {
+          const u = q.age / q.flightDur;
+          const ease = u * u * (3 - 2 * u);
+          const ctrlX = (q.sx + tx) * 0.5 + (q.idx % 2 === 0 ? -28 : 28);
+          const ctrlY = Math.min(q.sy, ty) - 18;
+          const iu = 1 - ease;
+          const nx = iu * iu * q.sx + 2 * iu * ease * ctrlX + ease * ease * tx;
+          const ny = iu * iu * q.sy + 2 * iu * ease * ctrlY + ease * ease * ty;
+          q.rot = Math.atan2(ny - q.y, nx - q.x);
+          q.x = nx;
+          q.y = ny;
+        } else {
+          q.x = tx;
+          q.y = ty;
+          // Point inward toward the Witch at the centre of the circle
+          q.rot = Math.atan2(wy - q.y, wx - q.x);
+        }
+      });
+      sov.z = 1;
+    }
+
+    // Update facing & banking tilt cleanly
+    const dxMove = sov.x - prevX;
+    const dyMove = sov.y - prevY;
+    if (sov.heraldicSpread < 0.5 && sov.clampFold < 0.3 && Math.abs(dxMove) > 0.35) {
+      sov.dir = dxMove >= 0 ? 1 : -1;
+      sov.tilt = damp(sov.tilt || 0, clamp(dyMove / Math.max(1, Math.abs(dxMove) + 8) * 0.45, -0.45, 0.45), 9, dt);
+    } else {
+      sov.tilt = damp(sov.tilt || 0, 0, 8, dt);
+    }
+
+    sov.trail.push({ x: sov.x, y: sov.y, z: sov.z, elem: sov.activeElement });
+    if (sov.trail.length > 34) sov.trail.shift();
+
+    if (Math.random() < dt * 5) {
+      const cols = ["#cbd5e1", "#fde68a", "#2dd4bf", "#ea580c"];
+      pushMote(
+        av,
+        sov.x + (Math.random() - 0.5) * 16,
+        sov.y + (Math.random() - 0.5) * 10,
+        (Math.random() - 0.5) * 16,
+        (Math.random() - 0.5) * 14,
+        cols[Math.floor(Math.random() * cols.length)],
+        1.6 + Math.random() * 0.8,
+        0.55,
+        "feather"
       );
-      sov.x = nx;
-      sov.y = ny;
-      sov.z = Math.sin(fus.wrapAngle);
-      sov.wingPhase += dt * (11 + prog * 4);
+    }
 
-      sov.trail.push({ x: sov.x, y: sov.y, z: sov.z });
-      if (sov.trail.length > 44) sov.trail.shift();
-
-      if (Math.random() < dt * 6) {
-        const cols = ["#fef08a", "#67e8f9", "#fb923c", "#fde68a"];
-        pushMote(
-          av,
-          sov.x + (Math.random() - 0.5) * 16,
-          sov.y + (Math.random() - 0.5) * 12,
-          (Math.random() - 0.5) * 18,
-          (Math.random() - 0.5) * 18,
-          cols[Math.floor(Math.random() * cols.length)],
-          1.6 + Math.random() * 0.9,
-          0.55,
-          "spark"
-        );
-      }
-
-      if (fus.timer >= fus.wrapDur) {
-        av.fusion = null;
-        finishWitchSkyByFusion();
-      }
+    if (fus.timer >= dur) {
+      const finishedMode = fus.mode;
+      av.fusion = null;
+      finishWitchSkyByFusion(finishedMode);
     }
   }
 
@@ -1555,6 +1976,29 @@
       if (anim.timer >= anim.dur) {
         av.strikeAnimations.splice(i, 1);
       }
+    }
+
+    for (let i = av.fusionAftermath.length - 1; i >= 0; i--) {
+      const af = av.fusionAftermath[i];
+      af.t += dt;
+      if (af.kind === "hat") {
+        if (af.y < af.groundY) {
+          af.y = Math.min(af.groundY, af.y + dt * 36);
+          af.x += Math.sin(af.t * 3.4 + af.seed) * 28 * dt;
+        }
+      } else if (af.kind === "broomHalf" || af.kind === "wandShard") {
+        af.x += af.vx * dt;
+        af.y += af.vy * dt;
+        af.vy += 88 * dt;
+        af.rot += af.vrot * dt;
+      } else if (af.kind === "cloakRibbon") {
+        af.x += (af.vx + Math.sin(af.t * 5 + af.phase) * 14) * dt;
+        af.y += af.vy * dt;
+      } else if (af.kind === "settlingQuill") {
+        af.x += Math.sin(af.t * 3.2 + af.seed) * 16 * dt;
+        af.y += af.vy * dt;
+      }
+      if (af.t >= af.dur) av.fusionAftermath.splice(i, 1);
     }
   }
 
@@ -3159,177 +3603,409 @@
     ctx.restore();
   }
 
+  
+
+  
+
+  // ---------- Hybrid Fusion Look: Imperial Simurgh x Astrolabe Armoured Raptor ----------
+  function drawAstrolabeRings(cx, cy, r, t, tiltA = 0.35, tiltB = -0.45) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    [
+      { rx: r, ry: r * 0.38, rot: tiltA, spd: 1.5, col: "#ca8a04", node: "#38bdf8" },
+      { rx: r * 0.84, ry: r * 0.32, rot: tiltB, spd: -2.1, col: "#eab308", node: "#fde68a" },
+    ].forEach((ring) => {
+      ctx.save();
+      ctx.rotate(ring.rot);
+      ctx.strokeStyle = ring.col;
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, ring.rx, ring.ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Tiny engraved degree ticks
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 0.55;
+      for (let k = 0; k < 6; k++) {
+        const a = t * ring.spd + (k * Math.PI) / 3;
+        const px = Math.cos(a) * ring.rx;
+        const py = Math.sin(a) * ring.ry;
+        ctx.beginPath();
+        ctx.moveTo(px * 0.9, py * 0.9);
+        ctx.lineTo(px * 1.08, py * 1.08);
+        ctx.stroke();
+      }
+
+      // Single orbiting jewel node
+      const na = t * ring.spd * 1.4;
+      ctx.fillStyle = ring.node;
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 0.45;
+      ctx.beginPath();
+      ctx.arc(Math.cos(na) * ring.rx, Math.sin(na) * ring.ry, 1.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
   function drawColossalFusionBird(sov, t, scaleMult = 1) {
-    const flap = Math.sin(sov.wingPhase || t * 8) * 0.62;
+    const spread = clamp(sov.heraldicSpread || 0, 0, 1);
+    const clampFold = clamp(sov.clampFold || 0, 0, 1);
+    const flap = Math.sin(sov.wingPhase || t * 8) * (0.58 * (1 - clampFold * 0.75));
     const dir = sov.dir || 1;
-    const scale = 2.4 * scaleMult;
-    const shift = (Math.sin(t * 2.4) + 1) * 0.5;
+    const scale = 2.35 * scaleMult;
+
     const fusPal = {
-      farFill: "#dc2626",
-      covertHi: "#fefce8",
-      covertMid: "#38bdf8",
+      farFill: "#991b1b",
+      covertHi: "#e2e8f0",
+      covertMid: "#1d4ed8",
       covertLow: "#0f766e",
-      secondary: "#10b981",
-      primaryLead: "#fef08a",
-      primaryA: "#38bdf8",
-      primaryB: "#f97316",
-      tip: "#b91c1c",
-      stroke: "#334155",
-      shaft: "#fffbeb",
-      scallop: "rgba(254, 240, 138, 0.78)",
-      bar: "#eab308",
-      attackTrim: "#67e8f9",
+      secondary: "#0d9488",
+      primaryLead: "#cbd5e1",
+      primaryA: "#0284c7",
+      primaryB: "#dc2626",
+      tip: "#b45309",
+      stroke: "#0f172a",
+      shaft: "#fde68a",
+      scallop: "rgba(234, 179, 8, 0.78)",
+      bar: "#d97706",
+      attackTrim: "#38bdf8",
     };
 
     ctx.save();
     ctx.translate(sov.x, sov.y);
-    ctx.scale(dir * scale, scale);
-    ctx.rotate((sov.tilt || 0) * dir);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Subtle non-glare sovereign backing halo
-    const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
-    aura.addColorStop(0, "rgba(254, 249, 195, 0.18)");
-    aura.addColorStop(0.55, "rgba(56, 189, 248, 0.11)");
-    aura.addColorStop(1, "rgba(239, 68, 68, 0)");
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(0, 0, 20, 0, Math.PI * 2);
-    ctx.fill();
+    // A) HERALDIC TAPESTRY POSE (used during Quill-Rain Judgement & apex flare)
+    if (spread > 0.55 && clampFold < 0.25) {
+      const hScale = 2.05 * scaleMult;
+      ctx.scale(hScale, hScale);
 
-    // 1. Scalloped tail-covert deck + 5 ornate ocellus & spade-ribbon tail plumes
-    for (let i = 0; i < 5; i++) {
-      const u = i / 4 - 0.5;
-      drawSculptedFeather(-5.2, 0.8, -12.8, 1.0 + u * 8.2, 1.5, i % 2 === 0 ? "#0284c7" : "#f59e0b", "#1e293b", "#fef08a");
-    }
+      // 6-plume symmetrical fanned Imperial Simurgh train behind body
+      for (let i = 0; i < 6; i++) {
+        const u = i / 5 - 0.5;
+        const ang = Math.PI * 0.5 + u * 1.15;
+        const len = 18.5 - Math.abs(u) * 3.5;
+        const ex = Math.cos(ang) * len;
+        const ey = 2 + Math.sin(ang) * len;
+        if (i % 2 === 0) {
+          // Ringed sapphire-crimson ocellus plume
+          ctx.strokeStyle = "#b45309";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(0, 3);
+          ctx.quadraticCurveTo(ex * 0.5, ey * 0.6, ex, ey);
+          ctx.stroke();
 
-    const w1 = Math.sin(t * 5.2) * 3.2;
-    const w2 = Math.cos(t * 4.6) * 3.0;
-    const tailSpecs = [
-      { ex: -26.5, ey: -6.2 + w1, c0: "#0284c7", c1: "#10b981", c2: "#fde047", eye: true },
-      { ex: -29.5, ey: -1.6 - w2 * 0.5, c0: "#dc2626", c1: "#f97316", c2: "#fef08a", eye: true },
-      { ex: -30.5, ey: 2.2 + w1 * 0.4, c0: "#7c3aed", c1: "#38bdf8", c2: "#fde047", eye: true },
-      { ex: -27.2, ey: 6.2 + w2 * 0.7, c0: "#d97706", c1: "#e11d48", c2: "#fef3c7", eye: true },
-      { ex: -23.5, ey: 9.2 - w1 * 0.4, c0: "#0d9488", c1: "#f59e0b", c2: "#67e8f9", eye: false },
-    ];
-    tailSpecs.forEach((ts) => {
-      const tg = ctx.createLinearGradient(-5, 0, ts.ex, ts.ey);
-      tg.addColorStop(0, ts.c0);
-      tg.addColorStop(0.5, ts.c1);
-      tg.addColorStop(1, ts.c2);
-      ctx.strokeStyle = tg;
-      ctx.lineWidth = 2.0;
+          ctx.fillStyle = "#eab308";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 0.5;
+          ctx.beginPath();
+          ctx.ellipse(ex, ey, 2.3, 3.0, ang - Math.PI * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#dc2626";
+          ctx.beginPath();
+          ctx.arc(ex, ey, 1.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#0284c7";
+          ctx.beginPath();
+          ctx.arc(ex, ey + 0.2, 0.65, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Banded silver-gold metallic lance blade with sapphire bead
+          drawSculptedFeather(0, 3, ex, ey, 1.5, "#cbd5e1", "#0f172a", "#f8fafc", "#d97706");
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(ex * 0.85, 3 + (ey - 3) * 0.85, 0.85, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Symmetrical outstretched Astrolabe-Armoured Wings (left & right)
+      [-1, 1].forEach((side) => {
+        ctx.save();
+        ctx.scale(side, 1);
+        const wFlap = Math.sin(sov.wingPhase || t * 6) * 2.2;
+        for (let f = 0; f < 6; f++) {
+          const frac = f / 5;
+          const fx = 5 + frac * 11;
+          const fy = -2 + frac * 4;
+          const ex = 29 - frac * 9;
+          const ey = -7 + frac * 16 + wFlap * (1 - frac * 0.4);
+          drawSculptedFeather(
+            fx,
+            fy,
+            ex,
+            ey,
+            1.75 - frac * 0.15,
+            f % 2 === 0 ? "#0284c7" : "#dc2626",
+            "#0f172a",
+            "#fde68a",
+            "#d97706"
+          );
+        }
+        // Overlapping silver & copper armour pauldrons along leading edge
+        for (let p = 0; p < 3; p++) {
+          ctx.fillStyle = p % 2 === 0 ? "#cbd5e1" : "#d97706";
+          ctx.strokeStyle = "#1e293b";
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.ellipse(6.5 + p * 4.5, -4.5 + p * 0.6 + wFlap * 0.3, 3.6, 2.2, -0.18 + p * 0.12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+
+      // Lapis-and-gold chest shield + rotating brass astrolabe rings
+      const cg = ctx.createLinearGradient(0, -8, 0, 8);
+      cg.addColorStop(0, "#1d4ed8");
+      cg.addColorStop(0.55, "#0d9488");
+      cg.addColorStop(1, "#b45309");
+      ctx.fillStyle = cg;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 0.85;
       ctx.beginPath();
-      ctx.moveTo(-5.5, 0.5);
-      ctx.bezierCurveTo(-13, ts.ey * 0.4 + w1 * 0.35, -20, ts.ey * 0.9 - w2 * 0.3, ts.ex, ts.ey);
+      ctx.ellipse(0, 0.5, 5.8, 7.6, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
 
-      if (ts.eye) {
-        ctx.fillStyle = "#f59e0b";
-        ctx.strokeStyle = "#1e293b";
+      drawAstrolabeRings(0, -1, 10.5, t, 0.25, -0.25);
+
+      // Regal Simurgh head, tri-plume brass crest & sharp raptor beak
+      ctx.fillStyle = "#fffbeb";
+      ctx.strokeStyle = "#78350f";
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.arc(0, -9.2, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      [
+        [-4.2, -14.2],
+        [0, -15.4],
+        [4.2, -14.2],
+      ].forEach(([cx, cy]) => {
+        drawSculptedFeather(0, -11.6, cx, cy, 0.75, "#eab308", "#78350f", "#fffbeb");
+        ctx.fillStyle = "#0284c7";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.fillStyle = "#d97706";
+      ctx.strokeStyle = "#451a03";
+      ctx.lineWidth = 0.55;
+      ctx.beginPath();
+      ctx.moveTo(-1.4, -8.5);
+      ctx.lineTo(1.4, -8.5);
+      ctx.lineTo(0, -5.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+      return;
+    }
+
+    // B) STANDARD PROFILE FLIGHT / ATTACK POSE (Imperial Simurgh x Astrolabe Armoured Raptor)
+    ctx.scale(dir * scale, scale);
+    ctx.rotate((sov.tilt || 0) * dir);
+
+    // 1. Cascading 6-plume Imperial Simurgh train (alternating ocellus eye-spots & metallic lance blades)
+    const w1 = Math.sin(t * 4.8) * 2.8;
+    const w2 = Math.cos(t * 4.2) * 2.5;
+    for (let i = 0; i < 6; i++) {
+      const u = i / 5 - 0.5;
+      const isOcellus = i % 2 === 0;
+      const ex = -25.5 - (1 - Math.abs(u)) * 5.5;
+      const ey = u * 15.5 + (i % 2 === 0 ? w1 : -w2) * 0.55;
+      const ctrlX = -14;
+      const ctrlY = u * 7 + (i % 2 === 0 ? w2 : -w1) * 0.35;
+
+      if (isOcellus) {
+        const tg = ctx.createLinearGradient(-5, 0.5, ex, ey);
+        tg.addColorStop(0, "#1d4ed8");
+        tg.addColorStop(0.5, "#0d9488");
+        tg.addColorStop(1, "#eab308");
+        ctx.strokeStyle = tg;
+        ctx.lineWidth = 1.65;
+        ctx.beginPath();
+        ctx.moveTo(-5.5, 0.5);
+        ctx.quadraticCurveTo(ctrlX, ctrlY, ex, ey);
+        ctx.stroke();
+
+        ctx.fillStyle = "#eab308";
+        ctx.strokeStyle = "#0f172a";
         ctx.lineWidth = 0.55;
         ctx.beginPath();
-        ctx.ellipse(ts.ex, ts.ey, 3.1, 2.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(ex, ey, 3.0, 2.1, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = "#dc2626";
         ctx.beginPath();
-        ctx.arc(ts.ex, ts.ey, 1.4, 0, Math.PI * 2);
+        ctx.arc(ex + 0.15, ey, 1.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = "#0284c7";
         ctx.beginPath();
-        ctx.arc(ts.ex + 0.25, ts.ey - 0.15, 0.72, 0, Math.PI * 2);
+        ctx.arc(ex + 0.3, ey, 0.72, 0, Math.PI * 2);
         ctx.fill();
+      } else {
+        // Banded silver-copper metallic lance feather + sapphire bead
+        drawSculptedFeather(-5.5, 0.8 + u * 2.2, ex + 2.5, ey, 1.45, "#cbd5e1", "#1e293b", "#f8fafc", "#d97706");
+        ctx.fillStyle = "#38bdf8";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 0.4;
+        ctx.beginPath();
+        ctx.arc(lerp(-5.5, ex + 2.5, 0.78), lerp(0.8, ey, 0.78), 0.9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       }
-    });
+    }
 
-    // 2. Detailed sweeping far wing
-    drawDetailedBirdWing({ pose: "attack", isFar: true, flap, spread: 1.05, spanScale: 1.15, pal: fusPal, t });
+    // 2. Sweeping far armoured wing
+    drawDetailedBirdWing({ pose: "attack", isFar: true, flap, spread: 1.05, spanScale: 1.18, pal: fusPal, t });
 
-    // 3. Layered prismatic body
+    // 3. Curved gilded raptor talons beneath torso
+    ctx.strokeStyle = "#b45309";
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(-1.2, 4.2);
+    ctx.lineTo(1.2, 7.2);
+    ctx.lineTo(3.4, 7.8);
+    ctx.moveTo(1.2, 7.2);
+    ctx.lineTo(2.0, 9.2);
+    ctx.moveTo(1.8, 4.2);
+    ctx.lineTo(4.0, 6.8);
+    ctx.lineTo(6.0, 7.2);
+    ctx.stroke();
+
+    // 4. Lapis-ivory-vermilion tapestry torso with filigree coverts
     const bodyG = ctx.createLinearGradient(-8, -5, 8, 5);
-    bodyG.addColorStop(0, "#0284c7");
-    bodyG.addColorStop(0.35, shift > 0.5 ? "#f59e0b" : "#cbd5e1");
-    bodyG.addColorStop(0.7, "#fffbeb");
-    bodyG.addColorStop(1, "#ea580c");
+    bodyG.addColorStop(0, "#1d4ed8");
+    bodyG.addColorStop(0.38, "#0d9488");
+    bodyG.addColorStop(0.72, "#fffbeb");
+    bodyG.addColorStop(1, "#b45309");
     ctx.fillStyle = bodyG;
-    ctx.strokeStyle = "#78350f";
+    ctx.strokeStyle = "#0f172a";
     ctx.lineWidth = 0.85;
     ctx.beginPath();
-    ctx.ellipse(0, 0.4, 8.8, 4.9, -0.08, 0, Math.PI * 2);
+    ctx.ellipse(0, 0.4, 9.0, 4.9, -0.08, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
+    // Engraved antique-gold filigree scallops on chest
+    ctx.strokeStyle = "#eab308";
+    ctx.lineWidth = 0.72;
     [
-      [2.8, -1.2, "#fde047"],
-      [4.5, 0.6, "#38bdf8"],
-      [2.0, 2.2, "#fb923c"],
-      [-0.5, 2.6, "#10b981"],
-    ].forEach(([bx, by, col]) => {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 0.75;
+      [3.0, -1.2],
+      [4.6, 0.7],
+      [2.1, 2.3],
+      [-0.4, 2.7],
+    ].forEach(([bx, by]) => {
       ctx.beginPath();
-      ctx.arc(bx, by, 1.85, -0.4, 1.2);
+      ctx.arc(bx, by, 1.8, -0.45, 1.25);
       ctx.stroke();
     });
 
-    // 4. Detailed sweeping near wing
-    drawDetailedBirdWing({ pose: "attack", isFar: false, flap, spread: 1.05, spanScale: 1.18, pal: fusPal, t });
+    // 5. Sweeping near wing + overlapping silver-and-copper metallic shoulder pauldrons
+    drawDetailedBirdWing({ pose: "attack", isFar: false, flap, spread: 1.08, spanScale: 1.22, pal: fusPal, t });
 
-    // 5. Regal heron neck, tri-plume crown, head & hooked golden beak
-    ctx.strokeStyle = "#92400e";
-    ctx.lineWidth = 4.4;
+    for (let p = 0; p < 3; p++) {
+      const px = -1.0 - p * 3.1;
+      const py = -1.2 - flap * (1.8 + p * 1.1) - p * 0.7;
+      ctx.fillStyle = p % 2 === 0 ? "#cbd5e1" : "#d97706";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 0.65;
+      ctx.beginPath();
+      ctx.ellipse(px, py, 3.0, 1.75, -0.35 - flap * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(px + 0.6, py - 0.3, 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 6. Rotating engraved brass Astrolabe rings around chest & neck base
+    drawAstrolabeRings(4.6, -2.8, 7.6, t, 0.38, -0.48);
+
+    // 7. S-curved Imperial Simurgh neck with layered teal-gold feather ruff
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 4.6;
     ctx.beginPath();
-    ctx.moveTo(4.8, -0.6);
-    ctx.bezierCurveTo(7.4, -3.4, 5.8, -6.4, 7.6, -8.4);
+    ctx.moveTo(4.6, -0.6);
+    ctx.bezierCurveTo(7.8, -3.5, 5.8, -6.6, 7.8, -8.8);
     ctx.stroke();
 
     ctx.strokeStyle = "#fffbeb";
     ctx.lineWidth = 2.9;
     ctx.beginPath();
-    ctx.moveTo(4.8, -0.6);
-    ctx.bezierCurveTo(7.4, -3.4, 5.8, -6.4, 7.6, -8.4);
+    ctx.moveTo(4.6, -0.6);
+    ctx.bezierCurveTo(7.8, -3.5, 5.8, -6.6, 7.8, -8.8);
     ctx.stroke();
 
+    // Layered teal & gold neck ruff feathers
     [
-      [3.8, -13.2],
-      [7.0, -14.6],
-      [10.0, -13.0],
-    ].forEach(([cx, cy]) => {
-      drawSculptedFeather(7.2, -10.4, cx, cy, 0.85, "#fde047", "#92400e", "#fffbeb");
-      ctx.fillStyle = "#38bdf8";
+      [4.2, -2.0, 1.2, -3.4, "#0d9488"],
+      [5.2, -3.8, 2.0, -5.2, "#eab308"],
+      [5.8, -5.6, 2.8, -7.0, "#0284c7"],
+    ].forEach(([x0, y0, x1, y1, col]) => {
+      drawSculptedFeather(x0, y0, x1, y1, 0.9, col, "#0f172a", "#fde68a");
+    });
+
+    // 8. Sharp metallic brow crest, Simurgh tri-plume crown, ivory head & hooked raptor beak
+    [
+      [3.6, -13.6],
+      [6.8, -15.0],
+      [10.2, -13.2],
+    ].forEach(([cx, cy], idx) => {
+      drawSculptedFeather(7.2, -10.6, cx, cy, 0.85, idx === 1 ? "#eab308" : "#cbd5e1", "#0f172a", "#fffbeb");
+      ctx.fillStyle = idx === 1 ? "#dc2626" : "#38bdf8";
       ctx.beginPath();
-      ctx.arc(cx, cy, 1.05, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 1.0, 0, Math.PI * 2);
       ctx.fill();
     });
 
     ctx.fillStyle = "#fffbeb";
-    ctx.strokeStyle = "#92400e";
+    ctx.strokeStyle = "#334155";
     ctx.lineWidth = 0.8;
     ctx.beginPath();
-    ctx.arc(7.8, -8.8, 3.5, 0, Math.PI * 2);
+    ctx.arc(7.8, -9.0, 3.4, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = "#d97706";
-    ctx.strokeStyle = "#78350f";
-    ctx.lineWidth = 0.6;
+    // Sharp metallic raptor brow ridge
+    ctx.strokeStyle = "#b45309";
+    ctx.lineWidth = 1.0;
     ctx.beginPath();
-    ctx.moveTo(10.8, -9.6);
-    ctx.quadraticCurveTo(15.2, -9.2, 14.5, -6.2);
-    ctx.lineTo(10.8, -7.4);
+    ctx.moveTo(6.6, -10.8);
+    ctx.lineTo(10.4, -10.0);
+    ctx.stroke();
+
+    // Hooked copper-gold raptor beak
+    ctx.fillStyle = "#d97706";
+    ctx.strokeStyle = "#451a03";
+    ctx.lineWidth = 0.65;
+    ctx.beginPath();
+    ctx.moveTo(10.7, -9.8);
+    ctx.quadraticCurveTo(15.4, -9.4, 14.7, -6.1);
+    ctx.lineTo(10.8, -7.5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = "#0ea5e9";
+    ctx.fillStyle = "#0284c7";
     ctx.beginPath();
-    ctx.arc(8.8, -9.1, 1.35, 0, Math.PI * 2);
+    ctx.arc(8.8, -9.2, 1.35, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = "#fde68a";
     ctx.beginPath();
-    ctx.arc(9.0, -9.3, 0.65, 0, Math.PI * 2);
+    ctx.arc(9.0, -9.4, 0.55, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -3337,7 +4013,14 @@
 
   function drawSovereignSerpentTrail(trail, frontSide) {
     if (!Array.isArray(trail) || trail.length < 2) return;
-    const cols = ["#ffffff", "#fde047", "#38bdf8", "#fb923c", "#34d399"];
+    const elemPalettes = {
+      silver: ["#e2e8f0", "#cbd5e1", "#d97706"],
+      gold: ["#fffbeb", "#fde68a", "#b45309"],
+      diamond: ["#2dd4bf", "#0284c7", "#eab308"],
+      mythic: ["#dc2626", "#f97316", "#fde047"],
+    };
+    const defaultCols = ["#cbd5e1", "#eab308", "#0284c7", "#dc2626", "#10b981"];
+
     ctx.save();
     ctx.lineCap = "round";
     for (let i = 1; i < trail.length; i++) {
@@ -3346,15 +4029,193 @@
       const isFront = (p1.z ?? 0) >= 0;
       if (isFront !== frontSide) continue;
       const ratio = i / trail.length;
-      ctx.strokeStyle = cols[i % cols.length];
-      ctx.globalAlpha = ratio * (frontSide ? 0.78 : 0.4);
-      ctx.lineWidth = 2.6 + ratio * 7.8;
+      const pal = p1.elem && elemPalettes[p1.elem] ? elemPalettes[p1.elem] : defaultCols;
+      ctx.strokeStyle = pal[i % pal.length];
+      ctx.globalAlpha = ratio * (frontSide ? 0.68 : 0.35);
+      ctx.lineWidth = 1.8 + ratio * 5.2;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
       ctx.lineTo(p1.x, p1.y);
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  // Living Stained-Glass Feather Cocoon drawn around the Witch during Clamp finisher
+  function drawStainedGlassWingClamp(wx, wy, fold, crackleT) {
+    if (fold <= 0.05) return;
+    const panes = ["#cbd5e1", "#d97706", "#0d9488", "#dc2626", "#1d4ed8"];
+
+    ctx.save();
+    ctx.translate(wx, wy);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    [-1, 1].forEach((side) => {
+      const closeX = lerp(38, 2, fold);
+      const wingW = lerp(34, 24, fold);
+      const wingH = 30;
+
+      ctx.save();
+      ctx.scale(side, 1);
+
+      // 5 mosaic leaded feather panes forming each clamped wing half
+      for (let i = 0; i < 5; i++) {
+        const y0 = -wingH * 0.72 + i * 9.5;
+        const y1 = y0 + 10.5;
+        const outerX = closeX + wingW * (0.72 + Math.sin((i / 4) * Math.PI) * 0.34);
+
+        ctx.fillStyle = panes[(i + (side > 0 ? 2 : 0)) % panes.length];
+        ctx.strokeStyle = "#0f172a"; // bold leaded ink border
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(closeX, y0 + 1);
+        ctx.quadraticCurveTo(closeX + wingW * 0.55, y0 - 4, outerX, (y0 + y1) * 0.5);
+        ctx.quadraticCurveTo(closeX + wingW * 0.55, y1 + 4, closeX, y1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Internal antique-gold leaded mullion rib
+        ctx.strokeStyle = "rgba(253, 230, 138, 0.7)";
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(closeX + 2, (y0 + y1) * 0.5);
+        ctx.lineTo(outerX - 3, (y0 + y1) * 0.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+
+    // Brief purple witch lightning crackling between the sealed feather seams
+    if (fold > 0.85 && crackleT > 0) {
+      const fade = clamp(1 - crackleT / 4.6, 0.15, 1);
+      ctx.strokeStyle = "#a855f7";
+      ctx.lineWidth = 1.8;
+      ctx.globalAlpha = fade * (0.55 + 0.45 * Math.sin(crackleT * 28));
+      for (let b = 0; b < 3; b++) {
+        const startY = -14 + b * 12;
+        const dirX = b % 2 === 0 ? 1 : -1;
+        ctx.beginPath();
+        ctx.moveTo(0, startY);
+        ctx.lineTo(dirX * 8, startY - 4 + Math.sin(crackleT * 40 + b) * 3);
+        ctx.lineTo(dirX * 15, startY + 2);
+        ctx.lineTo(dirX * 22, startY - 3);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function drawFusionAftermath(av) {
+    if (!Array.isArray(av.fusionAftermath) || !av.fusionAftermath.length) return;
+    av.fusionAftermath.forEach((af) => {
+      const p = clamp(af.t / af.dur, 0, 1);
+      const fade = p > 0.72 ? (1 - p) / 0.28 : 1;
+
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      if (af.kind === "hat") {
+        // Empty pointed Witch hat fluttering down onto the prairie
+        const swayRot = af.y < af.groundY ? Math.sin(af.t * 3.4 + af.seed) * 0.35 : 0.08;
+        ctx.translate(af.x, af.y);
+        ctx.rotate(swayRot);
+
+        ctx.fillStyle = "#1e1b4b";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 1.1;
+        // Hat brim
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 12.5, 3.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Pointed bent cone
+        ctx.beginPath();
+        ctx.moveTo(-6.5, 1.5);
+        ctx.quadraticCurveTo(-2, -9, 3.2, -13);
+        ctx.quadraticCurveTo(5.8, -5, 6.5, 1.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Violet ribbon band & brass buckle
+        ctx.strokeStyle = "#7e22ce";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-6.0, 0.2);
+        ctx.lineTo(6.0, 0.2);
+        ctx.stroke();
+        ctx.strokeStyle = "#eab308";
+        ctx.lineWidth = 1.0;
+        ctx.strokeRect(-1.8, -1.3, 3.6, 2.8);
+      } else if (af.kind === "curtain") {
+        // Dark purple sky veil parting outward like theatre curtains
+        const openX = Math.pow(p, 0.7) * (layout.width * 0.62);
+        const sh = layout.surfaceHeight;
+        ctx.globalAlpha = (1 - p) * 0.72;
+        ctx.fillStyle = "#1e1b4b";
+        ctx.fillRect(0, 0, Math.max(0, af.x - openX), sh);
+        ctx.fillRect(Math.min(layout.width, af.x + openX), 0, Math.max(0, layout.width - (af.x + openX)), sh);
+
+        // Crisp golden-crimson parting seams
+        ctx.strokeStyle = "#eab308";
+        ctx.lineWidth = 2.2 * (1 - p);
+        ctx.beginPath();
+        ctx.moveTo(af.x - openX, 0);
+        ctx.lineTo(af.x - openX, sh);
+        ctx.moveTo(af.x + openX, 0);
+        ctx.lineTo(af.x + openX, sh);
+        ctx.stroke();
+      } else if (af.kind === "broomHalf") {
+        ctx.translate(af.x, af.y);
+        ctx.rotate(af.rot);
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-9, 0);
+        ctx.lineTo(7, 0);
+        ctx.stroke();
+        if (af.isBrush) {
+          ctx.fillStyle = "#b45309";
+          ctx.strokeStyle = "#451a03";
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(6, -1.5);
+          ctx.lineTo(15, -4.5);
+          ctx.lineTo(14, 4.5);
+          ctx.lineTo(6, 1.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (af.kind === "cloakRibbon") {
+        ctx.strokeStyle = "#3b0764";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(af.x - 6, af.y);
+        ctx.quadraticCurveTo(af.x, af.y + Math.sin(af.t * 8 + af.phase) * 4, af.x + 7, af.y + 3);
+        ctx.stroke();
+      } else if (af.kind === "wandShard") {
+        ctx.translate(af.x, af.y);
+        ctx.rotate(af.rot);
+        ctx.strokeStyle = "#4c1d95";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-6, 0);
+        ctx.lineTo(6, 0);
+        ctx.stroke();
+      } else if (af.kind === "settlingQuill") {
+        const rot = Math.sin(af.t * 3.2 + af.seed) * 0.45;
+        ctx.translate(af.x, af.y);
+        ctx.rotate(rot);
+        drawSculptedFeather(-6, 0, 6, 0, 2.0, af.col, "#0f172a", "#fde68a");
+      }
+
+      ctx.restore();
+    });
   }
 
   function drawFusionOverlay(av) {
@@ -3364,11 +4225,12 @@
 
     const wx = wc.witch.x;
     const wy = wc.witch.y;
+    const t = av.clock;
 
     if (fus.phase === "approach") {
       av.birds.forEach((b) => {
         drawBirdTrailRibbon(b, 0.9);
-        drawSingleMythicalBird(b, av.clock, 1.15);
+        drawSingleMythicalBird(b, t, 1.15);
       });
       return;
     }
@@ -3381,71 +4243,213 @@
       const birdScale = lerp(1.18, 0.35, p * p);
       av.birds.forEach((b) => {
         drawBirdTrailRibbon(b, 1.0);
-        drawSingleMythicalBird(b, av.clock, birdScale);
+        drawSingleMythicalBird(b, t, birdScale);
       });
 
+      // Rotating brass astrolabe seal converging the 4 birds (non-glare)
       ctx.save();
-      const coreR = 8 + p * 34;
-      const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, coreR);
-      g.addColorStop(0, `rgba(255, 255, 255, ${0.35 + p * 0.65})`);
-      g.addColorStop(0.45, `rgba(253, 224, 71, ${0.2 + p * 0.5})`);
-      g.addColorStop(0.75, `rgba(103, 232, 249, ${0.15 + p * 0.35})`);
-      g.addColorStop(1, "rgba(249, 115, 22, 0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (p > 0.65) {
-        const emerge = (p - 0.65) / 0.35;
+      drawAstrolabeRings(cx, cy, 12 + p * 22, t * 2.2, p * 2, -p * 2.4);
+      if (p > 0.62) {
+        const emerge = (p - 0.62) / 0.38;
         ctx.globalAlpha = emerge;
-        drawColossalFusionBird(fus.sovereign, av.clock, 0.55 + emerge * 0.45);
+        drawColossalFusionBird(fus.sovereign, t, 0.55 + emerge * 0.45);
       }
       ctx.restore();
       return;
     }
 
-    if (fus.phase === "wrapping") {
-      const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
-      const sov = fus.sovereign;
-      const zVal = sov.z ?? 0;
-      const depthScale = 1 + zVal * 0.14;
+    // ---- FINISHER VISUALS ----
+    const sov = fus.sovereign;
+    const prog = clamp(fus.timer / fus.wrapDur, 0, 1);
 
-      drawSovereignSerpentTrail(sov.trail, false);
-      if (zVal < 0) {
-        drawColossalFusionBird(sov, av.clock, depthScale);
-      }
+    drawSovereignSerpentTrail(sov.trail, false);
+
+    if (fus.mode === "loom") {
+      const loom = fus.loom;
+      const cinch = fus.timer > 5.6 ? clamp((fus.timer - 5.6) / 2.2, 0, 1) : 0;
+      const rx = lerp(56, 26, cinch);
+      const ry = lerp(30, 18, cinch);
+      const corners = [
+        { x: wx - rx, y: wy - ry },
+        { x: wx + rx, y: wy + ry },
+        { x: wx + rx, y: wy - ry },
+        { x: wx - rx, y: wy + ry },
+      ];
 
       ctx.save();
-      const pulse = 0.9 + 0.1 * Math.sin(av.clock * 8);
-      const haloR = (42 - prog * 8) * pulse;
-      const g = ctx.createRadialGradient(wx, wy, 4, wx, wy, haloR);
-      g.addColorStop(0, `rgba(254, 240, 138, ${0.18 + prog * 0.36})`);
-      g.addColorStop(0.6, `rgba(103, 232, 249, ${0.14 + prog * 0.22})`);
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(wx, wy, haloR, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.lineCap = "round";
+      // 4 taut woven elemental cords forming the geometric cage
+      loom.cords.forEach((c, idx) => {
+        const a = corners[c.from];
+        const b = corners[c.to];
+        const ex = lerp(a.x, b.x, c.prog);
+        const ey = lerp(a.y, b.y, c.prog);
+        const hum = cinch > 0 ? Math.sin(t * 30 + idx) * 1.4 : 0;
 
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(wx, wy, 28, 0, Math.PI * 2);
-      ctx.stroke();
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.quadraticCurveTo((a.x + ex) * 0.5, (a.y + ey) * 0.5 + hum, ex, ey);
+        ctx.stroke();
 
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 3.0;
-      ctx.beginPath();
-      ctx.arc(wx, wy, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
-      ctx.stroke();
-      ctx.restore();
+        ctx.strokeStyle = c.col;
+        ctx.lineWidth = 1.85;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.quadraticCurveTo((a.x + ex) * 0.5, (a.y + ey) * 0.5 + hum, ex, ey);
+        ctx.stroke();
 
-      drawSovereignSerpentTrail(sov.trail, true);
-      if (zVal >= 0) {
-        drawColossalFusionBird(sov, av.clock, depthScale);
+        // Corner brass knot pins
+        ctx.fillStyle = c.accent;
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // Outer diamond frame lacing once 4 cords are drawn
+      if (loom.cords.length >= 4 && loom.cords[3].prog > 0.8) {
+        const dScale = 1 - cinch * 0.42;
+        ctx.strokeStyle = "#eab308";
+        ctx.lineWidth = 1.3;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(wx, wy - 40 * dScale);
+        ctx.lineTo(wx + 52 * dScale, wy);
+        ctx.lineTo(wx, wy + 34 * dScale);
+        ctx.lineTo(wx - 52 * dScale, wy);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.setLineDash([]);
       }
+      ctx.restore();
+    } else if (fus.mode === "blitz") {
+      const bl = fus.blitz;
+      ctx.save();
+      // Caladrius engraved lunar freeze ring holding the Witch
+      if (bl.freezeAlpha > 0) {
+        ctx.strokeStyle = "#eab308";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(wx, wy, 24, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#fef3c7";
+        ctx.lineWidth = 1.0;
+        ctx.setLineDash([4, 4]);
+        ctx.lineDashOffset = -t * 16;
+        ctx.beginPath();
+        ctx.arc(wx, wy, 29, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Knocked tumbling broomstick
+      if (bl.broomKnocked) {
+        ctx.save();
+        ctx.translate(bl.broomKnocked.x, bl.broomKnocked.y);
+        ctx.rotate(bl.broomKnocked.rot);
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-14, 0);
+        ctx.lineTo(10, 0);
+        ctx.stroke();
+        ctx.fillStyle = "#b45309";
+        ctx.beginPath();
+        ctx.moveTo(9, -2);
+        ctx.lineTo(18, -5);
+        ctx.lineTo(17, 5);
+        ctx.lineTo(9, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Per-pass elemental impact signatures
+      bl.slashFx.forEach((s) => {
+        const sp = clamp(s.t / s.dur, 0, 1);
+        const fade = 1 - sp;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        if (s.kind === "silver") {
+          ctx.strokeStyle = "#e2e8f0";
+          ctx.lineWidth = 3.2 * fade;
+          ctx.beginPath();
+          ctx.moveTo(s.x - 36, s.y - 16);
+          ctx.lineTo(s.x + 36, s.y + 14);
+          ctx.stroke();
+          ctx.strokeStyle = "#d97706";
+          ctx.lineWidth = 1.4 * fade;
+          ctx.beginPath();
+          ctx.moveTo(s.x - 30, s.y - 11);
+          ctx.lineTo(s.x + 30, s.y + 18);
+          ctx.stroke();
+        } else if (s.kind === "diamond") {
+          for (let r = 0; r < 3; r++) {
+            ctx.strokeStyle = r === 1 ? "#eab308" : "#2dd4bf";
+            ctx.lineWidth = 1.8 * fade;
+            ctx.beginPath();
+            ctx.ellipse(s.x, s.y, 16 + sp * 28 + r * 5, 9 + sp * 14, r * 0.6 + sp * 2, 0, Math.PI * 1.5);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      });
+      ctx.restore();
+    } else if (fus.mode === "quill") {
+      const ql = fus.quill;
+      ctx.save();
+      // Subtle etched judgement circle linking locked quills
+      if (ql.quills.length >= 6) {
+        const convergeU = fus.timer > 8.0 ? clamp((fus.timer - 8.0) / (fus.wrapDur - 8.0), 0, 1) : 0;
+        const r = lerp(38, 3, convergeU * convergeU);
+        ctx.strokeStyle = "rgba(234, 179, 8, 0.62)";
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([5, 4]);
+        ctx.lineDashOffset = -t * 22;
+        ctx.beginPath();
+        ctx.ellipse(wx, wy, r, r * 0.72, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Draw all 16 sculpted elemental judgement quills
+      ql.quills.forEach((q) => {
+        ctx.save();
+        ctx.translate(q.x, q.y);
+        ctx.rotate(q.rot);
+        drawSculptedFeather(-7.5, 0, 7.5, 0, 2.0, q.palette.fill, q.palette.stroke, q.palette.shaft, q.palette.tip);
+        ctx.restore();
+      });
+      ctx.restore();
     }
+
+    // Draw Sovereign Bird (or Stained-Glass Wing Clamp cocoon when clamped around Witch)
+    drawSovereignSerpentTrail(sov.trail, true);
+    if (fus.mode === "clamp" && sov.clampFold > 0.15) {
+      drawColossalFusionBird(sov, t, 1.0 - sov.clampFold * 0.25);
+      drawStainedGlassWingClamp(wx, wy, sov.clampFold, fus.clamp.cracklePhase);
+    } else {
+      drawColossalFusionBird(sov, t, 1.0);
+    }
+
+    // Crisp minimal progress arc around Witch
+    ctx.save();
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(wx, wy, 30, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#eab308";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(wx, wy, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawMythicAvians() {
@@ -3557,6 +4561,7 @@
     }
 
     drawCaladriusStatueBlessing(av);
+    drawFusionAftermath(av);
     drawBirdHitAnimations(av);
     drawStrikeFlashes(av);
     drawRoostBranchHover(av);
@@ -4439,6 +5444,34 @@
   window.saveAvianState = saveAvianState;
   window.restoreAvianState = restoreAvianState;
   window.syncEggButtonsUI = syncEggButtonsUI;
+  window.testFusionFinisher = (mode = "loom") => {
+    const av = ensureAvianState();
+    if (!av || !state) return;
+    if (!isRoostTreePlanted(av)) av.roostCol = COLS - 1;
+    const specs = [
+      { type: "silver", name: "Alicanto", targetSpecies: "coyote", floor: 0 },
+      { type: "gold", name: "Caladrius", targetSpecies: "hawk", floor: 1 },
+      { type: "diamond", name: "Huma", targetSpecies: "human", floor: 2 },
+      { type: "mythic", name: "Zhar-ptitsa", targetSpecies: "owl", floor: 3 },
+    ];
+    specs.forEach((s) => {
+      if (!av.birds.some((b) => b.type === s.type)) {
+        const a = getFloorAnchor(s.floor);
+        av.birds.push({ ...s, x: a.x, y: a.y, vx: 0, vy: 0, dir: -1, tilt: 0, wingSpread: 0.1, attackCd: 0, phoenixCd: 0, status: "roosting", ascendTimer: 0, wingPhase: 0, glidePhase: 0, trail: [] });
+      }
+    });
+    if (!state.witchCycle) state.witchCycle = {};
+    state.witchCycle.active = true;
+    state.witchCycle.timeLeft = 40;
+    state.witchCycle.witch = state.witchCycle.witch || { x: layout.width * 0.48, y: Math.max(52, layout.surfaceHeight * 0.45), hp: 10, maxHp: 10, dir: 1, phase: 0 };
+    if (!Array.isArray(state.witchCycle.ghosts) || !state.witchCycle.ghosts.length) {
+      state.witchCycle.ghosts = [{ x: layout.width * 0.5, y: layout.gridTop + 40, path: [], idx: 0 }];
+    }
+    av.fusion = null;
+    av.forcedFusionMode = mode;
+    state.paused = false;
+    if (typeof updateHUD === "function") updateHUD();
+  };
   window.setSelectedMagicalEgg = (eggType) => {
     const av = ensureAvianState();
     if (av && EGG_SPECS[eggType] && !isEggTypeUsed(eggType)) {

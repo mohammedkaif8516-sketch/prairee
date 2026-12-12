@@ -2569,6 +2569,7 @@ function updateWitchCycle(dt) {
       wc.active = true;
       wc.timeLeft = WITCH_SKY_DURATION;
       wc.lockTarget = null;
+      wc.wardBlockedObjs = [];
       wc.summonDone = false;
       wc.ghostSummoned = false;
       wc.ghosts = [];
@@ -2634,6 +2635,7 @@ function updateWitchCycle(dt) {
     wc.witchEndAt = state.time;
     wc.witch = null;
     wc.lockTarget = null;
+    wc.wardBlockedObjs = [];
     wc.summonDone = false;
     wc.ghosts = [];
     wc.summon = null;
@@ -2848,7 +2850,13 @@ function updateWitchCycle(dt) {
   if (wc.ghostSummoned && wc.summonDone && !wc.summon && w.entryT >= 1) {
     w.lockCd = Math.max(0, (w.lockCd || 0) - dt);
     if (!wc.lockTarget && w.lockCd <= 0) {
-      const unlocked = getSurfaceBuildings().filter((b) => !b.obj.witchLocked);
+      const unlocked = getSurfaceBuildings().filter((b) =>
+        typeof canWitchLockBuilding === "function"
+          ? canWitchLockBuilding(b.obj)
+          : !b.obj.witchLocked &&
+            !b.obj.owlLocked &&
+            !(Array.isArray(wc.wardBlockedObjs) && wc.wardBlockedObjs.includes(b.obj))
+      );
       if (unlocked.length > 0) {
         unlocked.sort((a, b) => {
           const ax = layout.gridLeft + a.obj.x * layout.tileW;
@@ -2864,7 +2872,9 @@ function updateWitchCycle(dt) {
       }
     } else if (wc.lockTarget) {
       const lt = wc.lockTarget;
-      const stillExists = getSurfaceBuildings().some((b) => b.obj === lt.obj && !b.obj.witchLocked);
+      const stillExists = getSurfaceBuildings().some(
+        (b) => b.obj === lt.obj && !b.obj.witchLocked && !b.obj.owlLocked
+      );
       if (!stillExists) {
         wc.lockTarget = null;
         w.casting = false;
@@ -2872,17 +2882,34 @@ function updateWitchCycle(dt) {
         w.casting = true;
         lt.timer += dt;
         if (lt.timer >= lt.dur) {
-          lt.obj.witchLocked = true;
           const tx = layout.gridLeft + lt.obj.x * layout.tileW;
           const ty = layout.surfaceHeight - lt.yOff * treeScale();
           wc.fx.push({ type: "darkStrike", x: tx, y: ty, t: 0, dur: 0.95, seed: Math.random() * 100 });
-          wc.fx.push({ type: "ring", x: tx, y: ty, t: 0, dur: 1.1, maxR: 62, color: "#f43f5e" });
-          wc.flashT = 0.45;
-          if (typeof sfx !== "undefined" && sfx.playDarkStrike) sfx.playDarkStrike();
-          else if (typeof sfx !== "undefined" && sfx.playWitchHex) sfx.playWitchHex();
-          spawnParticles(tx, ty, ["#09070c", "#a855f7", "#f43f5e", "#f5d0fe"], 24, 1.05);
-          addPopup(`🔒 ${lt.label} LOCKED by Witch!`, tx, ty - 26, "#f43f5e");
-          toast(`🔒 The Witch locked your ${lt.label}! Its abilities are disabled.`, 2500);
+
+          if (lt.obj.humaProtected) {
+            if (!Array.isArray(wc.wardBlockedObjs)) wc.wardBlockedObjs = [];
+            if (!wc.wardBlockedObjs.includes(lt.obj)) wc.wardBlockedObjs.push(lt.obj);
+            wc.fx.push({ type: "ring", x: tx, y: ty, t: 0, dur: 1.0, maxR: 54, color: "#2dd4bf" });
+            if (typeof notifyRoyalWardDeflect === "function") {
+              notifyRoyalWardDeflect({ obj: lt.obj, label: lt.label, yOff: lt.yOff });
+            } else {
+              if (typeof sfx !== "undefined" && (sfx.playRoyalWard || sfx.playEquinoxChime)) {
+                (sfx.playRoyalWard || sfx.playEquinoxChime)();
+              }
+              spawnParticles(tx, ty, ["#2dd4bf", "#fde68a", "#5eead4", "#ffffff"], 18, 0.9);
+              addPopup(`💎 Royal Ward blocked Witch Lock on ${lt.label}!`, tx, ty - 26, "#5eead4");
+            }
+          } else {
+            lt.obj.witchLocked = true;
+            wc.fx.push({ type: "ring", x: tx, y: ty, t: 0, dur: 1.1, maxR: 62, color: "#f43f5e" });
+            wc.flashT = 0.45;
+            if (typeof sfx !== "undefined" && sfx.playDarkStrike) sfx.playDarkStrike();
+            else if (typeof sfx !== "undefined" && sfx.playWitchHex) sfx.playWitchHex();
+            spawnParticles(tx, ty, ["#09070c", "#a855f7", "#f43f5e", "#f5d0fe"], 24, 1.05);
+            addPopup(`🔒 ${lt.label} LOCKED by Witch!`, tx, ty - 26, "#f43f5e");
+            toast(`🔒 The Witch locked your ${lt.label}! Its abilities are disabled.`, 2500);
+          }
+
           wc.lockTarget = null;
           w.casting = false;
           w.lockCd = 1.6;

@@ -477,10 +477,30 @@
   // --------------------------------------------------------------------------
   // 4. HUMA: BOUNTIFUL WIND (LARDER 120s, HEARTH 30s) & PERMANENT 2-BUILDING WARD
   // --------------------------------------------------------------------------
+  function canWitchLockBuilding(obj) {
+    if (!obj) return false;
+    if (obj.witchLocked || obj.owlLocked) return false;
+    const wc = state && state.witchCycle;
+    if (wc && Array.isArray(wc.wardBlockedObjs) && wc.wardBlockedObjs.includes(obj)) return false;
+    return true;
+  }
+
   function triggerWardDeflect(bInfo) {
+    const now = synClock;
+    if (bInfo.obj._lastWardDeflect && now - bInfo.obj._lastWardDeflect < 2.0) return;
+    bInfo.obj._lastWardDeflect = now;
+
+    // Remember this warded building so the Witch only tests it once this Witch Sky
+    const wc = state && state.witchCycle;
+    if (wc) {
+      if (!Array.isArray(wc.wardBlockedObjs)) wc.wardBlockedObjs = [];
+      if (!wc.wardBlockedObjs.includes(bInfo.obj)) wc.wardBlockedObjs.push(bInfo.obj);
+    }
+
     const sf = typeof treeScale === "function" ? treeScale() : 1;
     const bx = layout.gridLeft + bInfo.obj.x * layout.tileW;
     const by = layout.surfaceHeight - bInfo.yOff * sf;
+    if (wardDeflects.length >= 3) wardDeflects.shift();
     wardDeflects.push({ x: bx, y: by, t: 0, dur: 0.95 });
     if (typeof sfx !== "undefined" && (sfx.playRoyalWard || sfx.playEquinoxChime)) {
       (sfx.playRoyalWard || sfx.playEquinoxChime)();
@@ -500,18 +520,24 @@
       return wd.t < wd.dur;
     });
 
+    const wc = state && state.witchCycle;
+    if (wc && !wc.active && Array.isArray(wc.wardBlockedObjs) && wc.wardBlockedObjs.length) {
+      wc.wardBlockedObjs = [];
+    }
+
+    // Abort mid-channel if the Barn Owl locks the Witch's target while she is channeling
+    if (wc && wc.active && wc.lockTarget && wc.lockTarget.obj && wc.lockTarget.obj.owlLocked) {
+      wc.lockTarget = null;
+    }
+
     const buildings = getAllSurfaceBuildings();
 
-    // Permanent Royal Ward protection: intercept Witch lockTarget or any lock attempt on warded buildings
-    const wc = state && state.witchCycle;
+    // Permanent Royal Ward protection: let the Witch finish her 3s channel once so her cooldown resets,
+    // then immediately shatter the lock and mark it tested for the rest of this Witch Sky
     buildings.forEach((b) => {
       if (!b.obj.humaProtected) return;
       if (b.obj.witchLocked) {
         b.obj.witchLocked = false;
-        triggerWardDeflect(b);
-      }
-      if (wc && wc.lockTarget && (wc.lockTarget.obj === b.obj || wc.lockTarget === b.obj)) {
-        wc.lockTarget = null;
         triggerWardDeflect(b);
       }
     });
@@ -1507,6 +1533,8 @@
   window.getHumaLarderSafeSec = getHumaLarderSafeSec;
   window.getHumaHearthCooldown = getHumaHearthCooldown;
   window.isBuildingHumaProtected = isBuildingHumaProtected;
+  window.canWitchLockBuilding = canWitchLockBuilding;
+  window.notifyRoyalWardDeflect = triggerWardDeflect;
   window.applyAlicantoGoldBonus = applyAlicantoGoldBonus;
   window.getCaladriusSickLife = getCaladriusSickLife;
   window.getCaladriusHealMult = getCaladriusHealMult;
