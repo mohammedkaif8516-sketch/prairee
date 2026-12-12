@@ -27,6 +27,7 @@
   const ZHAR_REGEN_PER_SEC = 0.4;
   const ALICANTO_SNATCH_WINDOW = 3.2;
   const HUMA_MAX_WARDED = 2;
+  const ZHAR_MAX_OWL_WARDED = 2;
 
   const ROOST_AURA_INFO = {
     silver: {
@@ -48,10 +49,10 @@
       desc: "Extends Larder safe time (75s → 120s), trims Hearth cooldown (45s → 30s), & permanently protects up to 2 random surface buildings from Witch-locks.",
     },
     mythic: {
-      name: "Everflame Core",
+      name: "Everflame Core & Ember Ward",
       color: "#fb923c",
       accent: "#dc2626",
-      desc: "Regenerates unlocked Trees & Spire (+0.4%/s) & scares away 1 surface Black-Footed Ferret every 90s.",
+      desc: "Regenerates unlocked Trees & Spire (+0.4%/s), scares 1 surface Ferret every 90s, & permanently protects up to 2 random Trees/Spires from Barn Owl locks.",
     },
   };
 
@@ -66,11 +67,14 @@
   let zharFerretCd = 0;
   let zharRegenTickTimer = 0;
   let humaWardScanTimer = 1.0;
+  let zharOwlWardScanTimer = 1.4;
 
   let retrieverFlights = [];
   let mercyFeathers = [];
   let wardCasts = [];
   let wardDeflects = [];
+  let owlWardCasts = [];
+  let owlWardDeflects = [];
   let zharFlares = [];
   let scaredFerrets = [];
   let regenTicks = [];
@@ -126,6 +130,33 @@
 
   function isBuildingHumaProtected(obj) {
     return !!(obj && obj.humaProtected);
+  }
+
+  function isBuildingOwlProtected(obj) {
+    return !!(obj && obj.zharOwlProtected);
+  }
+
+  function canOwlLockBuilding(obj) {
+    if (!obj) return false;
+    if (obj.owlLocked || obj.witchLocked) return false;
+    const oc = state && state.barnOwlCycle;
+    if (oc && Array.isArray(oc.owlWardBlockedObjs) && oc.owlWardBlockedObjs.includes(obj)) return false;
+    return true;
+  }
+
+  function getProtectedStructuresForBird(birdType) {
+    const all = getAllSurfaceBuildings();
+    if (birdType === "diamond") {
+      return all
+        .filter((b) => b.obj && b.obj.humaProtected)
+        .map((b) => ({ label: b.label, col: Math.max(1, Math.floor(b.obj.x) + 1) }));
+    }
+    if (birdType === "mythic") {
+      return all
+        .filter((b) => b.obj && b.obj.zharOwlProtected)
+        .map((b) => ({ label: b.label, col: Math.max(1, Math.floor(b.obj.x) + 1) }));
+    }
+    return [];
   }
 
   // Legacy stubs kept neutral so existing call sites stay clean and error-free
@@ -589,10 +620,58 @@
   }
 
   // --------------------------------------------------------------------------
-  // 5. ZHAR-PTITSA: EVERFLAME CORE (+0.4%/s REGEN & FERRET SCARE EVERY 90s)
+  // 5. ZHAR-PTITSA: EVERFLAME CORE (+0.4%/s REGEN, FERRET SCARE & OWL WARD)
   // --------------------------------------------------------------------------
+  function triggerOwlWardDeflect(bInfo) {
+    const now = synClock;
+    if (bInfo.obj._lastOwlWardDeflect && now - bInfo.obj._lastOwlWardDeflect < 2.0) return;
+    bInfo.obj._lastOwlWardDeflect = now;
+
+    const oc = state && state.barnOwlCycle;
+    if (oc) {
+      if (!Array.isArray(oc.owlWardBlockedObjs)) oc.owlWardBlockedObjs = [];
+      if (!oc.owlWardBlockedObjs.includes(bInfo.obj)) oc.owlWardBlockedObjs.push(bInfo.obj);
+    }
+
+    const sf = typeof treeScale === "function" ? treeScale() : 1;
+    const bx = layout.gridLeft + bInfo.obj.x * layout.tileW;
+    const by = layout.surfaceHeight - bInfo.yOff * sf;
+    if (owlWardDeflects.length >= 3) owlWardDeflects.shift();
+    owlWardDeflects.push({ x: bx, y: by, t: 0, dur: 0.95 });
+    if (typeof sfx !== "undefined" && (sfx.playZharFlare || sfx.playRoyalWard)) {
+      (sfx.playZharFlare || sfx.playRoyalWard)();
+    }
+    if (typeof addPopup === "function") {
+      addPopup(`🔥 Ember Ward blocked Owl Lock on ${bInfo.label}!`, bx, by - 26, "#fb923c");
+    }
+  }
+
   function tickZharEverflame(dt) {
     if (zharFerretCd > 0) zharFerretCd = Math.max(0, zharFerretCd - dt);
+
+    owlWardCasts = owlWardCasts.filter((c) => {
+      c.t += dt;
+      return c.t < c.dur;
+    });
+    owlWardDeflects = owlWardDeflects.filter((d) => {
+      d.t += dt;
+      return d.t < d.dur;
+    });
+
+    const oc = state && state.barnOwlCycle;
+    if (oc && !oc.active && Array.isArray(oc.owlWardBlockedObjs) && oc.owlWardBlockedObjs.length) {
+      oc.owlWardBlockedObjs = [];
+    }
+
+    // Permanent Owl-Lock immunity on Zhar-warded Trees & Spires
+    const owlTargets = getAllSurfaceBuildings().filter((b) => b.kind === "tree" || b.kind === "spire");
+    owlTargets.forEach((b) => {
+      if (!b.obj.zharOwlProtected) return;
+      if (b.obj.owlLocked) {
+        b.obj.owlLocked = false;
+        triggerOwlWardDeflect(b);
+      }
+    });
 
     regenTicks = regenTicks.filter((rt) => {
       rt.age += dt;
@@ -660,6 +739,32 @@
     });
 
     if (!isRoostAuraActive("mythic")) return;
+
+    // 0. Assign permanent Ember Ward (Owl-Lock immunity) to up to 2 random Trees/Spires
+    zharOwlWardScanTimer -= dt;
+    if (zharOwlWardScanTimer <= 0) {
+      zharOwlWardScanTimer = 1.2;
+      const wardedCount = owlTargets.filter((b) => b.obj.zharOwlProtected).length;
+      if (wardedCount < ZHAR_MAX_OWL_WARDED) {
+        const eligible = owlTargets.filter((b) => !b.obj.zharOwlProtected && !b.obj.owlLocked);
+        if (eligible.length > 0) {
+          const pick = eligible[Math.floor(Math.random() * eligible.length)];
+          pick.obj.zharOwlProtected = true;
+
+          const origin = getRoostBranchPos(3);
+          const sf = typeof treeScale === "function" ? treeScale() : 1;
+          const bx = layout.gridLeft + pick.obj.x * layout.tileW;
+          const by = layout.surfaceHeight - pick.yOff * sf;
+          owlWardCasts.push({ sx: origin.x, sy: origin.y, tx: bx, ty: by, t: 0, dur: 0.95 });
+          if (typeof sfx !== "undefined" && (sfx.playZharFlare || sfx.playRoyalWard)) {
+            (sfx.playZharFlare || sfx.playRoyalWard)();
+          }
+          if (typeof addPopup === "function") {
+            addPopup(`🔥 Zhar-ptitsa's Ember Ward bound to ${pick.label}!`, bx, by - 24, "#fb923c");
+          }
+        }
+      }
+    }
 
     // 1. Gentle +0.4%/s regeneration on unlocked Trees & Spire
     const sf = typeof treeScale === "function" ? treeScale() : 1;
@@ -1112,6 +1217,125 @@
     });
   }
 
+  function drawZharOwlWards() {
+    const sf = typeof treeScale === "function" ? treeScale() : 1;
+    const base = layout.surfaceHeight - 2;
+    const buildings = getAllSurfaceBuildings().filter((b) => b.kind === "tree" || b.kind === "spire");
+
+    // 1. Permanent braided crimson-gold Ember Cord (offset cleanly above Huma's turquoise cord)
+    buildings.forEach((b, idx) => {
+      if (!b.obj.zharOwlProtected) return;
+      const bx = layout.gridLeft + b.obj.x * layout.tileW;
+      const bandY = base - (b.kind === "spire" ? 21 : 19) * sf;
+      const halfW = (b.kind === "spire" ? 11.5 : 7.8) * sf;
+      const sway = Math.sin(synClock * 2.7 + idx * 1.9) * 1.6;
+
+      ctx.save();
+      ctx.lineCap = "round";
+
+      ctx.strokeStyle = "#1c1917";
+      ctx.lineWidth = 3.2 * sf;
+      ctx.beginPath();
+      ctx.moveTo(bx - halfW, bandY);
+      ctx.quadraticCurveTo(bx, bandY + 2.0 * sf, bx + halfW, bandY);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#dc2626";
+      ctx.lineWidth = 1.8 * sf;
+      ctx.beginPath();
+      ctx.moveTo(bx - halfW, bandY);
+      ctx.quadraticCurveTo(bx, bandY + 2.0 * sf, bx + halfW, bandY);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 1.0 * sf;
+      ctx.setLineDash([2.2 * sf, 3.0 * sf]);
+      ctx.beginPath();
+      ctx.moveTo(bx - halfW, bandY);
+      ctx.quadraticCurveTo(bx, bandY + 2.0 * sf, bx + halfW, bandY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Twin hanging crimson-amber firebird plume charms
+      [-1, 1].forEach((side) => {
+        const tx = bx + side * halfW * 0.52;
+        const ty = bandY + 1.5 * sf;
+        ctx.strokeStyle = "#991b1b";
+        ctx.lineWidth = 0.9 * sf;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.quadraticCurveTo(tx + sway * 0.5, ty + 3.0 * sf, tx + sway, ty + 5.6 * sf);
+        ctx.stroke();
+
+        ctx.fillStyle = side < 0 ? "#f97316" : "#fde047";
+        ctx.beginPath();
+        ctx.ellipse(tx + sway, ty + 6.4 * sf, 1.2 * sf, 2.0 * sf, sway * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Miniature sapphire-eyed flame clasp at center knot
+      ctx.fillStyle = "#f59e0b";
+      ctx.strokeStyle = "#1c1917";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.arc(bx, bandY + 0.9 * sf, 2.4 * sf, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#0284c7";
+      ctx.beginPath();
+      ctx.arc(bx, bandY + 0.9 * sf, 1.0 * sf, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // 2. Ember ribbon cast arc when binding a Tree/Spire
+    owlWardCasts.forEach((wc) => {
+      const p = clamp(wc.t / wc.dur, 0, 1);
+      const cx = (wc.sx + wc.tx) * 0.5;
+      const cy = Math.min(wc.sy, wc.ty) - 34;
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.globalAlpha = Math.sin(p * Math.PI) * 0.92;
+      ctx.strokeStyle = "#ea580c";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i <= 20; i++) {
+        const u = (i / 20) * Math.min(1, p * 1.25);
+        const iu = 1 - u;
+        const px = iu * iu * wc.sx + 2 * iu * u * cx + u * u * wc.tx;
+        const py = iu * iu * wc.sy + 2 * iu * u * cy + u * u * wc.ty + Math.sin(u * 14 - synClock * 9) * 3;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      const headU = Math.min(1, p * 1.25);
+      const ih = 1 - headU;
+      const hx = ih * ih * wc.sx + 2 * ih * headU * cx + headU * headU * wc.tx;
+      const hy = ih * ih * wc.sy + 2 * ih * headU * cy + headU * headU * wc.ty;
+      drawDetailedFeather(hx, hy, Math.atan2(wc.ty - wc.sy, wc.tx - wc.sx), 9, "#f97316", "#fde047", 0.95);
+      ctx.restore();
+    });
+
+    // 3. Deflection ring when blocking a Barn Owl feather lock
+    owlWardDeflects.forEach((wd) => {
+      const p = clamp(wd.t / wd.dur, 0, 1);
+      const fade = 1 - p;
+      ctx.save();
+      ctx.translate(wd.x, wd.y);
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = "#ea580c";
+      ctx.lineWidth = 2.0 * fade + 0.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12 + p * 22, 16 + p * 18, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const a = p * 4 + (i * Math.PI) / 2;
+        drawDetailedFeather(Math.cos(a) * (10 + p * 18), Math.sin(a) * (12 + p * 14), a + 1.2, 7.5, "#f97316", "#fde047", fade);
+      }
+      ctx.restore();
+    });
+  }
+
   function drawAlicantoRetrievers() {
     retrieverFlights.forEach((rf) => {
       ctx.save();
@@ -1445,8 +1669,9 @@
   function drawRoostAuras() {
     if (!state || state.view !== "burrow") return;
 
-    // Permanent Huma Wards & all active passive visuals draw even while birds fly
+    // Permanent Huma & Zhar-ptitsa Wards + all active passive visuals draw even while birds fly
     drawHumaWards();
+    drawZharOwlWards();
     drawAlicantoRetrievers();
     drawCaladriusMercyFeathers();
     drawZharEverflameFx();
@@ -1535,6 +1760,10 @@
   window.isBuildingHumaProtected = isBuildingHumaProtected;
   window.canWitchLockBuilding = canWitchLockBuilding;
   window.notifyRoyalWardDeflect = triggerWardDeflect;
+  window.isBuildingOwlProtected = isBuildingOwlProtected;
+  window.canOwlLockBuilding = canOwlLockBuilding;
+  window.notifyOwlWardDeflect = triggerOwlWardDeflect;
+  window.getProtectedStructuresForBird = getProtectedStructuresForBird;
   window.applyAlicantoGoldBonus = applyAlicantoGoldBonus;
   window.getCaladriusSickLife = getCaladriusSickLife;
   window.getCaladriusHealMult = getCaladriusHealMult;

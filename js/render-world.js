@@ -666,11 +666,140 @@
         ctx.lineTo(cx + w * 0.25, ty + h - 4);
         ctx.stroke();
       } else if (room === 'toilet') {
-        const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(w, h) * 0.6);
-        glow.addColorStop(0, roomFlooded ? 'rgba(239, 68, 68, 0.35)' : penalized ? 'rgba(250, 204, 21, 0.25)' : 'rgba(16, 185, 129, 0.28)');
-        glow.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        const t = state.time;
+        const s = Math.min(w, h);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(tx + 1, ty + 1, w - 2, h - 2, 4);
+        ctx.clip();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // 1. Clean warm sandstone backing (replaces murky green glow)
+        const glow = ctx.createRadialGradient(cx, cy, s * 0.08, cx, cy, Math.max(w, h) * 0.65);
+        if (roomFlooded) {
+          glow.addColorStop(0, 'rgba(239, 68, 68, 0.36)');
+          glow.addColorStop(1, 'rgba(185, 28, 28, 0)');
+        } else if (penalized) {
+          glow.addColorStop(0, 'rgba(217, 119, 6, 0.24)');
+          glow.addColorStop(1, 'rgba(68, 64, 60, 0)');
+        } else {
+          glow.addColorStop(0, 'rgba(186, 230, 253, 0.18)');
+          glow.addColorStop(0.65, 'rgba(120, 113, 108, 0.12)');
+          glow.addColorStop(1, 'rgba(28, 25, 23, 0)');
+        }
         ctx.fillStyle = glow;
         ctx.fillRect(tx + 1, ty + 1, w - 2, h - 2);
+
+        // Recessed stone tile alcove
+        ctx.fillStyle = '#292524';
+        ctx.strokeStyle = roomFlooded ? '#ef4444' : '#57534e';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.roundRect(tx + w * 0.1, ty + h * 0.16, w * 0.8, h * 0.72, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // 2. Smooth ivory-stone sand-bath basin
+        const bx = cx - s * 0.07;
+        const by = cy + s * 0.11;
+        const rx = s * 0.29;
+        const ry = s * 0.17;
+
+        ctx.fillStyle = '#d6d3d1';
+        ctx.strokeStyle = '#44403c';
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Neat raked cream dry sand inside basin
+        const sandG = ctx.createLinearGradient(bx - rx, by - ry, bx + rx, by + ry);
+        sandG.addColorStop(0, '#fef9c3');
+        sandG.addColorStop(0.6, '#fde68a');
+        sandG.addColorStop(1, '#d6b98c');
+        ctx.fillStyle = sandG;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, rx * 0.78, ry * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Zen-raked sand ridges
+        ctx.strokeStyle = 'rgba(180, 130, 70, 0.5)';
+        ctx.lineWidth = 0.75;
+        [-0.3, 0, 0.3].forEach((off) => {
+          ctx.beginPath();
+          ctx.moveTo(bx - rx * 0.52, by + ry * off);
+          ctx.quadraticCurveTo(bx, by + ry * (off - 0.14), bx + rx * 0.52, by + ry * off);
+          ctx.stroke();
+        });
+
+        // 3. Terracotta pot with fresh mint & lavender herb sprigs
+        const px = cx + s * 0.25;
+        const py = cy + s * 0.15;
+        ctx.fillStyle = '#b45309';
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(px - s * 0.085, py - s * 0.04);
+        ctx.lineTo(px + s * 0.085, py - s * 0.04);
+        ctx.lineTo(px + s * 0.058, py + s * 0.1);
+        ctx.lineTo(px - s * 0.058, py + s * 0.1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Mint leaves
+        ctx.fillStyle = penalized ? '#a8a29e' : '#34d399';
+        ctx.strokeStyle = penalized ? '#57534e' : '#065f46';
+        ctx.lineWidth = 0.65;
+        [
+          [-0.06, -0.1, -0.5],
+          [0.06, -0.1, 0.5],
+        ].forEach(([ox, oy, rot]) => {
+          ctx.save();
+          ctx.translate(px + s * ox, py + s * oy);
+          ctx.rotate(rot);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, s * 0.058, s * 0.032, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Lavender deodorizer stem
+        ctx.strokeStyle = penalized ? '#78716c' : '#059669';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(px, py - s * 0.04);
+        ctx.lineTo(px, py - s * 0.24);
+        ctx.stroke();
+
+        ctx.fillStyle = penalized ? '#a8a29e' : '#c4b5fd';
+        [-0.24, -0.19, -0.14].forEach((oy, idx) => {
+          ctx.beginPath();
+          ctx.arc(px + (idx % 2 === 0 ? -1.1 : 1.1), py + s * oy, 1.35, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 4. Crisp pale-blue fresh-air curls when clean & unflooded
+        if (!roomFlooded && !penalized) {
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.62)';
+          ctx.lineWidth = 0.95;
+          for (let i = 0; i < 2; i++) {
+            const drift = (t * 0.42 + i * 0.5 + tx * 0.02) % 1;
+            const wy = by - ry - 1 - drift * (s * 0.24);
+            const wx = bx + (i === 0 ? -s * 0.09 : s * 0.08) + Math.sin(t * 2.4 + i * 2) * 2.0;
+            ctx.globalAlpha = Math.sin(drift * Math.PI) * 0.72;
+            ctx.beginPath();
+            ctx.moveTo(wx - 3.4, wy);
+            ctx.quadraticCurveTo(wx, wy - 2.1, wx + 3.4, wy);
+            ctx.stroke();
+          }
+        }
+
+        ctx.restore();
       } else if (room === 'hospital') {
         const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(w, h) * 0.6);
         glow.addColorStop(0, roomFlooded ? 'rgba(239, 68, 68, 0.35)' : 'rgba(251, 113, 133, 0.32)');
@@ -825,11 +954,11 @@
         ctx.restore();
       }
 
-      if (room !== 'moss') {
+      if (room !== 'moss' && room !== 'toilet') {
         ctx.font = `${Math.max(12, Math.floor(h * 0.48))}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const icon = room === 'nursery' ? '🪺' : room === 'toilet' ? '🚽' : room === 'hospital' ? '🏥' : '👂';
+        const icon = room === 'nursery' ? '🪺' : room === 'hospital' ? '🏥' : '👂';
         ctx.fillText(icon, cx, cy - 1);
       }
       if (roomFlooded) {

@@ -1572,24 +1572,28 @@ function sanctuaryFactor() {
     // ---- Dark Witch Sky, Witch Boss, Ghost Pups & Talisman Books ----
     function findTunnelPathToNursery(startCol, targetR, targetC) {
       if (!state || state.grid[0][startCol] !== 1) return null;
-      const queue = [{ r: 0, c: startCol, path: [{ r: 0, c: startCol }] }];
-      const visited = new Set([`0,${startCol}`]);
       const dirs = [[1, 0], [0, -1], [0, 1], [-1, 0]];
-      while (queue.length > 0) {
-        const cur = queue.shift();
-        if (cur.r === targetR && cur.c === targetC) return cur.path;
-        for (const [dr, dc] of dirs) {
-          const nr = cur.r + dr, nc = cur.c + dc;
-          const key = `${nr},${nc}`;
-          if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS || visited.has(key)) continue;
-          if (state.grid[nr][nc] !== 1) continue;
-          const room = state.rooms[nr][nc];
-          if (room && !(nr === targetR && nc === targetC)) continue;
-          visited.add(key);
-          queue.push({ r: nr, c: nc, path: [...cur.path, { r: nr, c: nc }] });
+      const runBfs = (allowThroughRooms) => {
+        const queue = [{ r: 0, c: startCol, path: [{ r: 0, c: startCol }] }];
+        const visited = new Set([`0,${startCol}`]);
+        while (queue.length > 0) {
+          const cur = queue.shift();
+          if (cur.r === targetR && cur.c === targetC) return cur.path;
+          for (const [dr, dc] of dirs) {
+            const nr = cur.r + dr, nc = cur.c + dc;
+            const key = `${nr},${nc}`;
+            if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS || visited.has(key)) continue;
+            if (state.grid[nr][nc] !== 1) continue;
+            const room = state.rooms[nr][nc];
+            if (!allowThroughRooms && room && !(nr === targetR && nc === targetC)) continue;
+            visited.add(key);
+            queue.push({ r: nr, c: nc, path: [...cur.path, { r: nr, c: nc }] });
+          }
         }
-      }
-      return null;
+        return null;
+      };
+      // Prefer open tunnel paths (respecting Talisman placements), fall back to phasing through intermediate rooms
+      return runBfs(false) || runBfs(true);
     }
 
     function getNurseryTargets() {

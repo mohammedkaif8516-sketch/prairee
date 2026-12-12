@@ -5136,11 +5136,28 @@
     const auraOn = bird && typeof isRoostAuraActive === "function" && isRoostAuraActive(bird.type);
     const crownOn = typeof isCrownOfRoostActive === "function" && isCrownOfRoostActive();
     const crownPct = typeof getCrownProgress === "function" ? Math.round(getCrownProgress() * 100) : 0;
+    let protectedHtml = "";
+    if (bird && typeof getProtectedStructuresForBird === "function") {
+      if (bird.type === "diamond") {
+        const list = getProtectedStructuresForBird("diamond");
+        const names = list.length
+          ? list.map((p) => `${p.label} (Col ${p.col})`).join(", ")
+          : "None yet (waiting for an unlocked surface building)";
+        protectedHtml = `<br><br><b>🛡️ Witch-Lock Protected (${list.length}/2):</b> ${names}`;
+      } else if (bird.type === "mythic") {
+        const list = getProtectedStructuresForBird("mythic");
+        const names = list.length
+          ? list.map((p) => `${p.label} (Col ${p.col})`).join(", ")
+          : "None yet (waiting for an unlocked Tree or Spire)";
+        protectedHtml = `<br><br><b>🦉 Owl-Lock Protected (${list.length}/2):</b> ${names}`;
+      }
+    }
+
     const crownHtml = crownOn
       ? `<br><br><b>👑 Crown of the Roost (ACTIVE · ${crownPct}%):</b> Distills +1💎 every 60s from the trunk rune.`
       : "";
     const auraHtml = aura
-      ? `<br><br><b>✨ Passive Aura — ${aura.name} (${auraOn ? "ACTIVE" : "PAUSED IN FLIGHT"}):</b> ${aura.desc}${crownHtml}`
+      ? `<br><br><b>✨ Passive Aura — ${aura.name} (${auraOn ? "ACTIVE" : "PAUSED IN FLIGHT"}):</b> ${aura.desc}${protectedHtml}${crownHtml}`
       : crownHtml;
 
     const subText = bird

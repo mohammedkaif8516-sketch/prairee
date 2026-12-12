@@ -2716,15 +2716,19 @@ function updateWitchCycle(dt) {
     wc.ghostSummoned = true;
     const nurseries = getNurseryTargets();
     const openEntrances = state.entrances.filter((e) => !e.plugged);
+    const entryPool = openEntrances.length > 0 ? openEntrances : state.entrances;
+    const usedNurseries = new Set();
     const plan = [];
-    if (nurseries.length >= 2 && openEntrances.length > 0) {
+    if (nurseries.length >= 2 && entryPool.length > 0) {
       const count = Math.min(MAX_GHOST_PUPS, Math.floor(nurseries.length / 2));
       for (let i = 0; i < count; i++) {
         let path = null;
         let target = null;
         for (let k = 0; k < nurseries.length && !path; k++) {
           const cand = nurseries[(i + k) % nurseries.length];
-          const sortedEnts = [...openEntrances].sort(
+          const nKey = `${cand.r},${cand.c}`;
+          if (usedNurseries.has(nKey) && usedNurseries.size < nurseries.length) continue;
+          const sortedEnts = [...entryPool].sort(
             (a, b) => Math.abs(a.col - cand.c) - Math.abs(b.col - cand.c),
           );
           for (const ent of sortedEnts) {
@@ -2732,6 +2736,7 @@ function updateWitchCycle(dt) {
             if (p && p.length > 0) {
               path = p;
               target = cand;
+              usedNurseries.add(nKey);
               break;
             }
           }
