@@ -1743,7 +1743,7 @@ const CODEX = [
         <li><b>4-Bird Fusion:</b> once a Witch Sky is active and at least <b>1 Ghost Pup</b> is summoned, if <b>all 4 birds</b> are present, they fuse into one giant bird with all four birds' features, coil around the Witch for <b>12s</b>, and eliminate her to end her sky.</li></ul>`,
   ],
   [
-    "🧙‍♀️ Dark Witch Sky &amp; 📕 Talismans",
+    "🧙‍♀️ Dark Witch Sky & 📕 Talismans",
     `<p>Losing <b>10 pups</b> in a cycle queues a <b>25s</b> countdown (with a 10s warning) before the <b>Dark Witch Sky</b> begins. The death count is saved, so refreshing the page won't reset it.</p>
         <ul><li>A broom-riding Witch glides in slowly, pauses, then hexes exposed pups within <b>3 columns</b> left or right and summons <b>1 Ghost Pup per 2 Nurseries</b> (up to <b>4</b>; you need 2+ Nurseries reachable from an open hole). Ghosts move through dug tunnels toward Nurseries.</li>
         <li>After summoning ghosts, she channels a <b>3s Dark Sky-Strike</b> onto nearby surface buildings, sealing them with thorny <b>W-runes</b> that disable their powers until unlocked by the <b>White Fairy</b>.</li>
