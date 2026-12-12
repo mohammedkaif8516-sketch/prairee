@@ -2498,6 +2498,22 @@ function drawAllWitchLocks() {
 }
 
 const WITCH_ANIM_SPEED = 0.55; // 1 = original speed, lower = slower
+function getMobileWitchScale() {
+  if (typeof layout === "undefined" || !layout) return 1;
+  const isCompact = layout.width <= 720 || (layout.surfaceHeight || 180) <= 135;
+  if (!isCompact) return 1;
+  const wRatio = Math.max(0, Math.min(1, (layout.width - 300) / 420));
+  return 0.58 + (0.78 - 0.58) * wRatio;
+}
+function scaledWitchHandPositions(w) {
+  const hands = witchHandPositions(w);
+  const ws = getMobileWitchScale();
+  if (ws === 1) return hands;
+  return hands.map((h) => ({
+    x: w.x + (h.x - w.x) * ws,
+    y: w.y + (h.y - w.y) * ws,
+  }));
+}
 function updateWitchCycle(dt) {
   if (!state.witchCycle) {
     state.witchCycle = {
@@ -2814,7 +2830,7 @@ function updateWitchCycle(dt) {
   if (wc.summon) {
     const s = wc.summon;
     s.clock += wdt;
-    const hands = witchHandPositions(w);
+    const hands = scaledWitchHandPositions(w);
     s.plan.forEach((p, idx) => {
       if (!p.warmed && s.clock >= p.spawnAt - GHOST_RUNE_WARMUP) {
         p.warmed = true;
@@ -2976,7 +2992,7 @@ function updateWitchCycle(dt) {
       const victim = exposedPups[0];
       const vx = layout.gridLeft + victim.x * layout.tileW;
       const vy = layout.surfaceHeight - 10;
-      const h = witchHandPositions(w)[1];
+      const h = scaledWitchHandPositions(w)[1];
       wc.fx.push({
         type: "bolt",
         x1: h.x,
@@ -3743,7 +3759,7 @@ function drawWitchAndGhosts() {
 
   // ---- Summoning beams from her hands to each opening rune ----
   if (wc.witch && wc.summon) {
-    const hands = witchHandPositions(wc.witch);
+    const hands = scaledWitchHandPositions(wc.witch);
     wc.summon.plan.forEach((p, idx) => {
       if (!p.warmed || p.spawned) return;
       const h = hands[idx % 2];
@@ -3785,7 +3801,7 @@ function drawWitchAndGhosts() {
     const sf = treeScale();
     const tx = layout.gridLeft + lt.obj.x * layout.tileW;
     const ty = layout.surfaceHeight - lt.yOff * sf;
-    const wandHand = witchHandPositions(wc.witch)[1];
+    const wandHand = scaledWitchHandPositions(wc.witch)[1];
     const riftY = 12;
 
     ctx.save();
@@ -4109,12 +4125,13 @@ function drawWitchAndGhosts() {
       ctx.setLineDash([]);
     }
 
+    const ws = getMobileWitchScale();
     ctx.translate(w.x, w.y);
     ctx.rotate(w.tilt || 0);
 
     // Subtle aura behind the witch
-    const auraR = (26 + cast * 10) * pulse;
-    const aura = ctx.createRadialGradient(0, -4, 3, 0, -4, auraR);
+    const auraR = (26 + cast * 10) * pulse * ws;
+    const aura = ctx.createRadialGradient(0, -4 * ws, 3 * ws, 0, -4 * ws, auraR);
     aura.addColorStop(
       0,
       w.hitFlash > 0
@@ -4125,27 +4142,32 @@ function drawWitchAndGhosts() {
     aura.addColorStop(1, "rgba(59, 7, 100, 0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, -4, auraR, 0, Math.PI * 2);
+    ctx.arc(0, -4 * ws, auraR, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.scale(dir, 1);
+    ctx.save();
+    ctx.scale(dir * ws, ws);
     drawWitchBody(w, t, cast, ap);
+    ctx.restore();
 
-    ctx.scale(dir, 1);
     ctx.rotate(-(w.tilt || 0)); // keep the HP bar level and readable
 
     if (w.entryT >= 0.6) {
+      const barS = Math.max(0.76, ws);
       const bw = 42;
+      ctx.save();
+      ctx.translate(0, -37 * ws);
+      ctx.scale(barS, barS);
       ctx.fillStyle = "rgba(15, 7, 28, 0.85)";
       ctx.beginPath();
-      ctx.roundRect(-bw / 2 - 2, -37, bw + 4, 7, 3.5);
+      ctx.roundRect(-bw / 2 - 2, 0, bw + 4, 7, 3.5);
       ctx.fill();
       const hpGrad = ctx.createLinearGradient(-bw / 2, 0, bw / 2, 0);
       hpGrad.addColorStop(0, "#c084fc");
       hpGrad.addColorStop(1, "#f472b6");
       ctx.fillStyle = hpGrad;
       ctx.beginPath();
-      ctx.roundRect(-bw / 2, -35.8, bw * Math.max(0, w.hp / w.maxHp), 4.6, 2.3);
+      ctx.roundRect(-bw / 2, 1.2, bw * Math.max(0, w.hp / w.maxHp), 4.6, 2.3);
       ctx.fill();
       ctx.fillStyle = "#f5d0fe";
       ctx.font = "900 9px Nunito, sans-serif";
@@ -4153,23 +4175,26 @@ function drawWitchAndGhosts() {
       ctx.fillText(
         `🧙‍♀️ ${w.hp}/${w.maxHp} · ${Math.ceil(wc.timeLeft)}s`,
         0,
-        -42,
+        -5,
       );
+      ctx.restore();
     }
     ctx.restore();
   }
 
   // ---- Ghost pups: fade/scale in, flicker while materializing, wavering tails ----
+  const ghostMobScale = getMobileWitchScale();
   (wc.ghosts || []).forEach((g) => {
     const ap = g.appear === undefined ? 1 : g.appear;
     const e = easeOutCubic(ap);
-    const bob = Math.sin(g.bobPhase || t * 5) * 3;
+    const bob = Math.sin(g.bobPhase || t * 5) * 3 * ghostMobScale;
     const wave = Math.sin((g.bobPhase || t * 6) * 1.4) * 1.6;
     const flicker = ap < 1 ? 0.6 + 0.4 * Math.sin(t * 40 + g.id * 9) : 1;
+    const gScale = (0.45 + 0.55 * e) * ghostMobScale;
     ctx.save();
     ctx.globalAlpha = 0.84 * e * flicker;
     ctx.translate(g.x, g.y + bob);
-    ctx.scale(0.45 + 0.55 * e, 0.45 + 0.55 * e);
+    ctx.scale(gScale, gScale);
 
     const gr = 15 + (1 - ap) * 10;
     const wispGlow = ctx.createRadialGradient(0, -3, 1, 0, -3, gr);

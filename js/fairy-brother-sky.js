@@ -31,6 +31,18 @@
   const MAX_FX = 110;
   const BRO_SCALE = 0.9;
 
+  function getMobileBrotherScale() {
+    if (typeof layout === "undefined" || !layout) return 1;
+    const isCompact = layout.width <= 720 || (layout.surfaceHeight || 180) <= 135;
+    if (!isCompact) return 1;
+    const wRatio = clamp((layout.width - 300) / 420, 0, 1);
+    return lerp(0.58, 0.78, wRatio);
+  }
+
+  function broScale() {
+    return BRO_SCALE * getMobileBrotherScale();
+  }
+
   const GIFT_BOXES = [
     { kind: "diamonds", label: "+3💎",   amount: 3,   fill: "#f8fafc", stroke: "#cbd5e1", glow: "#ffffff", ribbon: "#93c5fd", textCol: "#0f172a" },
     { kind: "gold",     label: "+10🪙",  amount: 10,  fill: "#facc15", stroke: "#fef08a", glow: "#fde047", ribbon: "#b45309", textCol: "#451a03" },
@@ -170,8 +182,9 @@
     const lift = smooth(br.castAnim || 0) * -8;
     const L = mode === "deadly" ? 24 : 19;
     const f = br.face || br.dir || 1;
+    const bsScale = broScale();
     const lx = 9 + Math.cos(-0.8) * L, ly = -10 + lift + Math.sin(-0.8) * L;
-    return { x: br.x + f * lx * BRO_SCALE, y: br.y + ly * BRO_SCALE };
+    return { x: br.x + f * lx * bsScale, y: br.y + ly * bsScale };
   }
 
   function findEntryHoleCenter(nearX) {
@@ -823,7 +836,7 @@
     const left = layout.gridLeft + 20, right = layout.gridLeft + COLS * layout.tileW - 20;
     const sx = lerp(right, left, smooth(p));
     const deadly = bs.mode === "deadly";
-    const ex = br.x, ey = br.y - 20 * BRO_SCALE;
+    const ex = br.x, ey = br.y - 20 * broScale();
     const fade = Math.sin(p * Math.PI);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
@@ -929,10 +942,13 @@
         ? smooth(Math.max(0, sr.timer - WAND_THROW_SEC) / Math.max(0.01, WAND_MORPH_SEC))
         : (sr.phase === "wand_back" ? 1 - smooth(sr.timer / WAND_MORPH_SEC) : 0);
 
+      const ms = getMobileBrotherScale();
       ctx.save();
       ctx.translate(sr.wandX, sr.wandY);
+      ctx.scale(ms, ms);
 
       if (inAirThrow) {
+
         const airAura = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
         airAura.addColorStop(0, "rgba(239, 68, 68, 0.75)");
         airAura.addColorStop(0.55, "rgba(24, 4, 10, 0.85)");
@@ -979,28 +995,30 @@
       }
       ctx.restore();
     } else if (sr.phase === "hunting" && sr.trail.length > 1) {
+      const ms = getMobileBrotherScale();
       const tr = sr.trail.concat([{ x: sr.snakeX, y: sr.snakeY }]);
       ctx.save();
       ctx.lineCap = "round"; ctx.lineJoin = "round";
-      ctx.shadowColor = "rgba(239,68,68,0.9)"; ctx.shadowBlur = 10;
+      ctx.shadowColor = "rgba(239,68,68,0.9)"; ctx.shadowBlur = 10 * ms;
       for (let i = 1; i < tr.length; i++) {
         const u = i / (tr.length - 1);
-        const wob = Math.sin(t * 5 - i * 0.7) * 1.6 * (1 - u * 0.4);
+        const wob = Math.sin(t * 5 - i * 0.7) * 1.6 * ms * (1 - u * 0.4);
         ctx.strokeStyle = i % 3 === 0 ? "#7f1d1d" : "#450a0a";
-        ctx.lineWidth = 1.5 + u * 5.6;
+        ctx.lineWidth = (1.5 + u * 5.6) * ms;
         ctx.beginPath();
         ctx.moveTo(tr[i - 1].x, tr[i - 1].y + wob);
         ctx.lineTo(tr[i].x, tr[i].y + wob);
         ctx.stroke();
       }
       ctx.shadowBlur = 0;
-      ctx.strokeStyle = "rgba(248,113,113,0.55)"; ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(248,113,113,0.55)"; ctx.lineWidth = Math.max(0.7, ms);
       ctx.beginPath();
-      tr.forEach((p, i) => { const wob = Math.sin(t * 5 - i * 0.7) * 1.6; if (i) ctx.lineTo(p.x, p.y + wob); else ctx.moveTo(p.x, p.y + wob); });
+      tr.forEach((p, i) => { const wob = Math.sin(t * 5 - i * 0.7) * 1.6 * ms; if (i) ctx.lineTo(p.x, p.y + wob); else ctx.moveTo(p.x, p.y + wob); });
       ctx.stroke();
 
       ctx.translate(sr.snakeX, sr.snakeY);
       ctx.rotate(sr.ang);
+      ctx.scale(ms, ms);
       ctx.shadowColor = "#ef4444"; ctx.shadowBlur = 8;
       ctx.fillStyle = "#1c0508"; ctx.strokeStyle = "#f87171"; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.ellipse(1, 0, 8, 5.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -1086,9 +1104,10 @@
       skin: "255,240,226", skinShade: "238,200,184", iris: "120,186,255",
     };
 
+    const bScale = broScale();
     ctx.save();
     ctx.translate(br.x, br.y);
-    ctx.scale((br.face || br.dir || 1) * BRO_SCALE, BRO_SCALE);
+    ctx.scale((br.face || br.dir || 1) * bScale, bScale);
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
@@ -1341,9 +1360,10 @@
     const rgba = (c, a) => `rgba(${c},${a})`;
     const hemY = 18;
 
+    const bScale = broScale();
     ctx.save();
     ctx.translate(br.x, br.y);
-    ctx.scale((br.face || br.dir || 1) * BRO_SCALE, BRO_SCALE);
+    ctx.scale((br.face || br.dir || 1) * bScale, bScale);
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
@@ -1668,10 +1688,11 @@
     bs.fadingPups.forEach((fp) => {
       const k = clamp(fp.t / fp.dur, 0, 1);
       const alpha = Math.pow(1 - k, 1.3);
+      const fpScale = (1 - k * 0.25) * getMobileBrotherScale();
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(fp.x, fp.y);
-      ctx.scale(1 - k * 0.25, 1 - k * 0.25);
+      ctx.scale(fpScale, fpScale);
 
       const rg = ctx.createRadialGradient(0, 0, 1, 0, 0, 16 + k * 8);
       rg.addColorStop(0, "rgba(239, 68, 68, 0.75)");

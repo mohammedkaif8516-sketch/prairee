@@ -6,6 +6,14 @@ const PHOENIX_MAX_HP = 3;
 const GOLD_BOX_DURATION = 18;
 const GOLD_BOX_REWARD = 12;
 
+function getMobilePhoenixScale() {
+  if (typeof layout === 'undefined' || !layout) return 1;
+  const isCompact = layout.width <= 720 || (layout.surfaceHeight || 180) <= 135;
+  if (!isCompact) return 1;
+  const wRatio = Math.max(0, Math.min(1, (layout.width - 300) / 420));
+  return 0.58 + (0.78 - 0.58) * wRatio;
+}
+
 function spawnGoldenPhoenix() {
   if (!state || state.phoenix) return;
   const fromLeft = Math.random() < 0.5;
@@ -247,10 +255,12 @@ function drawPhoenixAndBoxes() {
   const ph = state.phoenix;
   const dir = ph.vx >= 0 ? 1 : -1;
   const flap = Math.sin(ph.phase * 2.2);
-  const hoverY = ph.y + Math.sin(ph.phase) * 4.5;
+  const ps = getMobilePhoenixScale();
+  const hoverY = ph.y + Math.sin(ph.phase) * 4.5 * ps;
 
   ctx.save();
   ctx.translate(ph.x, hoverY);
+  ctx.scale(ps, ps);
 
   // Soft golden solar aura
   const auraR = 28 + Math.sin(t * 5) * 3;

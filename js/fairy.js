@@ -7,6 +7,15 @@ const FAIRY_MAX_HEALS_BEFORE_STATUE = 3; // > 3 heals (on 4th) -> turns to stone
 const FAIRY_ENTRY_DUR = 2.4;
 const MOON_CHARGE_COST = { diamonds: 4, gold: 20, food: 300 };
 
+function getMobileFairyScale(sf = 1) {
+  if (typeof layout === 'undefined' || !layout) return sf;
+  const isCompact = layout.width <= 720 || (layout.surfaceHeight || 180) <= 135;
+  if (!isCompact) return sf;
+  const wRatio = Math.max(0, Math.min(1, (layout.width - 300) / 420));
+  const mob = 0.58 + (0.78 - 0.58) * wRatio;
+  return Math.min(sf, mob);
+}
+
 function getMoonChargeCost() {
   const mult = typeof getCaladriusMoonCostMult === 'function' ? getCaladriusMoonCostMult() : 1;
   return {
@@ -342,6 +351,7 @@ function drawMoonChargeBursts(moon) {
 function drawFairyAndStatue() {
   if (!state || state.view !== 'burrow') return;
   const sf = treeScale();
+  const fSf = getMobileFairyScale(sf);
   const t = state.time;
 
   // --- 1. Charged Moon Aura, Charge Bursts & Rejuvenating Moonbeam ---
@@ -471,10 +481,10 @@ function drawFairyAndStatue() {
       const swayWave = Math.sin(t * 3.4) * 2.5 * sf;
       const d = f.dir;
 
-      const handX = f.x + d * 7 * sf;
-      const handY = f.y - 9 * sf;
-      const tipX = f.x + d * (12.5 - 2.2 * raise) * sf + swayWave * 0.35;
-      const tipY = f.y - (16 + 21 * raise) * sf + Math.cos(t * 3.8) * 1.6 * sf;
+      const handX = f.x + d * 7 * fSf;
+      const handY = f.y - 9 * fSf;
+      const tipX = f.x + d * (12.5 - 2.2 * raise) * fSf + swayWave * 0.35;
+      const tipY = f.y - (16 + 21 * raise) * fSf + Math.cos(t * 3.8) * 1.6 * fSf;
 
       const apX = tipX + (tx - tipX) * 0.34;
       const apY = Math.max(6, Math.min(11 * sf, tipY - 22 * sf));
@@ -732,20 +742,21 @@ function drawFairyAndStatue() {
       ctx.restore();
     });
 
-    drawWhiteFairyBody(f.x, f.y, sf, f.phase, !!f.target && !f.descending && f.entryT >= 1, 1, f.dir, f.tilt);
+    drawWhiteFairyBody(f.x, f.y, fSf, f.phase, !!f.target && !f.descending && f.entryT >= 1, 1, f.dir, f.tilt);
 
     if (!f.descending && f.entryT >= 0.8) {
       ctx.save();
-      ctx.font = '900 8.5px Nunito, sans-serif';
+      ctx.font = `900 ${Math.max(7.5, +(8.5 * Math.max(0.85, fSf)).toFixed(1))}px Nunito, sans-serif`;
       ctx.textAlign = 'center';
       ctx.fillStyle = '#f8fafc';
-      ctx.fillText(`🧚‍♀️ ${Math.ceil(f.timeLeft)}s · Healed ${f.heals}`, f.x, f.y - 24 * sf);
+      ctx.fillText(`🧚‍♀️ ${Math.ceil(f.timeLeft)}s · Healed ${f.heals}`, f.x, f.y - 24 * fSf);
       ctx.restore();
     }
   }
 
   // --- 3. Sculpted Stone Fairy Statue & Rejuvenation Effects ---
   if (state.fairyStatue) {
+    const sf = fSf;
     const st = state.fairyStatue;
     const dragging = state.fairyStatueDrag && state.fairyStatueDrag.statue === st;
     const sx = dragging ? state.fairyStatueDrag.px : layout.gridLeft + st.x * layout.tileW;

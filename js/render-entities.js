@@ -79,6 +79,14 @@
       });
     }
 
+    function getMobileEntityScale() {
+      if (typeof layout === 'undefined' || !layout) return 1;
+      const isCompact = layout.width <= 720 || (layout.surfaceHeight || 180) <= 135;
+      if (!isCompact) return 1;
+      const wRatio = Math.max(0, Math.min(1, (layout.width - 300) / 420));
+      return 0.58 + (0.78 - 0.58) * wRatio;
+    }
+
     const SICK_MAX = 40;
     function healStage(dog) {
       const p = Math.max(0, Math.min(1, 1 - dog.sick / SICK_MAX));
@@ -109,7 +117,11 @@
       const heartY = stage === 0 ? by : by - 14;
       const urgentPulse = heartsLeft === 1 && !dog.healing ? 0.55 + 0.45 * Math.sin(state.time * 12) : 1;
 
+      const badgeS = getMobileEntityScale();
       ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(badgeS, badgeS);
+      ctx.translate(-x, -y);
       ctx.fillStyle = stage === 0 ? 'rgba(250, 204, 21, 0.26)' : 'rgba(74, 222, 128, 0.26)';
       ctx.beginPath();
       ctx.arc(x, y - 6, 14, 0, Math.PI * 2);
@@ -153,10 +165,11 @@
     }
 
     function drawRealisticPrairieDog(x, y, role, dogState, dir, phase) {
+      const s = getMobileEntityScale();
       ctx.save();
       ctx.translate(x, y);
       if (dogState === 'hiding') ctx.globalAlpha = 0.72;
-      ctx.scale(dir, 1);
+      ctx.scale(dir * s, s);
 
       const isSentinel = role === 'sentinel';
       const bob = dogState === 'foraging' ? Math.sin(phase * 7) * 1.2 : 0;
@@ -280,19 +293,20 @@
     }
 
     function drawRealisticHawk(x, y, surfY, dir, time, scared, purpleBurn = false) {
+      const s = getMobileEntityScale();
       const flap = Math.sin(time * (purpleBurn ? 4.2 : scared ? 18 : 7.5)) * (purpleBurn ? 0.55 : 1);
-      const hoverY = y + (purpleBurn ? 10 : 0) + Math.sin(time * (purpleBurn ? 2.0 : 3.5)) * 4;
+      const hoverY = y + (purpleBurn ? 10 * s : 0) + Math.sin(time * (purpleBurn ? 2.0 : 3.5)) * 4 * s;
 
       ctx.save();
       ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
       ctx.beginPath();
-      ctx.ellipse(x, surfY - 2, 24 - flap * 4, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, surfY - 2, (24 - flap * 4) * s, 4.5 * s, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       ctx.save();
       ctx.translate(x, hoverY);
-      ctx.scale(dir, 1);
+      ctx.scale(dir * s, s);
 
       ctx.fillStyle = '#451a03';
       ctx.beginPath();
@@ -367,9 +381,10 @@
     }
 
     function drawRealisticCoyote(x, surfY, dir, walkPhase, scared, scale = 1.0, purpleBurn = false) {
+      const s = scale * getMobileEntityScale();
       ctx.save();
       ctx.translate(x, surfY);
-      ctx.scale(dir * scale, scale);
+      ctx.scale(dir * s, s);
 
       const stride = Math.sin(walkPhase) * 6;
       const crouch = scared ? -2 : 2;
@@ -460,9 +475,10 @@
     }
 
     function drawRealisticHuman(x, surfY, dir, walkPhase, scared, purpleBurn = false) {
+      const s = getMobileEntityScale();
       ctx.save();
       ctx.translate(x, surfY);
-      ctx.scale(dir, 1);
+      ctx.scale(dir * s, s);
 
       const swing = Math.sin(walkPhase) * 6;
 

@@ -25,6 +25,14 @@
     return t * t * (3 - 2 * t);
   };
 
+  function getMobileOwlScale() {
+    if (typeof layout === "undefined" || !layout) return 1;
+    const isCompact = layout.width <= 720 || (layout.surfaceHeight || 180) <= 135;
+    if (!isCompact) return 1;
+    const wRatio = clamp((layout.width - 300) / 420, 0, 1);
+    return lerp(0.58, 0.78, wRatio);
+  }
+
   function ensureOwlState() {
     if (!state) return null;
     if (!state.barnOwlCycle) {
@@ -632,7 +640,7 @@
     const flap = Math.sin(owl.wingPhase);
     const perching = owl.mode === "perching_lock";
     const hunting = owl.mode === "hunting";
-    const scale = 1.54;
+    const scale = 1.54 * getMobileOwlScale();
     const breath = 1 + Math.sin(t * 2.1) * 0.014;
 
     ctx.save();
@@ -1065,20 +1073,24 @@
     const label = `${secs}s`;
     const urgent = secs <= 6;
 
+    const ms = getMobileOwlScale();
+    const badgeScale = Math.max(0.76, ms);
     ctx.save();
-    const bx = owl.x + 36;
-    const by = owl.y - 4;
+    const bx = owl.x + 36 * ms;
+    const by = owl.y - 4 * ms;
+    ctx.translate(bx, by);
+    ctx.scale(badgeScale, badgeScale);
     const pillW = secs >= 100 ? 36 : 30;
     const pillH = 17;
 
-    const pg = ctx.createLinearGradient(0, by - pillH / 2, 0, by + pillH / 2);
+    const pg = ctx.createLinearGradient(0, -pillH / 2, 0, pillH / 2);
     pg.addColorStop(0, "rgba(40, 16, 6, 0.95)");
     pg.addColorStop(1, "rgba(14, 5, 2, 0.95)");
     ctx.fillStyle = pg;
     ctx.strokeStyle = urgent ? "#f87171" : "#f59e0b";
     ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.roundRect(bx - pillW / 2, by - pillH / 2, pillW, pillH, 6);
+    ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 6);
     ctx.fill();
     ctx.stroke();
 
@@ -1086,7 +1098,7 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = urgent ? "#fca5a5" : "#fef08a";
-    ctx.fillText(label, bx, by + 0.5);
+    ctx.fillText(label, 0, 0.5);
     ctx.restore();
   }
 
@@ -1138,11 +1150,12 @@
     if (oc.owl && oc.owl.mode !== "perching_lock") {
       const gy = layout.surfaceHeight - 3;
       const alt = clamp((gy - oc.owl.y) / Math.max(60, layout.surfaceHeight), 0, 1);
-      const sw = (24 - alt * 10) * sf;
+      const owlScale = getMobileOwlScale();
+      const sw = (24 - alt * 10) * owlScale;
       ctx.save();
       ctx.fillStyle = `rgba(10, 4, 2, ${0.3 * (1 - alt * 0.7)})`;
       ctx.beginPath();
-      ctx.ellipse(oc.owl.x, gy, sw, 3.2 * sf, 0, 0, Math.PI * 2);
+      ctx.ellipse(oc.owl.x, gy, sw, 3.2 * owlScale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
