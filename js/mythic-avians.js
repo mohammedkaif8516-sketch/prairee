@@ -149,8 +149,9 @@
       return false;
     }
     const err = roostValidCol(col);
-    const px = layout.gridLeft + (col + 0.5) * layout.tileW;
-    const py = layout.surfaceHeight - 36;
+    const rbPreview = getRoostBounds(true);
+    const px = rbPreview.x;
+    const py = rbPreview.baseY + 8;
     if (err) {
       addPopup(err, px, py, "#fca5a5");
       return false;
@@ -160,16 +161,16 @@
       return false;
     }
     state.diamonds -= ROOST_TREE_COST_DIAMONDS;
-    av.roostCol = col;
+    av.roostCol = COLS - 1;
     av.birds.forEach((b) => {
       if (b) b.ascendTimer = 1.6;
     });
     saveAvianState();
     if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
     if (typeof spawnParticles === "function") {
-      spawnParticles(px, layout.surfaceHeight - 10, ["#fde047", "#6ee7b7", "#c4b5fd", "#ffffff"], 26, 1.05);
+      spawnParticles(px, 48, ["#fde68a", "#b45309", "#67e8f9", "#cbd5e1"], 20, 0.9);
     }
-    addPopup(`🌳 Mythic Roost Tree planted! (-${ROOST_TREE_COST_DIAMONDS}💎)`, px, py, "#6ee7b7");
+    addPopup(`🪶 Hanging Roost mounted! (-${ROOST_TREE_COST_DIAMONDS}💎)`, px - 28, py, "#6ee7b7");
     if (typeof toast === "function") {
       toast("🌳 Mythic Roost Tree planted! Hatched birds will now roost on its 4 branches and defend the colony.", 4200);
     }
@@ -182,9 +183,9 @@
     const av = ensureAvianState();
     if (!av || !isRoostTreePlanted(av) || !state || !state.running || state.paused) return false;
 
-    const oldCol = av.roostCol;
-    const oldX = layout.gridLeft + (oldCol + 0.5) * layout.tileW;
-    const oldY = layout.surfaceHeight - 32;
+    const oldRb = getRoostBounds(true);
+    const oldX = oldRb.x;
+    const oldY = oldRb.baseY + 8;
     const refundDia = Math.floor(ROOST_TREE_COST_DIAMONDS / 2);
 
     av.roostCol = null;
@@ -211,7 +212,7 @@
     saveAvianState();
     if (typeof sfx !== "undefined" && sfx.playBuild) sfx.playBuild();
     if (typeof spawnParticles === "function") {
-      spawnParticles(oldX, layout.surfaceHeight - 12, ["#fde68a", "#6ee7b7", "#78350f", "#ffffff"], 24, 0.95);
+      spawnParticles(oldX, 48, ["#fde68a", "#b45309", "#78350f", "#cbd5e1"], 20, 0.9);
     }
     addPopup(`🌳 Roost Tree removed (+${refundDia}💎) · Birds returning underground`, oldX, oldY, "#fde68a");
     if (typeof toast === "function") {
@@ -241,40 +242,21 @@
   function getRoostBounds(ignoreDrag = false) {
     const av = ensureAvianState();
     const planted = isRoostTreePlanted(av);
-    const col = planted ? clamp(av.roostCol, 0, COLS - 1) : 2;
-    const draggingPx = !ignoreDrag && av && av.roostDrag ? av.roostDrag.px : null;
-    const x =
-      typeof draggingPx === "number"
-        ? draggingPx
-        : layout.gridLeft + (col + 0.5) * layout.tileW;
-    const baseY = layout.surfaceHeight - 2;
-    const floorH = Math.max(18, Math.min(24, layout.tileH * 0.52));
-    const totalH = floorH * 4 + 18;
-    const width = Math.max(76, layout.tileW * 2.35);
+    const col = planted ? clamp(av.roostCol, 0, COLS - 1) : COLS - 1;
+    const width = Math.max(88, Math.min(112, layout.tileW * 2.55));
+    const minX = width * 0.5 + 10;
+    const maxX = Math.max(minX, layout.width - width * 0.5 - 14);
+    const draggingPx = !ignoreDrag && av && av.roostDrag ? clamp(av.roostDrag.px, minX, maxX) : null;
+    // Anchored cleanly in the top-right corner so 100% of the ground stays free
+    const x = typeof draggingPx === "number" ? draggingPx : maxX;
+    const floorH = 20;
+    const totalH = 84;
+    const baseY = totalH; // hangs from y = 0 down to y = 84
     return { x, baseY, floorH, totalH, width, col, planted };
   }
 
   function roostValidCol(col) {
-    if (col < 0 || col >= COLS) return "Out of bounds";
-    if (state.grid && state.grid[0] && state.grid[0][col] === 1) {
-      return "Cannot place roost over a burrow hole";
-    }
-    if (Array.isArray(state.entrances) && state.entrances.some((e) => Math.abs(e.col - col) <= 1)) {
-      return "Keep at least 2 cols from burrow holes";
-    }
-    const center = col + 0.5;
-    if (Array.isArray(state.trees) && state.trees.some((t) => Math.abs(t.x - center) < 1.8)) {
-      return "Too close to a Magical Tree";
-    }
-    if (Array.isArray(state.spires) && state.spires.some((s) => Math.abs(s.x - center) < 1.8)) {
-      return "Too close to a Lookout Spire";
-    }
-    if (Array.isArray(state.condensers) && state.condensers.some((c) => Math.abs(c.x - center) < 1.6)) {
-      return "Too close to Starlight Condenser";
-    }
-    if (Array.isArray(state.sundials) && state.sundials.some((d) => Math.abs(d.x - center) < 1.6)) {
-      return "Too close to Sun-Dial Beacon";
-    }
+    // Hanging aerial roost never touches the ground
     return null;
   }
 
@@ -299,16 +281,18 @@
       };
     }
     const rb = getRoostBounds(true);
-    const branchOffsets = [
-      { dx: -rb.width * 0.29, dy: rb.floorH * 0.96 },
-      { dx: rb.width * 0.29, dy: rb.floorH * 1.76 },
-      { dx: -rb.width * 0.26, dy: rb.floorH * 2.56 },
-      { dx: rb.width * 0.26, dy: rb.floorH * 3.36 },
+    const armX = rb.width * 0.28;
+    // Matches 1 (top-left), 2 (top-right), 3 (bottom-left), 4 (bottom-right)
+    const perchSlots = [
+      { x: rb.x - armX, y: 26 },
+      { x: rb.x + armX, y: 26 },
+      { x: rb.x - armX, y: 62 },
+      { x: rb.x + armX, y: 62 },
     ];
-    const b = branchOffsets[idx];
+    const p = perchSlots[idx];
     return {
-      x: rb.x + b.dx,
-      y: rb.baseY - b.dy - 5,
+      x: p.x,
+      y: p.y,
       floorH: rb.floorH,
       width: rb.width,
       underground: false,
@@ -1284,7 +1268,7 @@
               ? Math.sin(av.clock * 2.1 + bird.floor) * 1.4
               : Math.sin(av.clock * 1.5 + bird.floor * 1.3) * 0.45;
           bird.y = damp(bird.y, restY + gentleBob, 10, dt);
-          bird.dir = 1;
+          bird.dir = anchor.underground ? 1 : -1;
           bird.tilt = damp(bird.tilt || 0, 0, 10, dt);
           bird.wingSpread = damp(
             bird.wingSpread ?? 0,
@@ -1592,422 +1576,203 @@
     updateEffects(dt, av);
   }
 
-  // ---------- Drawing: Comprehensive 4-Branch Magical Roost Tree ----------
+  // ---------- Drawing: Top-Right Hanging 4-Perch Structure (1, 2 / 3, 4) ----------
   function drawMagicalRoostTreeArt(x, baseY, width, totalH, t, allFour, showBranches, roostingCount = 0) {
-    const trunkTop = baseY - totalH + 16;
-    const pulse = 0.88 + 0.12 * Math.sin(t * 2.4);
-    const sway = Math.sin(t * 1.35) * 1.6;
+    const topY = baseY - totalH; // 0 (top edge of canvas)
+    const row1Y = topY + 32;     // Crossbar 1: slots 1 (left) & 2 (right)
+    const row2Y = topY + 68;     // Crossbar 2: slots 3 (left) & 4 (right)
+    const halfSpan = width * 0.46;
+    const armX = width * 0.28;
+    const sway = Math.sin(t * 1.25) * 0.9;
     const birdRatio = clamp(roostingCount / 4, 0, 1);
 
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // 1. Rich twilight ground shadow & enchanted root-bed aura
-    ctx.fillStyle = "rgba(8, 14, 26, 0.48)";
+    // Subtle pendulum pivot from the top ceiling bracket
+    ctx.translate(x, topY);
+    ctx.rotate(sway * 0.008);
+    ctx.translate(-x, -topY);
+
+    // 1. Forged ceiling mount plate & hanging brass swivel ring at top edge
+    ctx.fillStyle = "#1c1917";
+    ctx.strokeStyle = allFour ? "#ca8a04" : "#57534e";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.ellipse(x, baseY + 1.8, width * 0.52, 5.2, 0, 0, Math.PI * 2);
+    ctx.roundRect(x - 14, topY, 28, 6, [0, 0, 3, 3]);
+    ctx.fill();
+    ctx.stroke();
+
+    // Two tiny brass mount rivets
+    ctx.fillStyle = "#d97706";
+    ctx.beginPath();
+    ctx.arc(x - 9, topY + 3, 1.1, 0, Math.PI * 2);
+    ctx.arc(x + 9, topY + 3, 1.1, 0, Math.PI * 2);
     ctx.fill();
 
-    const groundAura = ctx.createRadialGradient(x, baseY - 2, 2, x, baseY - 2, width * 0.62);
-    groundAura.addColorStop(0, allFour ? "rgba(254, 240, 138, 0.42)" : "rgba(52, 211, 153, 0.32)");
-    groundAura.addColorStop(0.55, "rgba(167, 139, 250, 0.18)");
-    groundAura.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = groundAura;
+    // Swivel eye-ring holding the vertical rod
+    ctx.strokeStyle = allFour ? "#eab308" : "#a8a29e";
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.ellipse(x, baseY - 1, width * 0.62, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(x, topY + 8, 3.0, 0, Math.PI * 2);
+    ctx.stroke();
 
-    // 2. Celestial multi-layered ambient halo behind canopy
-    const canopyCenterY = baseY - totalH * 0.62;
-    const aura = ctx.createRadialGradient(x, canopyCenterY, 6, x, canopyCenterY, width * 0.94 * pulse);
-    aura.addColorStop(0, allFour ? "rgba(254, 240, 138, 0.42)" : "rgba(110, 231, 183, 0.28)");
-    aura.addColorStop(0.45, allFour ? "rgba(103, 232, 249, 0.22)" : "rgba(192, 132, 252, 0.18)");
-    aura.addColorStop(0.78, "rgba(244, 114, 182, 0.08)");
-    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = aura;
+    // 2. Central vertical turned-wood & iron hanging shaft
+    const shaftW = 5.4;
+    const shaftGrad = ctx.createLinearGradient(x - shaftW * 0.5, 0, x + shaftW * 0.5, 0);
+    shaftGrad.addColorStop(0, "#291408");
+    shaftGrad.addColorStop(0.42, "#78350f");
+    shaftGrad.addColorStop(0.72, "#92400e");
+    shaftGrad.addColorStop(1, "#1c0d04");
+    ctx.fillStyle = shaftGrad;
+    ctx.strokeStyle = "#1c1917";
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
-    ctx.arc(x, canopyCenterY, width * 0.94 * pulse, 0, Math.PI * 2);
+    ctx.roundRect(x - shaftW * 0.5, topY + 10, shaftW, baseY - topY - 17, 2);
     ctx.fill();
+    ctx.stroke();
 
-    // 3. Deep emerald & indigo-tinted back canopy foliage silhouette
-    const backPuffs = [
-      { dx: -width * 0.28, dy: -totalH * 0.61, r: 21 },
-      { dx: width * 0.28, dy: -totalH * 0.63, r: 21 },
-      { dx: -width * 0.16, dy: -totalH * 0.85, r: 20 },
-      { dx: width * 0.16, dy: -totalH * 0.85, r: 20 },
-      { dx: 0, dy: -totalH * 0.93, r: 19 },
-    ];
-    backPuffs.forEach((bp) => {
-      ctx.fillStyle = "#04392b";
-      ctx.beginPath();
-      ctx.arc(x + bp.dx + sway * 0.4, baseY + bp.dy, bp.r, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    // 4. Buttress Roots Gripping the Soil (4 curved spurs with dark underside shading)
-    const rootSpurs = [
-      { dir: -1, spread: 21, arch: 7.5, thick: 4.4 },
-      { dir: -1, spread: 13.5, arch: 5.5, thick: 3.4 },
-      { dir: 1, spread: 14.5, arch: 5.8, thick: 3.5 },
-      { dir: 1, spread: 21.5, arch: 7.8, thick: 4.5 },
-    ];
-    rootSpurs.forEach((rs) => {
-      const rx0 = x + rs.dir * 5;
-      const ry0 = baseY - 11;
-      const rxCtrl = x + rs.dir * (rs.spread * 0.62);
-      const ryCtrl = baseY - rs.arch;
-      const rxEnd = x + rs.dir * rs.spread;
-      const ryEnd = baseY + 0.4;
-
-      // Dark soil-grip underside shadow
-      ctx.strokeStyle = "#1c0a02";
-      ctx.lineWidth = rs.thick + 1.6;
-      ctx.beginPath();
-      ctx.moveTo(rx0, ry0 + 1.2);
-      ctx.quadraticCurveTo(rxCtrl, ryCtrl + 1.6, rxEnd, ryEnd + 0.8);
-      ctx.stroke();
-
-      // Main root spur body
-      const rGrad = ctx.createLinearGradient(rx0, ry0, rxEnd, ryEnd);
-      rGrad.addColorStop(0, "#5c280a");
-      rGrad.addColorStop(0.55, "#7c3aed".replace("#7c3aed", "#78350f"));
-      rGrad.addColorStop(1, "#3b1704");
-      ctx.strokeStyle = rGrad;
-      ctx.lineWidth = rs.thick;
-      ctx.beginPath();
-      ctx.moveTo(rx0, ry0);
-      ctx.quadraticCurveTo(rxCtrl, ryCtrl, rxEnd, ryEnd);
-      ctx.stroke();
-
-      // Warm amber highlight along top edge of root spur
-      ctx.strokeStyle = allFour ? "rgba(253, 224, 71, 0.55)" : "rgba(217, 119, 6, 0.48)";
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(rx0, ry0 - rs.thick * 0.32);
-      ctx.quadraticCurveTo(rxCtrl, ryCtrl - rs.thick * 0.32, rxEnd - rs.dir * 1.5, ryEnd - 0.6);
-      ctx.stroke();
-    });
-
-    // 5. Twisted Twin-Strand Ancient Trunk with Dark Inner Shadow Crevice
-    const leftRidge = [
-      { x: x - 11.5, y: baseY - 1 },
-      { x: x - 7.8, y: baseY - totalH * 0.25 },
-      { x: x - 4.2, y: baseY - totalH * 0.52 },
-      { x: x - 6.8, y: baseY - totalH * 0.76 },
-      { x: x - 4.4, y: trunkTop + 4 },
-    ];
-    const rightRidge = [
-      { x: x + 11.5, y: baseY - 1 },
-      { x: x + 6.4, y: baseY - totalH * 0.28 },
-      { x: x + 8.2, y: baseY - totalH * 0.54 },
-      { x: x + 4.4, y: baseY - totalH * 0.78 },
-      { x: x + 4.6, y: trunkTop + 4 },
-    ];
-
-    // Base trunk silhouette
-    const trunkGrad = ctx.createLinearGradient(x - 14, baseY, x + 14, trunkTop);
-    trunkGrad.addColorStop(0, "#240d03");
-    trunkGrad.addColorStop(0.32, "#592509");
-    trunkGrad.addColorStop(0.68, "#854d0e");
-    trunkGrad.addColorStop(1, "#3f1703");
-
-    ctx.fillStyle = trunkGrad;
-    ctx.strokeStyle = allFour ? "#fde047" : "#b45309";
+    // Fine inlaid heartwood rune seam down the vertical rod (no glare, brightens subtly per bird)
+    const veinAlpha = 0.25 + birdRatio * 0.55;
+    const veinCol = allFour ? "#eab308" : birdRatio >= 0.5 ? "#38bdf8" : "#10b981";
+    ctx.strokeStyle = veinCol;
+    ctx.globalAlpha = veinAlpha;
     ctx.lineWidth = 1.05;
     ctx.beginPath();
-    ctx.moveTo(leftRidge[0].x, leftRidge[0].y);
-    ctx.bezierCurveTo(
-      leftRidge[1].x,
-      leftRidge[1].y,
-      leftRidge[2].x,
-      leftRidge[2].y,
-      leftRidge[3].x,
-      leftRidge[3].y
-    );
-    ctx.lineTo(leftRidge[4].x, leftRidge[4].y);
-    ctx.lineTo(rightRidge[4].x, rightRidge[4].y);
-    ctx.lineTo(rightRidge[3].x, rightRidge[3].y);
-    ctx.bezierCurveTo(
-      rightRidge[2].x,
-      rightRidge[2].y,
-      rightRidge[1].x,
-      rightRidge[1].y,
-      rightRidge[0].x,
-      rightRidge[0].y
-    );
+    ctx.moveTo(x, topY + 14);
+    ctx.lineTo(x, baseY - 11);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // 3. Two Horizontal Perch Crossbars (Upper: 1 & 2, Lower: 3 & 4)
+    if (showBranches) {
+      const tiers = [
+        { y: row1Y, leftCol: "#cbd5e1", rightCol: "#eab308" },
+        { y: row2Y, leftCol: "#14b8a6", rightCol: "#ea580c" },
+      ];
+
+      tiers.forEach((tier, tIdx) => {
+        const barH = 4.6;
+        const leftEnd = x - halfSpan;
+        const rightEnd = x + halfSpan;
+
+        // Delicate diagonal wrought-iron tension braces from shaft to crossbar
+        ctx.strokeStyle = "#44403c";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(x - 2.5, tier.y - 8);
+        ctx.lineTo(x - halfSpan * 0.42, tier.y - 1.5);
+        ctx.moveTo(x + 2.5, tier.y - 8);
+        ctx.lineTo(x + halfSpan * 0.42, tier.y - 1.5);
+        ctx.stroke();
+
+        // Crossbar main carved hardwood beam
+        const bg = ctx.createLinearGradient(0, tier.y - barH * 0.5, 0, tier.y + barH * 0.5);
+        bg.addColorStop(0, "#b45309");
+        bg.addColorStop(0.48, "#78350f");
+        bg.addColorStop(1, "#291408");
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = "#1c1917";
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.roundRect(leftEnd, tier.y - barH * 0.5, halfSpan * 2, barH, 2.2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Crisp top-edge wood highlight
+        ctx.strokeStyle = allFour ? "rgba(253, 224, 71, 0.55)" : "rgba(254, 215, 170, 0.38)";
+        ctx.lineWidth = 0.75;
+        ctx.beginPath();
+        ctx.moveTo(leftEnd + 3, tier.y - barH * 0.34);
+        ctx.lineTo(rightEnd - 3, tier.y - barH * 0.34);
+        ctx.stroke();
+
+        // Wrapped leather perch grip bands under each bird slot
+        [-armX, armX].forEach((ox) => {
+          const gx = x + ox;
+          ctx.strokeStyle = "#451a03";
+          ctx.lineWidth = 1.25;
+          for (let k = -4; k <= 4; k += 2.6) {
+            ctx.beginPath();
+            ctx.moveTo(gx + k - 0.8, tier.y - barH * 0.48);
+            ctx.lineTo(gx + k + 0.8, tier.y + barH * 0.48);
+            ctx.stroke();
+          }
+        });
+
+        // Forged iron & antique-brass center T-collar
+        ctx.fillStyle = "#292524";
+        ctx.strokeStyle = allFour ? "#ca8a04" : "#78716c";
+        ctx.lineWidth = 0.95;
+        ctx.beginPath();
+        ctx.roundRect(x - 5.2, tier.y - 4.2, 10.4, 8.4, 1.8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = allFour ? "#eab308" : "#a8a29e";
+        ctx.beginPath();
+        ctx.arc(x, tier.y, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Brass end-caps + subtle hanging colored charm tassels at crossbar tips
+        [
+          { ex: leftEnd, col: tier.leftCol, ph: tIdx * 2 },
+          { ex: rightEnd, col: tier.rightCol, ph: tIdx * 2 + 1.4 },
+        ].forEach((cap) => {
+          ctx.fillStyle = "#b45309";
+          ctx.strokeStyle = "#1c1917";
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.arc(cap.ex, tier.y, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Tiny hanging bead-charm (matte, detailed)
+          const swing = Math.sin(t * 2.1 + cap.ph) * 1.1;
+          ctx.strokeStyle = "#78716c";
+          ctx.lineWidth = 0.75;
+          ctx.beginPath();
+          ctx.moveTo(cap.ex, tier.y + 2.8);
+          ctx.lineTo(cap.ex + swing, tier.y + 7.2);
+          ctx.stroke();
+
+          ctx.fillStyle = cap.col;
+          ctx.strokeStyle = "#1e293b";
+          ctx.lineWidth = 0.65;
+          ctx.beginPath();
+          ctx.arc(cap.ex + swing, tier.y + 8.4, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+      });
+    }
+
+    // 4. Weighted brass plumb-bob finial at the bottom tip of the vertical rod
+    const finY = baseY - 7;
+    ctx.fillStyle = "#92400e";
+    ctx.strokeStyle = "#1c1917";
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(x - 3.4, finY);
+    ctx.lineTo(x + 3.4, finY);
+    ctx.lineTo(x, baseY + 1.5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Left & right interwoven bark ridges
-    ctx.strokeStyle = "rgba(180, 83, 9, 0.75)";
-    ctx.lineWidth = 3.1;
+    ctx.fillStyle = allFour ? "#eab308" : "#d97706";
     ctx.beginPath();
-    ctx.moveTo(x - 6.8, baseY - 4);
-    ctx.bezierCurveTo(x - 1.5, baseY - totalH * 0.3, x - 6.2, baseY - totalH * 0.58, x - 2.2, trunkTop + 7);
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(120, 53, 15, 0.85)";
-    ctx.lineWidth = 3.0;
-    ctx.beginPath();
-    ctx.moveTo(x + 6.5, baseY - 4);
-    ctx.bezierCurveTo(x + 2.0, baseY - totalH * 0.32, x + 6.0, baseY - totalH * 0.6, x + 2.4, trunkTop + 7);
-    ctx.stroke();
-
-    // Dark inner shadow crevice winding between the twin strands
-    ctx.strokeStyle = "#190801";
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.moveTo(x - 0.5, baseY - 3);
-    ctx.bezierCurveTo(x + 3.2, baseY - totalH * 0.28, x - 3.4, baseY - totalH * 0.58, x + 0.4, trunkTop + 8);
-    ctx.stroke();
-
-    // 6. Subtle Carved Sap Vein / Glowing Heartwood Rune (brightens as more birds roost)
-    const runeIntensity = 0.28 + birdRatio * 0.62 + (allFour ? 0.1 : 0);
-    const veinAlpha = runeIntensity * (0.85 + 0.15 * Math.sin(t * 3.0));
-    const veinColor = allFour ? "#fef08a" : birdRatio >= 0.5 ? "#67e8f9" : "#34d399";
-
-    ctx.save();
-    ctx.globalAlpha = clamp(veinAlpha * 0.55, 0.15, 0.9);
-    ctx.strokeStyle = veinColor;
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(x - 0.4, baseY - 6);
-    ctx.bezierCurveTo(x + 3.0, baseY - totalH * 0.28, x - 3.1, baseY - totalH * 0.56, x + 0.3, trunkTop + 14);
-    ctx.stroke();
-
-    ctx.globalAlpha = clamp(veinAlpha, 0.25, 1);
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 1.05;
-    ctx.beginPath();
-    ctx.moveTo(x - 0.4, baseY - 6);
-    ctx.bezierCurveTo(x + 3.0, baseY - totalH * 0.28, x - 3.1, baseY - totalH * 0.56, x + 0.3, trunkTop + 14);
-    ctx.stroke();
-
-    // Delicate glowing rune diamonds & side leaf-scrolls along the vein
-    [0.24, 0.44, 0.64].forEach((hFrac, idx) => {
-      const ry = baseY - totalH * hFrac;
-      const rx = x + (idx % 2 === 0 ? 1.1 : -1.1);
-      ctx.fillStyle = veinColor;
-      ctx.beginPath();
-      ctx.moveTo(rx, ry - 2.4);
-      ctx.lineTo(rx + 1.8, ry);
-      ctx.lineTo(rx, ry + 2.4);
-      ctx.lineTo(rx - 1.8, ry);
-      ctx.closePath();
-      ctx.fill();
-    });
-    ctx.restore();
-
-    // Tiny clover & grass blades nestled along the root-soil line
-    const grassTufts = [
-      { gx: x - 18, tilt: -0.45, h: 4.5, col: "#10b981" },
-      { gx: x - 15.5, tilt: -0.15, h: 5.5, col: "#34d399" },
-      { gx: x - 9, tilt: -0.25, h: 4.2, col: "#059669" },
-      { gx: x + 8.5, tilt: 0.25, h: 4.4, col: "#059669" },
-      { gx: x + 15, tilt: 0.18, h: 5.6, col: "#34d399" },
-      { gx: x + 18.2, tilt: 0.48, h: 4.6, col: "#10b981" },
-    ];
-    grassTufts.forEach((gt) => {
-      ctx.strokeStyle = gt.col;
-      ctx.lineWidth = 1.15;
-      ctx.beginPath();
-      ctx.moveTo(gt.gx, baseY + 0.4);
-      ctx.quadraticCurveTo(
-        gt.gx + gt.tilt * 3,
-        baseY - gt.h * 0.6,
-        gt.gx + gt.tilt * 5.5,
-        baseY - gt.h
-      );
-      ctx.stroke();
-    });
-
-    // Tiny 3-leaf clover clusters by the outer roots
-    [
-      [x - 13, baseY - 0.8],
-      [x + 12.8, baseY - 0.8],
-    ].forEach(([cx, cy]) => {
-      ctx.fillStyle = "#34d399";
-      [
-        [-1.3, -0.4],
-        [1.3, -0.4],
-        [0, -1.7],
-      ].forEach(([ox, oy]) => {
-        ctx.beginPath();
-        ctx.arc(cx + ox, cy + oy, 1.15, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    });
-
-    // 7. Four sculpted roosting branches matching getFloorAnchor(0..3)
-    const floorH = (totalH - 18) / 4;
-    const branches = [
-      { side: -1, reach: width * 0.38, y: baseY - floorH * 0.96, leafCol: "#059669", budCol: "#e2e8f0" },
-      { side: 1, reach: width * 0.38, y: baseY - floorH * 1.76, leafCol: "#10b981", budCol: "#fde047" },
-      { side: -1, reach: width * 0.35, y: baseY - floorH * 2.56, leafCol: "#34d399", budCol: "#67e8f9" },
-      { side: 1, reach: width * 0.35, y: baseY - floorH * 3.36, leafCol: "#10b981", budCol: "#fb923c" },
-    ];
-
-    if (showBranches) {
-      branches.forEach((br, idx) => {
-        const tipSway = sway * (0.45 + idx * 0.14);
-        const startX = x + br.side * 3.8;
-        const startY = br.y + 4;
-        const midX = x + br.side * (br.reach * 0.52);
-        const midY = br.y - 1.5 + tipSway * 0.3;
-        const endX = x + br.side * br.reach + tipSway * 0.4;
-        const endY = br.y - 4.2 + tipSway * 0.5;
-
-        ctx.strokeStyle = "#3b1503";
-        ctx.lineWidth = 5.6 - idx * 0.3;
-        ctx.beginPath();
-        ctx.moveTo(startX, startY);
-        ctx.quadraticCurveTo(midX, midY, endX, endY);
-        ctx.stroke();
-
-        ctx.strokeStyle = "#92400e";
-        ctx.lineWidth = 3.5 - idx * 0.25;
-        ctx.beginPath();
-        ctx.moveTo(startX, startY - 0.4);
-        ctx.quadraticCurveTo(midX, midY - 0.5, endX, endY - 0.5);
-        ctx.stroke();
-
-        // Golden-emerald sap shimmer along top edge of branch
-        ctx.strokeStyle = allFour ? "rgba(254, 240, 138, 0.85)" : "rgba(253, 224, 71, 0.68)";
-        ctx.lineWidth = 1.05;
-        ctx.beginPath();
-        ctx.moveTo(startX + br.side, startY - 1.6);
-        ctx.quadraticCurveTo(midX, midY - 1.8, endX, endY - 1.6);
-        ctx.stroke();
-
-        // Secondary twig fork
-        const forkX = midX + br.side * 4;
-        const forkY = midY - 1;
-        ctx.strokeStyle = "#78350f";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(forkX, forkY);
-        ctx.lineTo(forkX + br.side * 6, forkY - 6);
-        ctx.stroke();
-
-        // Multi-toned lush leaf cluster at branch tip
-        const leafX = endX + br.side * 3.5;
-        const leafY = endY - 1;
-        ctx.fillStyle = "#064e3b";
-        ctx.beginPath();
-        ctx.arc(leafX + br.side * 2, leafY + 2, 6.4, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = br.leafCol;
-        ctx.beginPath();
-        ctx.arc(leafX, leafY - 1, 6.5, 0, Math.PI * 2);
-        ctx.arc(leafX + br.side * 4.2, leafY - 3, 4.8, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "#a7f3d0";
-        ctx.beginPath();
-        ctx.arc(leafX - br.side * 1.2, leafY - 3.2, 2.3, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Hanging luminous lantern-blossom tinted to that branch's bird essence
-        const budX = endX - br.side * 2;
-        const budY = endY + 5.8 + Math.sin(t * 2.8 + idx) * 1.1;
-        ctx.strokeStyle = "#fde68a";
-        ctx.lineWidth = 0.85;
-        ctx.beginPath();
-        ctx.moveTo(endX - br.side * 2, endY + 1);
-        ctx.lineTo(budX, budY);
-        ctx.stroke();
-
-        const budGlow = ctx.createRadialGradient(budX, budY + 1, 0.5, budX, budY + 1, 6.2);
-        budGlow.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-        budGlow.addColorStop(0.45, br.budCol + "cc");
-        budGlow.addColorStop(1, "rgba(253, 224, 71, 0)");
-        ctx.fillStyle = budGlow;
-        ctx.beginPath();
-        ctx.arc(budX, budY + 1, 6.2, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(budX, budY + 1, 1.7, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    }
-
-    // 8. Layered emerald, jade, turquoise & sunlit gold crown canopy
-    const crownY = trunkTop - 4;
-    const crownPuffs = [
-      { dx: -22, dy: 5.5, r: 16.5, c0: "#34d399", c1: "#065f46" },
-      { dx: 22, dy: 5.5, r: 16.5, c0: "#6ee7b7", c1: "#065f46" },
-      { dx: -13, dy: -6, r: 17.5, c0: "#a7f3d0", c1: "#059669" },
-      { dx: 13, dy: -6, r: 17.5, c0: "#99f6e4", c1: "#047857" },
-      { dx: 0, dy: -11.5, r: 19.5, c0: allFour ? "#fef9c3" : "#d1fae5", c1: "#10b981" },
-    ];
-    crownPuffs.forEach((p) => {
-      const px = x + p.dx + sway * 0.55;
-      const py = crownY + p.dy;
-      const g = ctx.createRadialGradient(px - 3, py - 4, 2, px, py, p.r);
-      g.addColorStop(0, p.c0);
-      g.addColorStop(0.7, p.c1);
-      g.addColorStop(1, "#064e3b");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(px, py, p.r, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    // Canopy starlight blossoms & golden rim-light
-    const starBlossoms = [
-      { bx: -15, by: 2, col: "#fde047" },
-      { bx: 16, by: 1, col: "#67e8f9" },
-      { bx: -7, by: -12, col: "#f9a8d4" },
-      { bx: 8, by: -13, col: "#fef08a" },
-      { bx: 0, by: -4, col: "#ffffff" },
-    ];
-    starBlossoms.forEach((sb, idx) => {
-      const bx = x + sb.bx + sway * 0.55;
-      const by = crownY + sb.by;
-      const twinkle = 0.65 + 0.35 * Math.sin(t * 3.2 + idx * 1.4);
-      ctx.save();
-      ctx.globalAlpha = twinkle;
-      ctx.fillStyle = sb.col;
-      ctx.beginPath();
-      ctx.arc(bx, by, 1.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    });
-
-    ctx.strokeStyle = allFour ? "rgba(254, 240, 138, 0.82)" : "rgba(167, 243, 208, 0.52)";
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    ctx.arc(x + sway * 0.55, crownY - 11.5, 19, Math.PI * 1.15, Math.PI * 1.85);
-    ctx.stroke();
-
-    // 9. Orbiting firefly, prism & starlight spores around the branches
-    const sporeCols = ["#fef08a", "#c4b5fd", "#67e8f9", "#f9a8d4"];
-    for (let i = 0; i < 10; i++) {
-      const a = t * 1.1 + i * 0.628;
-      const mx = x + Math.cos(a) * (width * 0.41);
-      const my = baseY - totalH * 0.56 + Math.sin(a * 1.35 + i) * (totalH * 0.36);
-      const alpha = 0.45 + 0.55 * Math.sin(t * 3.4 + i * 1.7);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = sporeCols[i % sporeCols.length];
-      ctx.beginPath();
-      ctx.arc(mx, my, i % 3 === 0 ? 2.0 : 1.35, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
+    ctx.arc(x, finY - 1.5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
   }
 
   function drawFourFloorRoost(av) {
     const t = av ? av.clock : 0;
-    const dragging = !!(av && av.roostDrag);
     const planted = isRoostTreePlanted(av);
+    const rb = getRoostBounds();
 
     if (!planted) {
       if (
@@ -2016,15 +1781,10 @@
         state.hoverPos &&
         state.hoverPos.y < layout.surfaceHeight + 12
       ) {
-        const col = Math.floor((state.hoverPos.x - layout.gridLeft) / layout.tileW);
-        if (col >= 0 && col < COLS) {
-          const valid = !roostValidCol(col);
-          const px = layout.gridLeft + (col + 0.5) * layout.tileW;
-          ctx.save();
-          ctx.globalAlpha = valid ? 0.55 : 0.22;
-          drawMagicalRoostTreeArt(px, layout.surfaceHeight - 2, 82, 92, t, false, false, 0);
-          ctx.restore();
-        }
+        ctx.save();
+        ctx.globalAlpha = 0.58;
+        drawMagicalRoostTreeArt(rb.x, rb.baseY, rb.width, rb.totalH, t, false, true, 0);
+        ctx.restore();
       }
       return;
     }
@@ -2033,27 +1793,11 @@
     const roostingCount = Array.isArray(av.birds)
       ? av.birds.filter((b) => b && b.status === "roosting").length
       : 0;
-    const rb = getRoostBounds();
-    const { x, baseY, totalH, width } = rb;
-    const top = baseY - totalH;
 
     ctx.save();
-    if (dragging) {
-      ctx.globalAlpha = 0.88;
-      const hoverCol = clamp(Math.floor((x - layout.gridLeft) / layout.tileW), 0, COLS - 1);
-      const valid = !roostValidCol(hoverCol);
-      const snapX = layout.gridLeft + (hoverCol + 0.5) * layout.tileW;
-      ctx.strokeStyle = valid ? "rgba(110, 231, 183, 0.9)" : "rgba(248, 113, 113, 0.9)";
-      ctx.setLineDash([5, 4]);
-      ctx.lineWidth = 2;
-      ctx.strokeRect(snapX - width * 0.5, top, width, totalH);
-      ctx.setLineDash([]);
-    }
-
-    drawMagicalRoostTreeArt(x, baseY, width, totalH, t, allFour, true, roostingCount);
+    drawMagicalRoostTreeArt(rb.x, rb.baseY, rb.width, rb.totalH, t, allFour, true, roostingCount);
     ctx.restore();
   }
-
   // ---------- Drawing: Glowing Nest Incubators ----------
   function drawIncubators(av) {
     if (!Array.isArray(av.incubators) || av.incubators.length === 0) return;
@@ -3669,13 +3413,13 @@
     const spec = bird ? EGG_SPECS[bird.type] : null;
     const focusCol = spec ? spec.glow : branchColors[hoverFloor] || "#fde047";
 
-    // Subtle branch highlight line from trunk to focused perch
+    // Subtle crossbar highlight line from central rod to focused perch
     ctx.strokeStyle = focusCol;
     ctx.globalAlpha = 0.45 * pulse;
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 4.2;
     ctx.beginPath();
-    ctx.moveTo(rb.x, focusAnchor.y + 7);
-    ctx.quadraticCurveTo((rb.x + focusAnchor.x) * 0.5, focusAnchor.y + 3, focusAnchor.x, focusAnchor.y + 2);
+    ctx.moveTo(rb.x, focusAnchor.y + 6);
+    ctx.lineTo(focusAnchor.x, focusAnchor.y + 6);
     ctx.stroke();
 
     // Soft radial focus halo
@@ -3726,7 +3470,7 @@
     const pillW = Math.max(96, ctx.measureText(label).width + 16);
     const pillH = 18;
     const pillX = clamp(rb.x, pillW * 0.5 + 8, layout.width - pillW * 0.5 - 8);
-    const pillY = Math.max(14, rb.baseY - rb.totalH - 22);
+    const pillY = rb.baseY + 14;
 
     ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
     ctx.strokeStyle = focusCol;
@@ -3982,9 +3726,9 @@
     const padX = 16;
     const left = x - width * 0.5 - padX;
     const right = x + width * 0.5 + padX;
-    const top = baseY - totalH - 22;
+    const top = Math.max(0, baseY - totalH);
 
-    if (mx < left || mx > right || my < top || my > baseY + 6) return null;
+    if (mx < left || mx > right || my < top || my > baseY + 10) return null;
 
     let bestFloor = 0;
     let bestDist = Infinity;

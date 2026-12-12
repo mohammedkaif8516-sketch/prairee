@@ -142,18 +142,17 @@
     if (!av || typeof av.roostCol !== "number") {
       return { x: layout.width * 0.5, y: layout.surfaceHeight - 40 };
     }
-    const x = layout.gridLeft + (av.roostCol + 0.5) * layout.tileW;
-    const baseY = layout.surfaceHeight - 2;
-    const floorH = Math.max(18, Math.min(24, layout.tileH * 0.52));
-    const width = Math.max(76, layout.tileW * 2.35);
-    const offsets = [
-      { dx: -width * 0.29, dy: floorH * 0.96 },
-      { dx: width * 0.29, dy: floorH * 1.76 },
-      { dx: -width * 0.26, dy: floorH * 2.56 },
-      { dx: width * 0.26, dy: floorH * 3.36 },
+    const width = Math.max(88, Math.min(112, layout.tileW * 2.55));
+    const minX = width * 0.5 + 10;
+    const x = Math.max(minX, layout.width - width * 0.5 - 14);
+    const armX = width * 0.28;
+    const slots = [
+      { x: x - armX, y: 26 },
+      { x: x + armX, y: 26 },
+      { x: x - armX, y: 62 },
+      { x: x + armX, y: 62 },
     ];
-    const o = offsets[clamp(floorIndex, 0, 3)];
-    return { x: x + o.dx, y: baseY - o.dy - 5 };
+    return slots[clamp(floorIndex, 0, 3)];
   }
 
   function getAllSurfaceBuildings() {
@@ -719,18 +718,16 @@
       crownTimer -= CROWN_DISTILL_SEC;
       state.diamonds = (state.diamonds || 0) + 1;
 
-      const av = state.avianSystem;
-      const tx = layout.gridLeft + (av.roostCol + 0.5) * layout.tileW;
-      const floorH = Math.max(18, Math.min(24, layout.tileH * 0.52));
-      const totalH = floorH * 4 + 18;
-      const ty = layout.surfaceHeight - 2 - totalH * 0.44;
+      const width = Math.max(88, Math.min(112, layout.tileW * 2.55));
+      const tx = Math.max(width * 0.5 + 10, layout.width - width * 0.5 - 14);
+      const ty = 50;
 
       crownPops.push({ x: tx, y: ty, age: 0, dur: 1.45 });
       if (typeof sfx !== "undefined" && (sfx.playCrownDiamond || sfx.playStarShard || sfx.playEquinoxChime)) {
         (sfx.playCrownDiamond || sfx.playStarShard || sfx.playEquinoxChime)();
       }
       if (typeof addPopup === "function") {
-        addPopup("👑 Crown of the Roost · +1💎", tx, ty - 18, "#67e8f9");
+        addPopup("👑 Crown of the Roost · +1💎", tx - 26, 94, "#67e8f9");
       }
       if (typeof updateHUD === "function") updateHUD();
     }
@@ -1434,11 +1431,11 @@
       drawDetailedFeather(bf.x, bf.y, bf.rot, 6.2, bf.col, bf.accent, fade * 0.72);
     });
 
-    // Popping Crown of the Roost distilled diamond animation
+    // Popping Crown of the Roost distilled diamond animation (drifts down into open sky)
     crownPops.forEach((cp) => {
       const p = clamp(cp.age / cp.dur, 0, 1);
       const ease = 1 - Math.pow(1 - p, 2.4);
-      const y = cp.y - ease * 30;
+      const y = cp.y + ease * 26;
       const fade = p > 0.7 ? (1 - p) / 0.3 : 1;
       drawFacetedCrystal(cp.x, y, 5.2 + Math.sin(p * Math.PI) * 1.4, fade);
 
@@ -1463,13 +1460,11 @@
     if (!av || typeof av.roostCol !== "number" || av.roostCol < 0 || av.roostCol >= COLS) return;
     if (av.fusion && av.fusion.active) return;
 
-    // 4-Bird Capstone: Carved Trunk Bezel & Growing Crystal Bud (+1💎/60s)
+    // 4-Bird Capstone: Carved Center-Rod Bezel & Growing Crystal Bud (+1💎/60s)
     if (isCrownOfRoostActive() && !av.roostDrag) {
-      const x = layout.gridLeft + (av.roostCol + 0.5) * layout.tileW;
-      const baseY = layout.surfaceHeight - 2;
-      const floorH = Math.max(18, Math.min(24, layout.tileH * 0.52));
-      const totalH = floorH * 4 + 18;
-      const ry = baseY - totalH * 0.44;
+      const width = Math.max(88, Math.min(112, layout.tileW * 2.55));
+      const x = Math.max(width * 0.5 + 10, layout.width - width * 0.5 - 14);
+      const ry = 50;
       const prog = getCrownProgress();
 
       ctx.save();
