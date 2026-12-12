@@ -189,16 +189,28 @@
     if (!hs || hs.pumpkins.length >= MAX_PUMPKINS) return null;
 
     const validCols = [];
+    const clearCols = [];
+    const occupiedByBuilding = (c) => {
+      const center = c + 0.5;
+      return (
+        (state.trees || []).some((t) => t && Math.abs(t.x - center) < 1.2) ||
+        (state.spires || []).some((s) => s && Math.abs(s.x - center) < 1.2) ||
+        (state.condensers || []).some((cn) => cn && Math.abs(cn.x - center) < 1.25) ||
+        (state.sundials || []).some((d) => d && Math.abs(d.x - center) < 1.25)
+      );
+    };
     for (let c = 1; c < COLS - 1; c++) {
       if (state.grid?.[0]?.[c] === 1) continue;
       if ((state.entrances || []).some((e) => e.col === c)) continue;
       const px = layout.gridLeft + (c + 0.5) * layout.tileW;
       if (hs.pumpkins.some((p) => Math.abs(p.x - px) < layout.tileW * 1.6)) continue;
       validCols.push(c);
+      if (!occupiedByBuilding(c)) clearCols.push(c);
     }
-    if (!validCols.length) return null;
+    const pool = clearCols.length ? clearCols : validCols;
+    if (!pool.length) return null;
 
-    const col = validCols[Math.floor(Math.random() * validCols.length)];
+    const col = pool[Math.floor(Math.random() * pool.length)];
     const px = layout.gridLeft + (col + 0.5) * layout.tileW;
     const py = layout.surfaceHeight - 10;
     const pumpkin = {
@@ -706,40 +718,65 @@
     ctx.restore();
   }
 
-  // ---------- Priority Click Input for Pumpkins & Wisps ----------
+  // ---------- Priority Tap & Swipe Input for Pumpkins & Wisps ----------
+  function tryPopHalloweenAt(e, stopEvent) {
+    if (!state || !state.running || state.paused || state.view !== "burrow") return false;
+    if (typeof canvas === "undefined" || e.target !== canvas) return false;
+    const hs = state.halloweenSky;
+    if (!hs || !hs.active) return false;
+
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const touch = e.pointerType === "touch" || (typeof isTouchDevice === "function" && isTouchDevice());
+    const wispR = touch ? 36 : 26;
+    const pX = touch ? 38 : 26;
+    const pTop = touch ? 42 : 28;
+    const pBot = touch ? 26 : 20;
+
+    // 1. Check Mischief Will-o'-Wisps first
+    for (const w of hs.wisps) {
+      if (w.popped) continue;
+      if (Math.hypot(mx - w.x, my - w.y) <= wispR) {
+        if (stopEvent) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+        resolveWispPop(w);
+        return true;
+      }
+    }
+
+    // 2. Check Trick-or-Treat Pumpkins (including the "CLICK!" label above it)
+    for (const p of hs.pumpkins) {
+      if (p.clicked) continue;
+      if (Math.abs(mx - p.x) <= pX && my >= p.y - pTop && my <= p.y + pBot) {
+        if (stopEvent) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+        resolvePumpkinClick(p);
+        return true;
+      }
+    }
+    return false;
+  }
+
   window.addEventListener(
     "pointerdown",
     (e) => {
-      if (!state || !state.running || state.paused || state.view !== "burrow") return;
-      if (typeof canvas === "undefined" || e.target !== canvas || e.button > 0) return;
-      const hs = state.halloweenSky;
-      if (!hs || !hs.active) return;
+      if (e.button > 0) return;
+      tryPopHalloweenAt(e, true);
+    },
+    true
+  );
 
-      const rect = canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-
-      // 1. Check Mischief Will-o'-Wisps first
-      for (const w of hs.wisps) {
-        if (w.popped) continue;
-        if (Math.hypot(mx - w.x, my - w.y) <= 22) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          resolveWispPop(w);
-          return;
-        }
-      }
-
-      // 2. Check Trick-or-Treat Pumpkins
-      for (const p of hs.pumpkins) {
-        if (p.clicked) continue;
-        if (Math.abs(mx - p.x) <= 22 && Math.abs(my - p.y) <= 24) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          resolvePumpkinClick(p);
-          return;
-        }
-      }
+  window.addEventListener(
+    "pointermove",
+    (e) => {
+      if (e.pointerType !== "touch" && !(e.buttons & 1)) return;
+      if (state && (state.condenserDrag || state.sundialDrag || state.treeDrag || state.spireDrag || state.fairyStatueDrag)) return;
+      tryPopHalloweenAt(e, false);
     },
     true
   );

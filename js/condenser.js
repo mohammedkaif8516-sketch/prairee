@@ -61,6 +61,81 @@ function placeCondenserAt(col, x, y) {
   toast('🔭 Starlight Condenser ready! Condenses +2💎 per night and +3💎 inside a Magical Tree\'s Purple Dome (pauses during storms).', 7000);
 }
 
+function hasClickableSurfaceDropAt(clientX, clientY) {
+  if (!state || state.view !== 'burrow' || typeof canvas === 'undefined') return false;
+  const rect = canvas.getBoundingClientRect();
+  const x = clientX - rect.left;
+  const y = clientY - rect.top;
+  const touch = typeof isTouchDevice === 'function' && isTouchDevice();
+
+  if (state.halloweenSky && state.halloweenSky.active) {
+    const wR = touch ? 36 : 26;
+    if ((state.halloweenSky.wisps || []).some(w => w && !w.popped && Math.hypot(x - w.x, y - w.y) <= wR)) return true;
+    const pX = touch ? 38 : 26, pTop = touch ? 42 : 28, pBot = touch ? 26 : 20;
+    if ((state.halloweenSky.pumpkins || []).some(p => p && !p.clicked && Math.abs(x - p.x) <= pX && y >= p.y - pTop && y <= p.y + pBot)) return true;
+  }
+  if (state.starfallSky && state.starfallSky.active) {
+    const mR = touch ? 40 : 30, tR = touch ? 32 : 24;
+    if ((state.starfallSky.rogueMeteors || []).some(m => m && !m.resolved && (Math.hypot(x - m.x, y - m.y) <= mR || Math.hypot(x - m.targetX, y - m.targetY) <= tR))) return true;
+    const sX = touch ? 40 : 28, sTop = touch ? 44 : 30, sBot = touch ? 28 : 22;
+    if ((state.starfallSky.shards || []).some(s => s && !s.collected && Math.abs(x - s.x) <= sX && y >= s.y - sTop && y <= s.y + sBot)) return true;
+  }
+  if (state.winterSky && state.winterSky.active) {
+    const gR = touch ? 36 : 26;
+    if ((state.winterSky.gifts || []).some(g => g && !g.collected && Math.abs(x - g.x) <= gR && Math.abs(y - g.y) <= gR)) return true;
+  }
+  if (state.brotherSky && Array.isArray(state.brotherSky.gifts)) {
+    const bR = touch ? 32 : 24;
+    if (state.brotherSky.gifts.some(g => g && !g.collected && Math.abs(x - g.x) <= bR && Math.abs(y - g.y) <= bR)) return true;
+  }
+  if (Array.isArray(state.goldBoxes)) {
+    const gbR = touch ? 32 : 24;
+    if (state.goldBoxes.some(b => b && Math.abs(x - b.x) <= gbR && Math.abs(y - b.y) <= gbR)) return true;
+  }
+  return false;
+}
+
+let _lastGrassTrimSfxAt = 0;
+function trimSurfaceGrassCol(col, minHeight = 0.16) {
+  if (!state || !Array.isArray(state.grass) || col < 0 || col >= COLS) return false;
+  const g = state.grass[col];
+  if (!g || g.height <= minHeight) return false;
+  const cut = g.height - 0.1;
+  g.height = 0.1;
+  const px = layout.gridLeft + (col + 0.5) * layout.tileW;
+  const gain = typeof scaledFood === 'function' ? scaledFood(cut > 0.45 ? 2 : 1) : (cut > 0.45 ? 2 : 1);
+  state.food = (state.food || 0) + gain;
+  const now = performance.now();
+  if (now - _lastGrassTrimSfxAt > 85) {
+    _lastGrassTrimSfxAt = now;
+    if (typeof sfx !== 'undefined' && (sfx.playChew || sfx.playPop || sfx.playDig)) {
+      (sfx.playChew || sfx.playPop || sfx.playDig)();
+    }
+  }
+  if (typeof spawnParticles === 'function') {
+    spawnParticles(px, layout.surfaceHeight - 10, ['#84cc16', '#65a30d', '#eab308'], 8, 0.65);
+  }
+  if (typeof addPopup === 'function') {
+    addPopup(`🌿 +${gain}🌾`, px, layout.surfaceHeight - 24, '#a3e635');
+  }
+  if (typeof updateHUD === 'function') updateHUD();
+  return true;
+}
+
+function trimGrassBehindBuilding(clientX, buildingCol) {
+  if (typeof canvas === 'undefined' || !layout) return false;
+  const rect = canvas.getBoundingClientRect();
+  const tapCol = Math.floor((clientX - rect.left - layout.gridLeft) / layout.tileW);
+  let trimmed = false;
+  if (trimSurfaceGrassCol(tapCol)) trimmed = true;
+  if (typeof buildingCol === 'number' && buildingCol !== tapCol && trimSurfaceGrassCol(buildingCol)) trimmed = true;
+  return trimmed;
+}
+
+window.hasClickableSurfaceDropAt = hasClickableSurfaceDropAt;
+window.trimSurfaceGrassCol = trimSurfaceGrassCol;
+window.trimGrassBehindBuilding = trimGrassBehindBuilding;
+
 function condenserAtClient(clientX, clientY) {
   if (!state || state.view !== 'burrow' || !state.condensers || !state.condensers.length) return null;
   const rect = canvas.getBoundingClientRect();
@@ -68,8 +143,8 @@ function condenserAtClient(clientX, clientY) {
   const sf = treeScale();
   return state.condensers.find(c => {
     const cx = layout.gridLeft + c.x * layout.tileW;
-    const hitR = (isTouchDevice() ? 36 : 24) * sf;
-    return Math.abs(x - cx) < hitR && y > layout.surfaceHeight - 88 * sf && y < layout.surfaceHeight + 14;
+    const hitR = (isTouchDevice() ? 26 : 22) * sf;
+    return Math.abs(x - cx) < hitR && y > layout.surfaceHeight - 86 * sf && y < layout.surfaceHeight + 4;
   }) || null;
 }
 
@@ -493,23 +568,43 @@ function openCondenserMenu(clientX, clientY, condenser) {
   return true;
 }
 
-// ---- Self-contained Drag & Drop, Right-Click, Long-Press & Hotkey (Y) ----
+// ---- Self-contained Drag & Drop, Right-Click, Long-Press, Grass Cut & Hotkey (Y) ----
 (function installCondenserInput() {
   let pending = null;
+  let grassSwipeId = null;
   const isCanvas = e => typeof canvas !== 'undefined' && e.target === canvas;
   const clearPending = () => { if (pending && pending.timer) clearTimeout(pending.timer); pending = null; };
+  const anyBuildingDragging = () => !!(
+    state && (
+      state.condenserDrag || state.sundialDrag || state.treeDrag ||
+      state.spireDrag || state.fairyStatueDrag || state.drag ||
+      (state.avianSystem && state.avianSystem.roostDrag)
+    )
+  );
 
   window.addEventListener('pointerdown', e => {
-    if (!isCanvas(e) || e.button > 0 || !state || !state.running || state.paused) return;
+    if (!isCanvas(e) || e.button > 0 || !state || !state.running || state.paused || state.view !== 'burrow') return;
+    if (hasClickableSurfaceDropAt(e.clientX, e.clientY)) return;
+
     const cond = condenserAtClient(e.clientX, e.clientY);
-    if (!cond) return;
+    if (!cond) {
+      // Allow effortless horizontal swipe across the surface grass strip (even behind buildings)
+      const rect = canvas.getBoundingClientRect();
+      const y = e.clientY - rect.top;
+      if (y >= layout.surfaceHeight - 40 && y <= layout.surfaceHeight + 6) {
+        grassSwipeId = e.pointerId;
+      }
+      return;
+    }
+
     e.preventDefault();
     e.stopImmediatePropagation();
     closeRoomMenu();
-    pending = { cond, sx: e.clientX, sy: e.clientY, id: e.pointerId };
+    pending = { cond, sx: e.clientX, sy: e.clientY, id: e.pointerId, longPressed: false };
     if (e.pointerType === 'touch') {
       pending.timer = setTimeout(() => {
         if (pending && !state.condenserDrag) {
+          pending.longPressed = true;
           const p = pending; pending = null;
           openCondenserMenu(p.sx, p.sy, p.cond);
         }
@@ -518,10 +613,21 @@ function openCondenserMenu(clientX, clientY, condenser) {
   }, true);
 
   window.addEventListener('pointermove', e => {
+    if (grassSwipeId === e.pointerId && !pending && !anyBuildingDragging() && state && state.running && !state.paused && state.view === 'burrow') {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      if (y >= layout.surfaceHeight - 44 && y <= layout.surfaceHeight + 8 && !hasClickableSurfaceDropAt(e.clientX, e.clientY)) {
+        const col = Math.floor((x - layout.gridLeft) / layout.tileW);
+        trimSurfaceGrassCol(col, 0.22);
+      }
+    }
+
     if (!pending || e.pointerId !== pending.id) return;
     const rect = canvas.getBoundingClientRect();
+    const thresh = e.pointerType === 'touch' ? 12 : 8;
     if (!state.condenserDrag) {
-      if (Math.hypot(e.clientX - pending.sx, e.clientY - pending.sy) < 8) return;
+      if (Math.hypot(e.clientX - pending.sx, e.clientY - pending.sy) < thresh) return;
       clearTimeout(pending.timer);
       state.condenserDrag = { condenser: pending.cond, px: 0 };
       canvas.style.cursor = 'grabbing';
@@ -532,12 +638,16 @@ function openCondenserMenu(clientX, clientY, condenser) {
   }, true);
 
   window.addEventListener('pointerup', e => {
+    if (grassSwipeId === e.pointerId) grassSwipeId = null;
     if (!pending || e.pointerId !== pending.id) return;
     const d = state.condenserDrag;
     const p = pending;
     clearPending();
     canvas.style.cursor = '';
-    if (!d) return;
+    if (!d) {
+      if (!p.longPressed) trimGrassBehindBuilding(e.clientX, Math.floor(p.cond.x));
+      return;
+    }
     e.preventDefault();
     e.stopImmediatePropagation();
     state.condenserDrag = null;
@@ -556,6 +666,7 @@ function openCondenserMenu(clientX, clientY, condenser) {
   }, true);
 
   window.addEventListener('pointercancel', () => {
+    grassSwipeId = null;
     clearPending();
     if (state) state.condenserDrag = null;
     if (typeof canvas !== 'undefined' && canvas) canvas.style.cursor = '';

@@ -14,6 +14,10 @@
   const METEOR_INTERVAL = 14.0;
   const METEOR_FALL_SEC = 3.0;
   const MAX_SHARDS = 2;
+  const PURPLE_SHARD_FIRST_SEC = 7.5;
+  const PURPLE_SHARD_INTERVAL = 18.5;
+  const PURPLE_SHARD_FALL_SEC = 5.0;
+  const PURPLE_SHARD_CHARGE = 60;
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -29,16 +33,22 @@
         clock: 0,
         shardTimer: 3.5,
         meteorTimer: 6.0,
+        purpleShardTimer: PURPLE_SHARD_FIRST_SEC,
         streakTimer: 0.4,
         shards: [],
+        purpleShards: [],
+        purpleImpacts: [],
         rogueMeteors: [],
         streaks: [],
       };
     }
     const sf = state.starfallSky;
     if (!Array.isArray(sf.shards)) sf.shards = [];
+    if (!Array.isArray(sf.purpleShards)) sf.purpleShards = [];
+    if (!Array.isArray(sf.purpleImpacts)) sf.purpleImpacts = [];
     if (!Array.isArray(sf.rogueMeteors)) sf.rogueMeteors = [];
     if (!Array.isArray(sf.streaks)) sf.streaks = [];
+    if (typeof sf.purpleShardTimer !== "number") sf.purpleShardTimer = PURPLE_SHARD_FIRST_SEC;
     return sf;
   }
 
@@ -72,8 +82,11 @@
     sf.nextTriggerAt = (state.time || 0) + STARFALL_INTERVAL;
     sf.shardTimer = 3.2;
     sf.meteorTimer = 6.0;
+    sf.purpleShardTimer = PURPLE_SHARD_FIRST_SEC;
     sf.streakTimer = 0.2;
     sf.shards = [];
+    sf.purpleShards = [];
+    sf.purpleImpacts = [];
     sf.rogueMeteors = [];
     sf.streaks = [];
 
@@ -100,8 +113,8 @@
     }
     if (typeof toast === "function") {
       toast(
-        "☄️ Starfall Sky (45s)! Tap glowing Star-Shards for 💎/🪙/+40% Tree-Spire charge, enjoy 1.5× Condenser speed, and tap incoming micro-meteors before they chip Crater Mounds!",
-        7800
+        "☄️ Starfall Sky (45s)! Tap Star-Shards, watch Purple Shards slowly descend to recharge your lowest-power Tree/Spire (+60%), enjoy 1.5× Condenser speed, and deflect rogue meteors!",
+        8000
       );
     }
     if (typeof updateHUD === "function") updateHUD();
@@ -114,6 +127,7 @@
     sf.active = false;
     sf.timeLeft = 0;
     sf.shards = [];
+    sf.purpleShards = [];
     sf.rogueMeteors = [];
     if (!silent) {
       if (typeof toast === "function") {
@@ -152,16 +166,28 @@
     if (!sf || sf.shards.length >= MAX_SHARDS) return null;
 
     const validCols = [];
+    const clearCols = [];
+    const occupiedByBuilding = (c) => {
+      const center = c + 0.5;
+      return (
+        (state.trees || []).some((t) => t && Math.abs(t.x - center) < 1.2) ||
+        (state.spires || []).some((s) => s && Math.abs(s.x - center) < 1.2) ||
+        (state.condensers || []).some((cn) => cn && Math.abs(cn.x - center) < 1.25) ||
+        (state.sundials || []).some((d) => d && Math.abs(d.x - center) < 1.25)
+      );
+    };
     for (let c = 1; c < COLS - 1; c++) {
       if (state.grid?.[0]?.[c] === 1) continue;
       if ((state.entrances || []).some((e) => e.col === c)) continue;
       const px = layout.gridLeft + (c + 0.5) * layout.tileW;
       if (sf.shards.some((s) => !s.collected && Math.abs(s.x - px) < layout.tileW * 1.6)) continue;
       validCols.push(c);
+      if (!occupiedByBuilding(c)) clearCols.push(c);
     }
-    if (!validCols.length) return null;
+    const pool = clearCols.length ? clearCols : validCols;
+    if (!pool.length) return null;
 
-    const col = validCols[Math.floor(Math.random() * validCols.length)];
+    const col = pool[Math.floor(Math.random() * pool.length)];
     const targetX = layout.gridLeft + (col + 0.5) * layout.tileW;
     const targetY = layout.surfaceHeight - 10;
     const shard = {
@@ -283,6 +309,127 @@
     if (typeof updateHUD === "function") updateHUD();
   }
 
+  function getLowestPowerAttackingStructure(sf) {
+    const candidates = [];
+    const scale = typeof treeScale === "function" ? treeScale() : 1;
+
+    (state.trees || []).forEach((t) => {
+      if (!t || t.witchLocked || t.owlLocked) return;
+      if ((t.sprout ?? 1) < 1) return;
+      const pct = typeof t.magicPower === "number" ? t.magicPower : 100;
+      if (pct >= 99.5) return;
+      if (sf && (sf.purpleShards || []).some((ps) => !ps.resolved && ps.targetObj === t)) return;
+      candidates.push({
+        obj: t,
+        kind: "tree",
+        label: "Magical Tree",
+        pct,
+        yOff: 46,
+        x: layout.gridLeft + t.x * layout.tileW,
+        y: layout.surfaceHeight - 46 * scale,
+      });
+    });
+
+    (state.spires || []).forEach((s) => {
+      if (!s || s.witchLocked || s.owlLocked) return;
+      if ((s.buildAnim ?? 1) < 1) return;
+      const pct = typeof s.energy === "number" ? s.energy : 100;
+      if (pct >= 99.5) return;
+      if (sf && (sf.purpleShards || []).some((ps) => !ps.resolved && ps.targetObj === s)) return;
+      candidates.push({
+        obj: s,
+        kind: "spire",
+        label: "Lookout Spire",
+        pct,
+        yOff: 66,
+        x: layout.gridLeft + s.x * layout.tileW,
+        y: layout.surfaceHeight - 66 * scale,
+      });
+    });
+
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => a.pct - b.pct);
+    return candidates[0];
+  }
+
+  function spawnPurpleChargeShard() {
+    const sf = ensureStarfallState();
+    if (!sf || sf.purpleShards.length >= 1) return null;
+    const target = getLowestPowerAttackingStructure(sf);
+    if (!target) return null;
+
+    const driftDir = target.x > layout.width * 0.5 ? -1 : 1;
+    const startX = clamp(target.x + driftDir * 28, layout.gridLeft + 18, layout.width - 18);
+    const startY = -18;
+    const shard = {
+      id: Date.now() + Math.random(),
+      targetObj: target.obj,
+      kind: target.kind,
+      label: target.label,
+      yOff: target.yOff,
+      startX,
+      startY,
+      x: startX,
+      y: startY,
+      targetX: target.x,
+      targetY: target.y,
+      elapsed: 0,
+      dur: PURPLE_SHARD_FALL_SEC,
+      resolved: false,
+      trail: [],
+      seed: Math.random() * 10,
+    };
+    sf.purpleShards.push(shard);
+    if (typeof addPopup === "function") {
+      addPopup(`🔮 Purple Shard descending on ${target.label}...`, target.x, Math.max(26, target.y - 26), "#d8b4fe");
+    }
+    return shard;
+  }
+
+  function impactPurpleChargeShard(ps) {
+    if (!ps || ps.resolved) return;
+    ps.resolved = true;
+    const sf = ensureStarfallState();
+    const obj = ps.targetObj;
+    const alive =
+      ps.kind === "tree"
+        ? (state.trees || []).includes(obj)
+        : (state.spires || []).includes(obj);
+
+    if (!alive || obj.witchLocked || obj.owlLocked) return;
+
+    const prev = ps.kind === "tree" ? (obj.magicPower ?? 0) : (obj.energy ?? 0);
+    const next = Math.min(100, prev + PURPLE_SHARD_CHARGE);
+    if (ps.kind === "tree") obj.magicPower = next;
+    else obj.energy = next;
+
+    const gained = Math.max(0, Math.round(next - prev));
+    if (sf) {
+      sf.purpleImpacts.push({
+        x: ps.targetX,
+        y: ps.targetY,
+        t: 0,
+        dur: 1.15,
+      });
+    }
+
+    if (typeof sfx !== "undefined" && (sfx.playStarShard || sfx.playCondenserHarvest || sfx.playMilestone)) {
+      (sfx.playStarShard || sfx.playCondenserHarvest || sfx.playMilestone)();
+    }
+    if (typeof spawnParticles === "function") {
+      spawnParticles(ps.targetX, ps.targetY, ["#a855f7", "#d8b4fe", "#7e22ce", "#fde68a"], 20, 0.9);
+    }
+    if (typeof addPopup === "function") {
+      addPopup(
+        `🔮 Purple Shard! +${gained || PURPLE_SHARD_CHARGE}% ${ps.label}`,
+        ps.targetX,
+        Math.max(24, ps.targetY - 22),
+        "#d8b4fe"
+      );
+    }
+    if (typeof updateHUD === "function") updateHUD();
+  }
+
   function impactRogueMeteor(meteor) {
     if (!meteor || meteor.resolved) return;
     meteor.resolved = true;
@@ -315,12 +462,16 @@
 
     sf.skyAlpha = clamp(sf.skyAlpha + (sf.active ? dt * 0.8 : -dt * 0.8), 0, 1);
 
-    // Step fading background streaks
+    // Step fading background streaks & purple crystal absorption waves
     sf.streaks = sf.streaks.filter((st) => {
       st.life += dt;
       st.x += st.vx * dt;
       st.y += st.vy * dt;
       return st.life < st.maxLife;
+    });
+    sf.purpleImpacts = sf.purpleImpacts.filter((imp) => {
+      imp.t += dt;
+      return imp.t < imp.dur;
     });
 
     const now = state.time || 0;
@@ -385,6 +536,49 @@
       return true;
     });
 
+    // Slow, steady Purple Charged Star-Shards targeting lowest-power Tree/Spire (+60%)
+    sf.purpleShardTimer -= dt;
+    if (sf.purpleShardTimer <= 0) {
+      const spawned = spawnPurpleChargeShard();
+      sf.purpleShardTimer = spawned ? PURPLE_SHARD_INTERVAL : 3.5;
+    }
+    const scale = typeof treeScale === "function" ? treeScale() : 1;
+    sf.purpleShards = sf.purpleShards.filter((ps) => {
+      if (ps.resolved) return false;
+      const alive =
+        ps.kind === "tree"
+          ? (state.trees || []).includes(ps.targetObj)
+          : (state.spires || []).includes(ps.targetObj);
+      if (!alive || ps.targetObj.witchLocked || ps.targetObj.owlLocked) return false;
+
+      // Track live structure position in case the player drags the Tree/Spire while descending
+      const draggingTree = state.treeDrag && state.treeDrag.tree === ps.targetObj;
+      const draggingSpire = state.spireDrag && state.spireDrag.spire === ps.targetObj;
+      ps.targetX = draggingTree
+        ? state.treeDrag.px
+        : draggingSpire
+        ? state.spireDrag.px
+        : layout.gridLeft + ps.targetObj.x * layout.tileW;
+      ps.targetY = layout.surfaceHeight - ps.yOff * scale;
+
+      ps.elapsed += dt;
+      const u = clamp(ps.elapsed / ps.dur, 0, 1);
+      // Steady pace with gentle ease-in-out at start & touchdown
+      const steady = u * 0.72 + (u * u * (3 - 2 * u)) * 0.28;
+      const sway = Math.sin(u * Math.PI * 2 + ps.seed) * 4.5 * (1 - u);
+      ps.x = ps.startX + (ps.targetX - ps.startX) * steady + sway;
+      ps.y = ps.startY + (ps.targetY - ps.startY) * steady;
+
+      ps.trail.push({ x: ps.x, y: ps.y });
+      if (ps.trail.length > 20) ps.trail.shift();
+
+      if (u >= 1) {
+        impactPurpleChargeShard(ps);
+        return false;
+      }
+      return true;
+    });
+
     // Rogue Micro-Meteors targeting mounds
     sf.meteorTimer -= dt;
     if (sf.meteorTimer <= 0) {
@@ -413,7 +607,7 @@
   function drawStarfallSkyBackdrop() {
     if (!state || state.view !== "burrow") return;
     const sf = state.starfallSky;
-    if (!sf || sf.skyAlpha <= 0.01) return;
+    if (!sf || (sf.skyAlpha <= 0.01 && (!sf.purpleImpacts || !sf.purpleImpacts.length))) return;
 
     const W = layout.width;
     const sh = layout.surfaceHeight;
@@ -488,7 +682,7 @@
   function drawStarfallSkyEntities() {
     if (!state || state.view !== "burrow") return;
     const sf = state.starfallSky;
-    if (!sf || sf.skyAlpha <= 0.01) return;
+    if (!sf || (sf.skyAlpha <= 0.01 && (!sf.purpleImpacts || !sf.purpleImpacts.length))) return;
 
     const a = sf.skyAlpha;
     const t = sf.clock || 0;
@@ -565,6 +759,200 @@
       ctx.restore();
     });
 
+    // 1b. Slow, Steady Purple Charged Star-Shards (+60% Tree/Spire recharge)
+    (sf.purpleShards || []).forEach((ps) => {
+      if (ps.resolved) return;
+      const u = clamp(ps.elapsed / ps.dur, 0, 1);
+      const pulse = 0.85 + 0.15 * Math.sin(t * 5 + ps.seed);
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // Subtle dashed guidance thread from crystal to target building crown
+      ctx.strokeStyle = "rgba(192, 132, 252, 0.36)";
+      ctx.lineWidth = 1.15;
+      ctx.setLineDash([4, 5]);
+      ctx.lineDashOffset = -t * 16;
+      ctx.beginPath();
+      ctx.moveTo(ps.x, ps.y + 10);
+      ctx.lineTo(ps.targetX, ps.targetY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Soft landing ring around the target building's power core
+      const ringR = 16 - u * 4;
+      ctx.strokeStyle = "rgba(216, 180, 254, 0.65)";
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(ps.targetX, ps.targetY, ringR * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Delicate twin violet-and-gold descending ribbon trail
+      for (let i = 1; i < ps.trail.length; i++) {
+        const p0 = ps.trail[i - 1];
+        const p1 = ps.trail[i];
+        const ratio = i / ps.trail.length;
+        ctx.globalAlpha = a * ratio * 0.62;
+        ctx.strokeStyle = i % 3 === 0 ? "#fde68a" : "#a855f7";
+        ctx.lineWidth = 1.1 + ratio * 2.8;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = a;
+
+      // Detailed multi-faceted royal-amethyst crystal shard
+      ctx.save();
+      ctx.translate(ps.x, ps.y);
+
+      // Gentle matte amethyst aura (visible, not blinding)
+      const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 22 * pulse);
+      aura.addColorStop(0, "rgba(192, 132, 252, 0.34)");
+      aura.addColorStop(0.55, "rgba(126, 34, 206, 0.18)");
+      aura.addColorStop(1, "rgba(88, 28, 135, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Thin rotating engraved amethyst orbit ring + 2 tiny orbiting crystal flecks
+      ctx.save();
+      ctx.rotate(t * 1.4 + ps.seed);
+      ctx.strokeStyle = "rgba(233, 213, 255, 0.58)";
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12.5, 5.2, 0.3, 0, Math.PI * 2);
+      ctx.stroke();
+      [0, Math.PI].forEach((ang, idx) => {
+        ctx.fillStyle = idx === 0 ? "#fde68a" : "#d8b4fe";
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * 12.5, Math.sin(ang) * 5.2, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+
+      // Sculpted crystal body with distinct left/right/center facets
+      const rot = Math.sin(t * 2.2 + ps.seed) * 0.12;
+      ctx.rotate(rot);
+
+      // Base body silhouette
+      ctx.fillStyle = "#7e22ce";
+      ctx.strokeStyle = "#1e1b4b";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(7.2, -3.5);
+      ctx.lineTo(4.6, 8.5);
+      ctx.lineTo(0, 13.5);
+      ctx.lineTo(-4.6, 8.5);
+      ctx.lineTo(-7.2, -3.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Upper-left sunlit lavender facet
+      ctx.fillStyle = "#e9d5ff";
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(0, -2.5);
+      ctx.lineTo(-7.2, -3.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Upper-right royal violet facet
+      ctx.fillStyle = "#a855f7";
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(7.2, -3.5);
+      ctx.lineTo(0, -2.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Lower-left mid-amethyst facet
+      ctx.fillStyle = "#9333ea";
+      ctx.beginPath();
+      ctx.moveTo(-7.2, -3.5);
+      ctx.lineTo(0, -2.5);
+      ctx.lineTo(0, 13.5);
+      ctx.lineTo(-4.6, 8.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Lower-right deep plum shadow facet
+      ctx.fillStyle = "#581c87";
+      ctx.beginPath();
+      ctx.moveTo(7.2, -3.5);
+      ctx.lineTo(4.6, 8.5);
+      ctx.lineTo(0, 13.5);
+      ctx.lineTo(0, -2.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp inner facet ridge lines
+      ctx.strokeStyle = "rgba(243, 232, 255, 0.72)";
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(0, 13.5);
+      ctx.moveTo(-7.2, -3.5);
+      ctx.lineTo(0, -2.5);
+      ctx.lineTo(7.2, -3.5);
+      ctx.stroke();
+
+      // Clear +60% tag floating above the shard
+      ctx.rotate(-rot);
+      ctx.font = "900 8px Nunito, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#e9d5ff";
+      ctx.fillText("🔮 +60%", 0, -18);
+
+      ctx.restore();
+      ctx.restore();
+    });
+
+    // 1c. Amethyst absorption wave when a Purple Shard lands on a Tree/Spire
+    (sf.purpleImpacts || []).forEach((imp) => {
+      const p = clamp(imp.t / imp.dur, 0, 1);
+      const fade = 1 - p;
+      ctx.save();
+      ctx.translate(imp.x, imp.y);
+      ctx.globalAlpha = fade * 0.9;
+      ctx.lineCap = "round";
+
+      // Twin expanding diamond-and-circle charge rings
+      ctx.strokeStyle = "#c084fc";
+      ctx.lineWidth = 2.2 * fade + 0.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 10 + p * 32, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 1.2 * fade + 0.3;
+      const dr = 8 + p * 22;
+      ctx.beginPath();
+      ctx.moveTo(0, -dr);
+      ctx.lineTo(dr * 0.8, 0);
+      ctx.lineTo(0, dr);
+      ctx.lineTo(-dr * 0.8, 0);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Three rising charge chevrons
+      ctx.strokeStyle = "#e9d5ff";
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 3; i++) {
+        const cy = -4 - i * 6 - p * 18;
+        ctx.beginPath();
+        ctx.moveTo(-5, cy + 3);
+        ctx.lineTo(0, cy - 1.5);
+        ctx.lineTo(5, cy + 3);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+
     // 2. Rogue Micro-Meteors + Mound Target Reticle
     sf.rogueMeteors.forEach((m) => {
       if (m.resolved) return;
@@ -629,43 +1017,69 @@
     ctx.restore();
   }
 
-  // ---------- Priority Click Input for Shards & Rogue Meteors ----------
+  // ---------- Priority Tap & Swipe Input for Shards & Rogue Meteors ----------
+  function tryCollectStarfallAt(e, stopEvent) {
+    if (!state || !state.running || state.paused || state.view !== "burrow") return false;
+    if (typeof canvas === "undefined" || e.target !== canvas) return false;
+    const sf = state.starfallSky;
+    if (!sf || !sf.active) return false;
+
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const touch = e.pointerType === "touch" || (typeof isTouchDevice === "function" && isTouchDevice());
+    const metR = touch ? 40 : 30;
+    const retR = touch ? 32 : 24;
+    const sX = touch ? 40 : 28;
+    const sTop = touch ? 44 : 30;
+    const sBot = touch ? 28 : 22;
+
+    // 1. Deflect incoming Rogue Micro-Meteor (generous hitbox on meteor OR target reticle)
+    for (const m of sf.rogueMeteors) {
+      if (m.resolved) continue;
+      if (
+        Math.hypot(mx - m.x, my - m.y) <= metR ||
+        Math.hypot(mx - m.targetX, my - m.targetY) <= retR
+      ) {
+        if (stopEvent) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+        deflectRogueMeteor(m);
+        return true;
+      }
+    }
+
+    // 2. Collect Fallen Star-Shards (covers crystal, glow & "SHARD!" label)
+    for (const s of sf.shards) {
+      if (s.collected) continue;
+      if (Math.abs(mx - s.x) <= sX && my >= s.y - sTop && my <= s.y + sBot) {
+        if (stopEvent) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+        collectStarShard(s);
+        return true;
+      }
+    }
+    return false;
+  }
+
   window.addEventListener(
     "pointerdown",
     (e) => {
-      if (!state || !state.running || state.paused || state.view !== "burrow") return;
-      if (typeof canvas === "undefined" || e.target !== canvas || e.button > 0) return;
-      const sf = state.starfallSky;
-      if (!sf || !sf.active) return;
+      if (e.button > 0) return;
+      tryCollectStarfallAt(e, true);
+    },
+    true
+  );
 
-      const rect = canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-
-      // 1. Deflect incoming Rogue Micro-Meteor (generous hitbox on meteor OR target reticle)
-      for (const m of sf.rogueMeteors) {
-        if (m.resolved) continue;
-        if (
-          Math.hypot(mx - m.x, my - m.y) <= 28 ||
-          Math.hypot(mx - m.targetX, my - m.targetY) <= 22
-        ) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          deflectRogueMeteor(m);
-          return;
-        }
-      }
-
-      // 2. Collect Fallen Star-Shards
-      for (const s of sf.shards) {
-        if (s.collected) continue;
-        if (Math.abs(mx - s.x) <= 24 && Math.abs(my - s.y) <= 26) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          collectStarShard(s);
-          return;
-        }
-      }
+  window.addEventListener(
+    "pointermove",
+    (e) => {
+      if (e.pointerType !== "touch" && !(e.buttons & 1)) return;
+      if (state && (state.condenserDrag || state.sundialDrag || state.treeDrag || state.spireDrag || state.fairyStatueDrag)) return;
+      tryCollectStarfallAt(e, false);
     },
     true
   );
@@ -675,6 +1089,7 @@
   window.startStarfallSky = startStarfallSky;
   window.endStarfallSky = endStarfallSky;
   window.spawnStarShard = spawnStarShard;
+  window.spawnPurpleChargeShard = spawnPurpleChargeShard;
   window.spawnRogueMicroMeteor = spawnRogueMicroMeteor;
   window.getStarfallCondenserRateMult = getStarfallCondenserRateMult;
   window.updateStarfallSky = updateStarfallSky;

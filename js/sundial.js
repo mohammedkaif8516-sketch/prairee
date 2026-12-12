@@ -84,8 +84,8 @@ function sundialAtClient(clientX, clientY) {
   const sf = treeScale();
   return state.sundials.find(s => {
     const sx = layout.gridLeft + s.x * layout.tileW;
-    const hitR = (isTouchDevice() ? 36 : 24) * sf;
-    return Math.abs(x - sx) < hitR && y > layout.surfaceHeight - 86 * sf && y < layout.surfaceHeight + 14;
+    const hitR = (isTouchDevice() ? 26 : 22) * sf;
+    return Math.abs(x - sx) < hitR && y > layout.surfaceHeight - 84 * sf && y < layout.surfaceHeight + 4;
   }) || null;
 }
 
@@ -382,16 +382,18 @@ function openSundialMenu(clientX, clientY, sundial) {
   const clearPending = () => { if (pending && pending.timer) clearTimeout(pending.timer); pending = null; };
 
   window.addEventListener('pointerdown', e => {
-    if (!isCanvas(e) || e.button > 0 || !state || !state.running || state.paused) return;
+    if (!isCanvas(e) || e.button > 0 || !state || !state.running || state.paused || state.view !== 'burrow') return;
+    if (typeof hasClickableSurfaceDropAt === 'function' && hasClickableSurfaceDropAt(e.clientX, e.clientY)) return;
     const dial = sundialAtClient(e.clientX, e.clientY);
     if (!dial) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     closeRoomMenu();
-    pending = { dial, sx: e.clientX, sy: e.clientY, id: e.pointerId };
+    pending = { dial, sx: e.clientX, sy: e.clientY, id: e.pointerId, longPressed: false };
     if (e.pointerType === 'touch') {
       pending.timer = setTimeout(() => {
         if (pending && !state.sundialDrag) {
+          pending.longPressed = true;
           const p = pending; pending = null;
           openSundialMenu(p.sx, p.sy, p.dial);
         }
@@ -402,8 +404,9 @@ function openSundialMenu(clientX, clientY, sundial) {
   window.addEventListener('pointermove', e => {
     if (!pending || e.pointerId !== pending.id) return;
     const rect = canvas.getBoundingClientRect();
+    const thresh = e.pointerType === 'touch' ? 12 : 8;
     if (!state.sundialDrag) {
-      if (Math.hypot(e.clientX - pending.sx, e.clientY - pending.sy) < 8) return;
+      if (Math.hypot(e.clientX - pending.sx, e.clientY - pending.sy) < thresh) return;
       clearTimeout(pending.timer);
       state.sundialDrag = { sundial: pending.dial, px: 0 };
       canvas.style.cursor = 'grabbing';
@@ -419,7 +422,12 @@ function openSundialMenu(clientX, clientY, sundial) {
     const p = pending;
     clearPending();
     canvas.style.cursor = '';
-    if (!d) return;
+    if (!d) {
+      if (!p.longPressed && typeof trimGrassBehindBuilding === 'function') {
+        trimGrassBehindBuilding(e.clientX, Math.floor(p.dial.x));
+      }
+      return;
+    }
     e.preventDefault();
     e.stopImmediatePropagation();
     state.sundialDrag = null;
