@@ -1838,9 +1838,11 @@ const CODEX = [
   [
     "☄️ Starfall / Meteor Shower (Temporary Event)",
     `<p>First at <b>115s</b> and then every <b>260s</b> when skies are clear, a <b>45-second</b> cosmic indigo meteor shower lights up the prairie (tap the top <b>Sky Pill</b> anytime to check upcoming timers):</p>
-        <ul><li><b>Good — 🌠 Fallen Star-Shards:</b> click landed shards before they cool for <b>+2–3💎</b>, <b>+10🪙</b>, or an instant <b>+40% power/energy overcharge</b> to your nearest Magical Tree or Stone Lookout Spire.</li>
+        <ul><li><b>Good — 🌠 Fallen Star-Shards:</b> tap or swipe landed shards before they cool for <b>+2–3💎</b>, <b>+10🪙</b>, or an instant <b>+40% power/energy overcharge</b> to your nearest Magical Tree or Stone Lookout Spire.</li>
+        <li><b>Good — 🔮 Purple Charged Shards:</b> slowly descend directly onto your lowest-power unlocked Magical Tree or Lookout Spire (up to twice per shower), automatically recharging it by <b>+60%</b>.</li>
+        <li><b>Good — 🔓 Golden Cleansing Shard:</b> up to <b>1 per shower</b>—if any surface building is <b>Owl-locked</b> or <b>Witch-locked</b>, a golden shard descends directly onto it and breaks the lock.</li>
         <li><b>Good — 🔭 Starfall Overdrive:</b> the Starlight Condenser mines Diamonds at <b>1.5× Night speed</b> throughout the shower.</li>
-        <li><b>Bad — ☄️ Rogue Micro-Meteors:</b> flaming micro-meteors target surface mounds (Lv.1+) with a 3s reticle—click to deflect them for <b>+4🧱 & +3🪙</b>, or they chip the mound down by 1 level.</li></ul>`,
+        <li><b>Bad — ☄️ Rogue Micro-Meteors:</b> flaming micro-meteors target surface mounds (Lv.1+) with a 3s reticle—tap to deflect them for <b>+4🧱 & +3🪙</b>, or they chip the mound down by 1 level.</li></ul>`,
   ],
   [
     "☀️ Sun-Dial Beacon",
