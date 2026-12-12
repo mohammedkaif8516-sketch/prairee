@@ -1721,25 +1721,25 @@ const CODEX = [
   ],
   [
     "🗼 Stone Lookout Spire",
-    `<p>Unlocks at <b>600🌾</b> and costs <b>1,000🌾 &amp; 50🧱</b> (key <b>R</b>, max 1; keep 2+ cols from holes).</p>
+    `<p>Unlocks at <b>600🌾</b> and costs <b>1,000🌾 & 50🧱</b> (key <b>R</b>, max 1; keep 2+ cols from holes).</p>
         <ul><li>Auto-alarms predators in radar range (12 cols, or 7 cols if grass beside it is &gt;80% tall), spending 8% energy per alarm.</li>
         <li>Drains slowly in normal skies and recharges from the purple dome <b>only when positioned inside a Magical Tree's dome range</b>.</li></ul>`,
   ],
   [
-    "🦉 Barn Owl &amp; Feather Locks",
+    "🦉 Barn Owl & Feather Locks",
     `<p>Every <b>180s</b> for <b>24s</b>, a brooding <b>Barn Owl (6 HP)</b> enters the sky with a right-side countdown timer.</p>
-        <ul><li>She hunts up to <b>2 ground pups</b>, then perches on unlocked attacking structures (Magical Trees &amp; Stone Lookout Spires) to wrap them in layered feathers over <b>9s</b>.</li>
+        <ul><li>She hunts up to <b>2 ground pups</b>, then perches on unlocked attacking structures (Magical Trees & Stone Lookout Spires) to wrap them in layered feathers over <b>9s</b>.</li>
         <li>Feather-locked structures cannot fire or auto-alarm while locked. Trees, Spires, and the underground <b>Prism-Shard Piercer</b> (which shoos her every <b>4s</b>) can target her, and clicking her with the Dig tool also deals damage.</li>
         <li>During <b>Grace Sky</b>, after dropping all 4 gift boxes, the <b>Good Fairy Brother</b> slowly purifies owl feathers over <b>6.5s</b> per structure.</li></ul>`,
   ],
   [
-    "🪶 4-Floor Roost, Incubators &amp; 4-Bird Fusion",
+    "🪶 4-Floor Roost, Incubators & 4-Bird Fusion",
     `<p>Build up to <b>4 glowing nest Incubators</b> in empty dug underground tunnels (1 egg per incubator; no duplicate birds) and rest hatched birds on the <b>4-floor Bird Roost</b> (drag to move; right-click a floor to remove its bird).</p>
         <ul><li><b>🥈 Silver Egg (20💎, 18s):</b> hatches <b>Alicanto</b> (targets <b>coyotes</b>).</li>
         <li><b>🥇 Gold Egg (60💎, 36s):</b> hatches <b>Caladrius</b> (targets <b>hawks</b> in the sky).</li>
         <li><b>💎 Diamond Egg (80💎, 66s):</b> hatches <b>Huma</b> (targets <b>humans</b>).</li>
         <li><b>🔥 Mythic Egg (100💎, 120s):</b> hatches <b>Zhar-ptitsa / Firebird</b> (targets <b>owls</b>).</li>
-        <li>Birds only leave their floor to hunt their assigned target when <b>all</b> attacking structures (Trees &amp; Spires) are drained or Witch/Owl-locked, earning 🌾 food &amp; 🧱 dirt on strikes.</li>
+        <li>Birds only leave their floor to hunt their assigned target when <b>all</b> attacking structures (Trees & Spires) are drained or Witch/Owl-locked, earning 🌾 food & 🧱 dirt on strikes.</li>
         <li><b>4-Bird Fusion:</b> once a Witch Sky is active and at least <b>1 Ghost Pup</b> is summoned, if <b>all 4 birds</b> are present, they fuse into one giant bird with all four birds' features, coil around the Witch for <b>12s</b>, and eliminate her to end her sky.</li></ul>`,
   ],
   [
@@ -1750,7 +1750,7 @@ const CODEX = [
         <li>Magical Trees and Stone Lookout Spires outside her 3-column range shoot at her; defeating her awards <b>+25 💎 Diamonds</b> and resets the death count to 0.</li>
         <li>An active Witch fight is not saved: refreshing mid-fight ends it and resets the death count.</li>
         <li>Place a <b>📕 Talisman Book</b> (<b>20🌾, 6🧱</b>, key <b>U</b>) in an empty tunnel tile—when a Ghost Pup enters it, both the Ghost Pup and the Talisman are banished.</li>
-        <li><b>Drag &amp; drop</b> a Talisman onto another empty tunnel tile to move it. <b>Right-click</b> (or <b>long-press</b> on mobile) to remove it for a half refund (10🌾, 3🧱).</li></ul>`,
+        <li><b>Drag & drop</b> a Talisman onto another empty tunnel tile to move it. <b>Right-click</b> (or <b>long-press</b> on mobile) to remove it for a half refund (10🌾, 3🧱).</li></ul>`,
   ],
   [
     "🔭 Starlight Condenser (Diamonds)",
@@ -1770,7 +1770,7 @@ const CODEX = [
     `<p>Underground golden pantry (<b>28🪙, 14🧱</b>, key <b>L</b>, max <b>1</b>) built in any dug tunnel tile below the surface.</p>
         <ul><li>Periodically snacks from your food supply every 4s to feed up to 3 underground pups and steadily restore their life.</li>
         <li>Extends how long pups survive when all holes are sealed at <b>Lv.3 Craters</b> (longer grace window + slower hunger drain).</li>
-        <li><b>Drag &amp; drop</b> to move to another empty dug tile; <b>right-click</b> (or long-press) for stats &amp; half-refund removal.</li></ul>`,
+        <li><b>Drag & drop</b> to move to another empty dug tile; <b>right-click</b> (or long-press) for stats & half-refund removal.</li></ul>`,
   ],
   [
     "⛏️ Hidden Subterranean Discoveries",
@@ -1779,10 +1779,10 @@ const CODEX = [
         <li><b>🪙 Amber Gold Vein:</b> awards <b>+10–15🪙</b> immediately when unearthed (clear leftover flecks for 6🌾).</li>
         <li><b>🪵 Ancient Roots:</b> keeps that tile <b>flood-proof</b> so rooms and sheltering pups stay dry during storms (clear for 10🌾).</li>
         <li><b>💧 Natural Aquifer:</b> surges water when breached, leaks in storms, and slows drainage by <b>45%</b> while open. Right-click to <b>Undug</b> and seal it, or right-click twice to drain it permanently for <b>18🌾</b>.</li>
-        <li><b>Tip:</b> on any dug discovery tile, the <b>1st right-click</b> opens Undug and the <b>2nd right-click</b> shows its info &amp; removal menu.</li></ul>`,
+        <li><b>Tip:</b> on any dug discovery tile, the <b>1st right-click</b> opens Undug and the <b>2nd right-click</b> shows its info & removal menu.</li></ul>`,
   ],
   [
-    "🦡 Black-Footed Ferret &amp; 🌵 Thorn-Plug Gates",
+    "🦡 Black-Footed Ferret & 🌵 Thorn-Plug Gates",
     `<p>Ferrets prowl unplugged <b>Lv.0–Lv.1</b> surface holes with a <b>3.5s warning</b>—packing the mound to Lv.2+ or mud-plugging scares them off (+2🪙). Inside, they hunt up to <b>2 sheltered pups</b>.</p>
         <ul><li><b>🌵 Thorn-Plug Gate (12🌾, 6🧱, key N, max 4):</b> placed in empty dug tunnels (rows 1–7). Pups and Bernoulli airflow pass freely, while Ferrets get repelled (<b>3 uses</b>, +4🪙) or cornered (+6🪙). Drag to move; right-click for half refund.</li>
         <li><b>Dead-End Collapse Trap:</b> lure a Ferret into an empty dead-end branch and <b>right-click → Undug</b> the choke-point tile behind it to collapse the pocket and capture it for <b>+8🪙</b>.</li></ul>`,
@@ -1808,8 +1808,8 @@ const CODEX = [
     `<p>Whenever a hatched Mythical Bird is perched on the planted <b>Roost Tree</b>, it provides an endgame passive perk (pauses while flying or if the tree is removed):</p>
         <ul><li><b>🥈 Alicanto — Gilded Retriever:</b> swoops to auto-collect expiring Phoenix Gold Boxes, Star-Shards, Winter Gifts, and Halloween Treats (skipping Tricks) right before they fade.</li>
         <li><b>🥇 Caladrius — Mercy Feather:</b> sends a healing feather every <b>20s</b> to cure 1 sick pup for free (0🌾), flies over a petrified <b>Stone Fairy Statue</b> to Moon-charge her by <b>+50% even without the Moon</b>, and cuts Moon-charging costs by <b>25%</b> (3💎·15🪙·225🌾).</li>
-        <li><b>💎 Huma — Bountiful Wind &amp; Royal Ward:</b> extends Gilded Larder safe time (<b>75s → 120s</b>), trims Coterie Hearth cooldown (<b>45s → 30s</b>), and permanently binds up to <b>2 random surface buildings</b> against Witch-locks.</li>
-        <li><b>🔥 Zhar-ptitsa — Everflame Core:</b> gently regenerates unlocked Magical Trees &amp; Lookout Spire (<b>+0.4%/s</b>) and scares away 1 surface Black-Footed Ferret every <b>90s</b>.</li>
+        <li><b>💎 Huma — Bountiful Wind & Royal Ward:</b> extends Gilded Larder safe time (<b>75s → 120s</b>), trims Coterie Hearth cooldown (<b>45s → 30s</b>), and permanently binds up to <b>2 random surface buildings</b> against Witch-locks.</li>
+        <li><b>🔥 Zhar-ptitsa — Everflame Core:</b> gently regenerates unlocked Magical Trees & Lookout Spire (<b>+0.4%/s</b>) and scares away 1 surface Black-Footed Ferret every <b>90s</b>.</li>
         <li><b>👑 Crown of the Roost (All 4 Perched):</b> distills <b>+1💎 every 60s</b> directly from the carved trunk heartwood bezel.</li></ul>`,
   ],
   [
@@ -1823,24 +1823,24 @@ const CODEX = [
     "🎃 All Hallows' Sky (Temporary Event)",
     `<p>First at <b>395s</b> and then every <b>380s</b> when skies are clear, a <b>55-second</b> Harvest Moon Halloween Sky descends—bringing both perks and hazards that end cleanly when the sky lifts:</p>
         <ul><li><b>Good — 🎃 Trick-or-Treat Pumpkins:</b> click glowing pumpkins for Treats (🌾, 🧱, 🪙, or 💎) with a 25% Trick-Treat jump-scare that still awards +8🪙.</li>
-        <li><b>Good — 🍬 Harvest Bounty:</b> <b>2×</b> alarm food &amp; gold, <b>1.5×</b> foraging, paused hunger drain, and <b>2× faster</b> Mythic Egg hatching.</li>
-        <li><b>Bad — 🦇 Haunted Predators &amp; 🌫️ Graveyard Fog:</b> predators move <b>28% faster</b> and arrive <b>30% more often</b>, while fog slows Bernoulli O₂ refill by 40% and drains stale air 35% faster.</li>
-        <li><b>Bad — 👻 Will-o'-Wisps:</b> haunt Magical Trees &amp; the Spire (+50% power drain)—click wisps to pop them for <b>+3🪙</b>!</li></ul>`,
+        <li><b>Good — 🍬 Harvest Bounty:</b> <b>2×</b> alarm food & gold, <b>1.5×</b> foraging, paused hunger drain, and <b>2× faster</b> Mythic Egg hatching.</li>
+        <li><b>Bad — 🦇 Haunted Predators & 🌫️ Graveyard Fog:</b> predators move <b>28% faster</b> and arrive <b>30% more often</b>, while fog slows Bernoulli O₂ refill by 40% and drains stale air 35% faster.</li>
+        <li><b>Bad — 👻 Will-o'-Wisps:</b> haunt Magical Trees & the Spire (+50% power drain)—click wisps to pop them for <b>+3🪙</b>!</li></ul>`,
   ],
   [
     "❄️ Wintertide Solstice Sky (Temporary Event)",
     `<p>Every <b>500s</b> when skies are clear, a <b>60-second</b> snowy Christmas sky arrives with Northern Lights and Santa's sleigh—every effect ends cleanly when the snow melts:</p>
-        <ul><li><b>Good — 🎁 Sleigh Gift Drops:</b> click falling presents for festive rewards (🌾, 🧱, 🪙, +3💎, or <b>☕ Warm Cocoa</b> curing all sick pups &amp; +25% O₂).</li>
-        <li><b>Good — 🎄 Cozy Burrow &amp; 🌌 Aurora:</b> predators arrive <b>35% less often</b> and move <b>20% slower</b>, hunger pauses, Nursery births run <b>30% faster</b>, and the Starlight Condenser mines at <b>50% Night speed</b>.</li>
-        <li><b>Bad — 🧊 Frozen Prairie &amp; 🥶 Frostbite:</b> grass stops growing (0×), open-snow foragers walk <b>25% slower</b>, and pups outside away from Trees/Sun-Dial catch chill after ~6.5s.</li>
-        <li><b>Bad — ❄️ Snow-Clogged Vents:</b> snowdrifts cap open burrow holes and pause Bernoulli airflow—click any snowdrift to shovel it off for <b>+4🧱 &amp; +2🪙</b>.</li></ul>`,
+        <ul><li><b>Good — 🎁 Sleigh Gift Drops:</b> click falling presents for festive rewards (🌾, 🧱, 🪙, +3💎, or <b>☕ Warm Cocoa</b> curing all sick pups & +25% O₂).</li>
+        <li><b>Good — 🎄 Cozy Burrow & 🌌 Aurora:</b> predators arrive <b>35% less often</b> and move <b>20% slower</b>, hunger pauses, Nursery births run <b>30% faster</b>, and the Starlight Condenser mines at <b>50% Night speed</b>.</li>
+        <li><b>Bad — 🧊 Frozen Prairie & 🥶 Frostbite:</b> grass stops growing (0×), open-snow foragers walk <b>25% slower</b>, and pups outside away from Trees/Sun-Dial catch chill after ~6.5s.</li>
+        <li><b>Bad — ❄️ Snow-Clogged Vents:</b> snowdrifts cap open burrow holes and pause Bernoulli airflow—click any snowdrift to shovel it off for <b>+4🧱 & +2🪙</b>.</li></ul>`,
   ],
   [
     "☄️ Starfall / Meteor Shower (Temporary Event)",
     `<p>First at <b>115s</b> and then every <b>260s</b> when skies are clear, a <b>45-second</b> cosmic indigo meteor shower lights up the prairie (tap the top <b>Sky Pill</b> anytime to check upcoming timers):</p>
         <ul><li><b>Good — 🌠 Fallen Star-Shards:</b> click landed shards before they cool for <b>+2–3💎</b>, <b>+10🪙</b>, or an instant <b>+40% power/energy overcharge</b> to your nearest Magical Tree or Stone Lookout Spire.</li>
         <li><b>Good — 🔭 Starfall Overdrive:</b> the Starlight Condenser mines Diamonds at <b>1.5× Night speed</b> throughout the shower.</li>
-        <li><b>Bad — ☄️ Rogue Micro-Meteors:</b> flaming micro-meteors target surface mounds (Lv.1+) with a 3s reticle—click to deflect them for <b>+4🧱 &amp; +3🪙</b>, or they chip the mound down by 1 level.</li></ul>`,
+        <li><b>Bad — ☄️ Rogue Micro-Meteors:</b> flaming micro-meteors target surface mounds (Lv.1+) with a 3s reticle—click to deflect them for <b>+4🧱 & +3🪙</b>, or they chip the mound down by 1 level.</li></ul>`,
   ],
   [
     "☀️ Sun-Dial Beacon",
@@ -1849,7 +1849,7 @@ const CODEX = [
         <li><b>Rainstorms:</b> cuts burrow flood rise by <b>15%</b> and acts as a <b>1.5-column umbrella</b> shielding outside pups from rain sickness.</li></ul>`,
   ],
   [
-    "🧚‍♀️ White Fairy &amp; 🌙 Moon Healing",
+    "🧚‍♀️ White Fairy & 🌙 Moon Healing",
     `<p>During a <b>Purple Dome</b>, if any surface building is Witch-locked, a <b>White Fairy</b> glides in from the right (<b>28s</b>) to unlock buildings one by one (<b>6s</b> each).</p>
         <ul><li>If she unlocks <b>more than 3 buildings</b>, she exhausts her magic and turns into a <b>🗿 Petrified Stone Statue</b> on the ground.</li>
         <li><b>How to heal her (2 nights):</b> drag the statue directly under the <b>Moon</b>, then at <b>Night</b> tap the Moon (<b>4💎, 20🪙, 300🌾</b>) to charge it. Each charged night heals <b>50%</b>; at 100% she ascends back to the sky.</li>
@@ -1863,21 +1863,21 @@ const CODEX = [
         <li><b>The Wrath Sky danger:</b> her brother enters angrily, hurls his war-wand to become a shadow-serpent after 2.5s, slips through any hole (even Lv.3 packed craters), devours <b>Talisman Books</b> in its path without stopping, ignores above-ground pups, and eliminates up to <b>3 sheltered underground pups</b> before returning to his wand.</li></ul>`,
   ],
   [
-    "🔥 Golden Phoenix &amp; 🪙 Gold",
+    "🔥 Golden Phoenix & 🪙 Gold",
     `<p>Every ~50s, a radiant <b>Golden Phoenix (3 HP)</b> soars across the sky.</p>
         <ul><li><b>Magical Trees</b> and the <b>Stone Lookout Spire</b> automatically fire arrows at it.</li>
         <li>Defeating it drops a glowing <b>Gold Box (+12🪙)</b> on the prairie that fades after 18s—tap it quickly to collect.</li></ul>`,
   ],
   [
-    "🌅 Sky cycle, pace &amp; eras",
+    "🌅 Sky cycle, pace & eras",
     `<p>The sky loops every <b>283 seconds</b> through <b>dawn (60s), day (80s), sunset (65s), and night (78s)</b>, overridden during the 50s purple sky, the Witch sky, or storms.</p>
         <ul><li>Hazard pace starts gentle (0.35×) and scales gradually.</li>
         <li>Predators arrive sooner and more often as your coterie and the days grow.</li>
         <li>Reach the Town Map population goal to advance <b>Eras</b> for bonus supplies and new colonies.</li></ul>`,
   ],
   [
-    "⭐ Levels, XP, gold &amp; diamonds",
-    `<p>Finish a Colony Level's goals to level up, earn XP &amp; 🪙 Gold, and boost resource harvests by +25% per level. Clearing harder milestone levels also awards bonus <b>💎 Diamonds</b>.</p>
+    "⭐ Levels, XP, gold & diamonds",
+    `<p>Finish a Colony Level's goals to level up, earn XP & 🪙 Gold, and boost resource harvests by +25% per level. Clearing harder milestone levels also awards bonus <b>💎 Diamonds</b>.</p>
         <ul><li>Tap the 🪙 pill to trade 25 gold for +20🌾, +10🧱 and full pup healing.</li></ul>`,
   ],
   [
@@ -1886,7 +1886,7 @@ const CODEX = [
         <li><b>F</b> Nursery · <b>G</b> Toilet · <b>K</b> Hospital · <b>Z</b> Moss · <b>L</b> Larder · <b>H</b> Hearth · <b>I</b> Prism · <b>J</b> Diggers</li>
         <li><b>T</b> Tree · <b>R</b> Spire · <b>Y</b> Condenser · <b>X</b> Sun-Dial · <b>U</b> Talisman · <b>N</b> Thorn-Plug Gate</li>
         <li><b>1 / 2 / 3</b> Hawk, Coyote, Human alarms · <b>V</b> Heal sick pups</li>
-        <li><b>Drag &amp; drop</b> any room or surface structure to move it; <b>right-click</b> (or <b>long-press</b> on mobile) for info &amp; removal.</li>
+        <li><b>Drag & drop</b> any room or surface structure to move it; <b>right-click</b> (or <b>long-press</b> on mobile) for info & removal.</li>
         <li><b>B</b> Shelter · <b>M</b> Town map · <b>P</b> Pause · <b>C</b> Codex</li></ul>`,
   ],
 ];
