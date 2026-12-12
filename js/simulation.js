@@ -1727,7 +1727,7 @@ const CODEX = [
   ],
   [
     "🦉 Barn Owl &amp; Feather Locks",
-    `<p>Every <b>100s</b> for <b>36s</b>, a brooding <b>Barn Owl (9 HP)</b> enters the sky with a right-side countdown timer.</p>
+    `<p>Every <b>180s</b> for <b>24s</b>, a brooding <b>Barn Owl (6 HP)</b> enters the sky with a right-side countdown timer.</p>
         <ul><li>She hunts up to <b>2 ground pups</b>, then perches on unlocked attacking structures (Magical Trees &amp; Stone Lookout Spires) to wrap them in layered feathers over <b>9s</b>.</li>
         <li>Feather-locked structures cannot fire or auto-alarm while locked. Trees, Spires, and the underground <b>Prism-Shard Piercer</b> (which shoos her every <b>4s</b>) can target her, and clicking her with the Dig tool also deals damage.</li>
         <li>During <b>Grace Sky</b>, after dropping all 4 gift boxes, the <b>Good Fairy Brother</b> slowly purifies owl feathers over <b>6.5s</b> per structure.</li></ul>`,
