@@ -732,15 +732,22 @@
         ctx.fillText(ROOM_ICONS[d.room], d.x, d.y - 16);
         ctx.restore();
       }
+      const isMobile = window.innerWidth <= 640 || (typeof isTouchDevice === 'function' && isTouchDevice());
+      const popSize = isMobile ? 7.2 : 12;
+      const maxW = isMobile ? Math.max(90, layout.width * 0.46) : layout.width * 0.75;
+
       state.popups.forEach(pop => {
         ctx.save();
         ctx.globalAlpha = Math.min(1, pop.life);
-        ctx.font = '800 12px Nunito, sans-serif';
+        ctx.font = `800 ${popSize}px Nunito, sans-serif`;
         ctx.textAlign = 'center';
+        const textW = Math.min(maxW, ctx.measureText(pop.text).width);
+        const halfW = textW * 0.5 + 6;
+        const drawX = Math.max(halfW, Math.min(layout.width - halfW, pop.x));
         ctx.fillStyle = '#0c0a09';
-        ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
+        ctx.fillText(pop.text, drawX + 0.8, pop.y + 0.8, maxW);
         ctx.fillStyle = pop.color;
-        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.fillText(pop.text, drawX, pop.y, maxW);
         ctx.restore();
       });
     }

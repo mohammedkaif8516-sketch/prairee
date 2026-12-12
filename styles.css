@@ -806,3 +806,28 @@
     display: none !important;
   }
 }
+
+@media (max-width: 640px) {
+  #toast,
+  .toast {
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+    padding: 5px 10px !important;
+    max-width: 88vw !important;
+    border-radius: 8px !important;
+  }
+
+  #room-menu {
+    font-size: 11px !important;
+    padding: 8px 10px !important;
+    max-width: 220px !important;
+  }
+
+  #room-menu .rm-title {
+    font-size: 12px !important;
+  }
+
+  #room-menu .rm-sub {
+    font-size: 10px !important;
+  }
+}
