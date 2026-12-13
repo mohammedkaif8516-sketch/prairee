@@ -4,16 +4,22 @@
       padding: 0;
     }
 
-    html, body {
+    html, body, #game-wrapper {
       width: 100%;
       height: 100%;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
       overflow: hidden;
+      touch-action: none;
+    }
+
+    html, body {
       background-color: #14100d;
       color: #fef3c7;
       font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       user-select: none;
       -webkit-user-select: none;
-      touch-action: manipulation;
     }
 
     body {
