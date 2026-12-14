@@ -114,13 +114,13 @@
     bs.ambientTimer = (bs.ambientTimer || 0) - dt;
     if (bs.ambientTimer > 0 || bs.skyAlpha < 0.25) return;
     const deadly = bs.mode === "deadly";
-    bs.ambientTimer = deadly ? 0.16 : 0.11;
+    bs.ambientTimer = deadly ? 0.16 : 0.30;
     const w = layout.width, sh = layout.surfaceHeight;
     if (deadly) {
       pushFx(bs, { type: "ember", x: rand(0, w), y: sh - 6, vx: rand(-6, 6), vy: rand(-24, -10), life: rand(3.5, 5.5), size: rand(1, 2.2), col: pick(["#fb923c", "#ef4444", "#fca5a5"]) });
       if (Math.random() < 0.35) pushFx(bs, { type: "mist", x: rand(-20, w), y: rand(10, sh * 0.65), vx: rand(5, 11), vy: 0, life: rand(6, 8), size: rand(34, 56), col: "90,10,20" });
     } else {
-      pushFx(bs, { type: "sparkle", x: rand(0, w), y: rand(-4, sh * 0.3), vx: rand(-4, 4), vy: rand(6, 14), life: rand(5, 7), size: rand(2, 3.6), col: pick(["#fde68a", "#ffffff", "#a7f3d0", "#fbcfe8"]) });
+      pushFx(bs, { type: "sparkle", x: rand(0, w), y: rand(-4, sh * 0.3), vx: rand(-3, 3), vy: rand(6, 12), life: rand(4.5, 6.5), size: rand(1.1, 2.0), col: pick(["#e5cf86", "#a8d8c5", "#d9bfd0"]) });
     }
   }
 
@@ -158,9 +158,9 @@
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
       } else {
         const tw = 0.7 + 0.3 * Math.sin(bs.clock * 4 + p.seed);
-        ctx.globalAlpha = (p.type === "burst" ? k : a) * 0.9;
+        ctx.globalAlpha = (p.type === "burst" ? k * 0.55 : a * 0.35);
         ctx.fillStyle = p.col;
-        drawStar4(p.x, p.y, p.size * tw * (p.type === "burst" ? 1.2 : 1), bs.clock * 0.6 + p.seed);
+        drawStar4(p.x, p.y, p.size * tw * (p.type === "burst" ? 1.1 : 1), bs.clock * 0.6 + p.seed);
       }
     }
     ctx.restore();
@@ -747,29 +747,29 @@
       ctx.fillStyle = hz; ctx.fillRect(0, sh * 0.55, w, sh * 0.45);
     } else {
       const grad = ctx.createLinearGradient(0, 0, 0, sh);
-      grad.addColorStop(0, "rgba(125, 211, 252, 0.34)");
-      grad.addColorStop(0.5, "rgba(253, 224, 140, 0.30)");
-      grad.addColorStop(1, "rgba(254, 215, 170, 0.14)");
+      grad.addColorStop(0, "rgba(96, 165, 210, 0.13)");
+      grad.addColorStop(0.5, "rgba(217, 190, 128, 0.10)");
+      grad.addColorStop(1, "rgba(214, 180, 148, 0.05)");
       ctx.fillStyle = grad; ctx.fillRect(0, 0, w, sh);
 
       const sx = w * 0.82, sy = sh * 0.2;
       ctx.save(); ctx.translate(sx, sy); ctx.rotate(t * 0.04);
       for (let k = 0; k < 9; k++) {
         ctx.rotate((Math.PI * 2) / 9);
-        const rg = ctx.createLinearGradient(0, 0, sh * 1.5, 0);
-        rg.addColorStop(0, "rgba(253,240,160,0.20)"); rg.addColorStop(1, "rgba(253,240,160,0)");
+        const rg = ctx.createLinearGradient(0, 0, sh * 1.2, 0);
+        rg.addColorStop(0, "rgba(234,218,150,0.06)"); rg.addColorStop(1, "rgba(234,218,150,0)");
         ctx.fillStyle = rg;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sh * 1.5, -22); ctx.lineTo(sh * 1.5, 22); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sh * 1.2, -14); ctx.lineTo(sh * 1.2, 14); ctx.closePath(); ctx.fill();
       }
       ctx.restore();
-      const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 42);
-      sg.addColorStop(0, "rgba(254,249,195,0.45)"); sg.addColorStop(0.45, "rgba(253,224,71,0.22)"); sg.addColorStop(1, "rgba(253,224,71,0)");
-      ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, 42, 0, Math.PI * 2); ctx.fill();
+      const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 30);
+      sg.addColorStop(0, "rgba(245,235,190,0.16)"); sg.addColorStop(0.45, "rgba(234,205,100,0.07)"); sg.addColorStop(1, "rgba(234,205,100,0)");
+      ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, 30, 0, Math.PI * 2); ctx.fill();
 
-      drawClouds(bs, w, sh, "#fff7ed", 0.5, 8);
+      drawClouds(bs, w, sh, "#e7e0d6", 0.18, 8);
 
       const hz = ctx.createLinearGradient(0, sh, 0, sh * 0.6);
-      hz.addColorStop(0, "rgba(167,243,208,0.28)"); hz.addColorStop(1, "rgba(167,243,208,0)");
+      hz.addColorStop(0, "rgba(134,204,175,0.09)"); hz.addColorStop(1, "rgba(134,204,175,0)");
       ctx.fillStyle = hz; ctx.fillRect(0, sh * 0.6, w, sh * 0.4);
     }
     ctx.restore();
@@ -789,13 +789,12 @@
     const t = bs.clock;
 
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
 
     // Gentle golden-emerald beam from wand tip to the feathered structure
     const beam = ctx.createLinearGradient(tip.x, tip.y, tx, ty);
-    beam.addColorStop(0, "rgba(254, 240, 138, 0.36)");
-    beam.addColorStop(0.55, "rgba(110, 231, 183, 0.22)");
-    beam.addColorStop(1, "rgba(255, 255, 255, 0.06)");
+    beam.addColorStop(0, "rgba(234, 218, 138, 0.20)");
+    beam.addColorStop(0.55, "rgba(110, 200, 165, 0.13)");
+    beam.addColorStop(1, "rgba(255, 255, 255, 0.03)");
 
     ctx.strokeStyle = beam;
     ctx.lineWidth = (2.2 + Math.sin(t * 4) * 0.6) * sf;
@@ -839,13 +838,13 @@
     const ex = br.x, ey = br.y - 20 * broScale();
     const fade = Math.sin(p * Math.PI);
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
+    if (deadly) ctx.globalCompositeOperation = "lighter";
     const g = ctx.createLinearGradient(ex, ey, sx, groundY);
-    g.addColorStop(0, deadly ? `rgba(248,113,113,${0.45 * fade})` : `rgba(253,230,138,${0.45 * fade})`);
+    g.addColorStop(0, deadly ? `rgba(248,113,113,${0.45 * fade})` : `rgba(234,215,150,${0.18 * fade})`);
     g.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(sx - 34, groundY); ctx.lineTo(sx + 34, groundY); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = deadly ? `rgba(252,165,165,${0.8 * fade})` : `rgba(254,243,199,${0.8 * fade})`;
+    ctx.strokeStyle = deadly ? `rgba(252,165,165,${0.8 * fade})` : `rgba(234,220,175,${0.38 * fade})`;
     ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.ellipse(sx, groundY + 2, 30, 5, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
@@ -1049,19 +1048,18 @@
       ctx.globalAlpha = alpha;
 
       ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const pg = ctx.createLinearGradient(0, g.y - 70, 0, g.groundY + 8);
-      pg.addColorStop(0, "rgba(255,255,255,0)"); pg.addColorStop(1, g.glow + "55");
+      const pg = ctx.createLinearGradient(0, g.y - 52, 0, g.groundY + 8);
+      pg.addColorStop(0, "rgba(255,255,255,0)"); pg.addColorStop(1, g.glow + "1e");
       ctx.fillStyle = pg;
-      ctx.fillRect(g.x - 9, Math.max(0, g.y - 70), 18, g.groundY + 8 - Math.max(0, g.y - 70));
+      ctx.fillRect(g.x - 5, Math.max(0, g.y - 52), 10, g.groundY + 8 - Math.max(0, g.y - 52));
       ctx.restore();
 
       ctx.translate(g.x, g.y + bob);
       ctx.scale(sc, sc);
 
-      const hg = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
-      hg.addColorStop(0, g.glow + "99"); hg.addColorStop(1, g.glow + "00");
-      ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+      const hg = ctx.createRadialGradient(0, 0, 4, 0, 0, 18);
+      hg.addColorStop(0, g.glow + "38"); hg.addColorStop(1, g.glow + "00");
+      ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
 
       const bg = ctx.createLinearGradient(0, -bh / 2, 0, bh / 2);
       bg.addColorStop(0, g.fill); bg.addColorStop(1, g.stroke);
