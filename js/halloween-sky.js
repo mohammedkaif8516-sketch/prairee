@@ -219,7 +219,7 @@
       x: px,
       y: py,
       age: 0,
-      maxAge: PUMPKIN_LIFETIME,
+      maxAge: PUMPKIN_LIFETIME * (typeof hasDecree === "function" && hasDecree("star_touched") ? 1.5 : 1),
       clicked: false,
       seed: Math.random() * 10,
     };

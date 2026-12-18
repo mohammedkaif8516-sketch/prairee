@@ -131,7 +131,7 @@ function updateLarders(dt) {
       room.feedTimer = 0;
       if (undergroundPups.length > 0) {
         const baseSnack = typeof scaledFood === "function" ? scaledFood(1) : 1;
-        const snackCost = rapid ? baseSnack * LARDER_RAPID_FOOD_MULT : baseSnack;
+        const snackCost = (state.isStorm && typeof hasDecree === "function" && hasDecree("deep_foragers")) ? 0 : (rapid ? baseSnack * LARDER_RAPID_FOOD_MULT : baseSnack);
         if (state.food >= snackCost) {
           state.food -= snackCost;
           room.pulse = 1;

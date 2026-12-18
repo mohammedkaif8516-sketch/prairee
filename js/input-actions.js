@@ -165,10 +165,11 @@ function handleCanvasClick(clientX, clientY) {
     if (entrance && state.tool === "pack") {
       if (entrance.level >= 3) {
         addPopup("Max Crater Mound (Lv.3)!", x, y, "#fde68a");
-      } else if (state.dirt < 2) {
-        addPopup("Need 2🧱 Dirt to Pack!", x, y, "#fca5a5");
+      } else if (state.dirt < (typeof hasDecree === "function" && hasDecree("stonewrights") ? 1 : 2)) {
+        const pCost = typeof hasDecree === "function" && hasDecree("stonewrights") ? 1 : 2;
+        addPopup(`Need ${pCost}🧱 Dirt to Pack!`, x, y, "#fca5a5");
       } else {
-        state.dirt -= 2;
+        state.dirt -= typeof hasDecree === "function" && hasDecree("stonewrights") ? 1 : 2;
         entrance.level += 1;
         entrance.plugged = false;
         sfx.playBuild();

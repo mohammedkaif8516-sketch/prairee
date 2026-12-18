@@ -139,7 +139,9 @@
   function getPrismFireInterval(prism) {
     const base = typeof PRISM_FIRE_INTERVAL === "number" ? PRISM_FIRE_INTERVAL : 9.8;
     const count = getPrismAdjacentTalismanCount(prism);
-    return Math.max(5.5, Number((base - count * RESONANT_WITCH_REDUCE_SEC).toFixed(1)));
+    const raw = Math.max(5.5, base - count * RESONANT_WITCH_REDUCE_SEC);
+    const cfMult = typeof hasDecree === "function" && hasDecree("crystal_focus") ? 0.8 : 1;
+    return Number((raw * cfMult).toFixed(1));
   }
 
   function getPrismOwlInterval(prism) {

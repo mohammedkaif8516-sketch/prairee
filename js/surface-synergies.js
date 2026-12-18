@@ -873,6 +873,7 @@
     if (typeof witchEraBusy === "function" && witchEraBusy()) return false;
     if (state.brotherSky && state.brotherSky.active) return false;
     const cycleSec = (typeof getSkyTime === "function" ? getSkyTime() : (state.time || 0)) % 283;
+    if (typeof hasDecree === "function" && hasDecree("twin_equinox")) return cycleSec < 205;
     return cycleSec < 60 || (cycleSec >= 140 && cycleSec < 205);
   }
 

@@ -201,10 +201,11 @@ function update(dt) {
   for (let c = 0; c < COLS; c++) {
     if (!entrances.some((e) => e.col === c)) {
       const colCenter = layout.gridLeft + (c + 0.5) * layout.tileW;
+      const treeGrassCols = typeof hasDecree === "function" && hasDecree("verdant_canopy") ? 5 : 3;
       const nearTree = (state.trees || []).some(
         (t) =>
           Math.abs(layout.gridLeft + t.x * layout.tileW - colCenter) <=
-          layout.tileW * 3,
+          layout.tileW * treeGrassCols,
       );
       const colMult = baseGrassMult * (nearTree ? 2 : 1);
       state.grass[c].height = Math.min(
@@ -722,7 +723,8 @@ function update(dt) {
               state.grass[col].height - 0.25,
             );
             const hFoodMult = typeof getHalloweenFoodMult === "function" ? getHalloweenFoodMult() : 1;
-            state.food += levelMult() * sanctFoodBoost * hFoodMult * FOOD_INCOME_MULT;
+            const decFoodMult = typeof hasDecree === "function" && hasDecree("deep_foragers") ? 1.2 : 1;
+            state.food += levelMult() * sanctFoodBoost * hFoodMult * decFoodMult * FOOD_INCOME_MULT;
           }
           dog.targetX = 1 + Math.random() * (COLS - 2);
         }
@@ -837,7 +839,8 @@ function update(dt) {
     const warmCover = typeof isProtectedFromWinterChill === "function" && isProtectedFromWinterChill(dogPx);
     if (winterOn && outside && !warmCover && !(dog.rainImmune > 0)) {
       dog.chill = (dog.chill || 0) + dt;
-      if (dog.chill > 6.5) {
+      const chillLimit = typeof hasDecree === "function" && hasDecree("warm_burrow") ? 13.0 : 6.5;
+      if (dog.chill > chillLimit) {
         dog.sick = 40;
         dog.sickLife = maxSickLife;
         dog.chill = 0;
@@ -1486,6 +1489,7 @@ function progressColonyLevel() {
       const eraTitle = (typeof ERA_NAMES !== "undefined" && ERA_NAMES[state.era]) || `Era ${state.era}`;
       toast(`🌟 ERA ${state.era} UNLOCKED: ${eraTitle}! New buildings & skies are now active.`, 5000);
       addPopup(`🌟 ERA ${state.era}: ${eraTitle}!`, layout.width * 0.5, 48, "#fde047");
+      if (typeof openEraDecreeModal === "function") openEraDecreeModal(state.era);
     } else {
       toast(`⭐ Level ${state.level}: ${goalsForLevel(state.level).title}! +${xp} XP, +${gold} 🪙${diaTxt}.`, 2500);
     }
@@ -2927,7 +2931,12 @@ function updateWitchCycle(dt) {
         state.talismans[node.r] &&
         state.talismans[node.r][node.c]
       ) {
-        state.talismans[node.r][node.c] = false;
+        const silverInk = typeof hasDecree === "function" && hasDecree("silver_ink");
+        if (silverInk && state.talismans[node.r][node.c] === true) {
+          state.talismans[node.r][node.c] = 1;
+        } else {
+          state.talismans[node.r][node.c] = false;
+        }
         if (typeof sfx !== "undefined" && sfx.playTalismanWard)
           sfx.playTalismanWard();
         spawnParticles(
@@ -4483,7 +4492,7 @@ function undugTileAt(row, col) {
     recalculateAirflow();
   }
 
-  const refundDirt = typeof scaled === "function" ? scaled(1) : 1;
+  const refundDirt = typeof hasDecree === "function" && hasDecree("stonewrights") ? 2 : (typeof scaled === "function" ? scaled(1) : 1);
   state.dirt = (state.dirt || 0) + refundDirt;
 
   if (typeof sfx !== "undefined" && sfx.playDig) sfx.playDig();

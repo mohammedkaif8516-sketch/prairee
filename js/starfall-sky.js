@@ -218,7 +218,7 @@
       fallDur: 0.75,
       landed: false,
       age: 0,
-      maxAge: SHARD_LIFETIME,
+      maxAge: SHARD_LIFETIME * (typeof hasDecree === "function" && hasDecree("star_touched") ? 1.5 : 1),
       collected: false,
       seed: Math.random() * 10,
     };

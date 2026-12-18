@@ -217,7 +217,7 @@
 
     const cozy = hasCozyFeastSynergy(h);
     const warmWard = hasWarmWardSynergy(h);
-    const dur = cozy ? HEARTH_COZY_DUR : HEARTH_BASE_DUR;
+    const dur = (cozy ? HEARTH_COZY_DUR : HEARTH_BASE_DUR) + (typeof hasDecree === "function" && hasDecree("warm_burrow") ? 10 : 0);
     const holdPct = cozy ? Math.round(HEARTH_COZY_HOLD * 100) : Math.round(HEARTH_BASE_HOLD * 100);
 
     h.activeLeft = dur;

@@ -580,7 +580,8 @@ function sanctuaryFactor() {
         const zharRech = typeof getZharRechargeMult === "function" ? getZharRechargeMult() : 1;
         const zharDrain = typeof getZharDrainMult === "function" ? getZharDrainMult() : 1;
         if (sanctuaryProtecting()) {
-          t.magicPower = Math.min(100, t.magicPower + dt * 4.5 * zharRech);
+          const vcMult = typeof hasDecree === "function" && hasDecree("verdant_canopy") ? 1.35 : 1;
+          t.magicPower = Math.min(100, t.magicPower + dt * 4.5 * zharRech * vcMult);
           return;
         }
 

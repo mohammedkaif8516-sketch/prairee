@@ -585,6 +585,7 @@
 
     state.food = (state.food || 0) + foodGain;
     state.dirt = (state.dirt || 0) + dirtGain;
+    if (typeof hasDecree === "function" && hasDecree("gilded_flock")) state.gold = (state.gold || 0) + 3;
 
     const sx = typeof target.x === "number" ? target.x : bird.x;
     const sy =
@@ -850,7 +851,7 @@
   }
 
   function updateIncubators(dt, av) {
-    const hatchMult = typeof getHalloweenIncubatorSpeedMult === "function" ? getHalloweenIncubatorSpeedMult() : 1;
+    const hatchMult = (typeof getHalloweenIncubatorSpeedMult === "function" ? getHalloweenIncubatorSpeedMult() : 1) * (typeof hasDecree === "function" && hasDecree("swift_hatchery") ? 1.3 : 1);
     av.incubators.forEach((inc) => {
       if (inc.hatched) return;
       inc.elapsed += dt * hatchMult;
@@ -895,7 +896,7 @@
       wc.active &&
       wc.witch &&
       wc.witch.hp > 0 &&
-      (av.fusion || hasForced || (Array.isArray(wc.ghosts) && wc.ghosts.length >= 1))
+      (av.fusion || hasForced || (typeof hasDecree === "function" && hasDecree("sovereign_bond")) || (Array.isArray(wc.ghosts) && wc.ghosts.length >= 1))
     );
 
     if (!witchReadyForFusion || !isRoostTreePlanted(av) || !hasAllFourBirds()) {

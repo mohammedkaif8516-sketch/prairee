@@ -87,7 +87,7 @@
 
     state.food -= cost.food;
     state.dirt -= cost.dirt;
-    g[row][col] = THORN_GATE_DURABILITY;
+    g[row][col] = (typeof hasDecree === "function" && hasDecree("iron_briars")) ? THORN_GATE_DURABILITY + 2 : THORN_GATE_DURABILITY;
     if (typeof sfx !== "undefined" && (sfx.playThornSnap || sfx.playBuild)) {
       (sfx.playThornSnap || sfx.playBuild)();
     }
@@ -1065,8 +1065,9 @@
     menuCtx = null;
 
     const cost = getThornGateCost();
-    const rf = Math.floor(cost.food / 2);
-    const rd = Math.floor(cost.dirt / 2);
+    const fullRef = typeof hasDecree === "function" && hasDecree("iron_briars");
+    const rf = fullRef ? cost.food : Math.floor(cost.food / 2);
+    const rd = fullRef ? cost.dirt : Math.floor(cost.dirt / 2);
     const hp = g[cell.row][cell.col];
 
     menu.innerHTML = `<div class="rm-title">🌵 Thorn-Plug Gate (${hp}/${THORN_GATE_DURABILITY})</div>

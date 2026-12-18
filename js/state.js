@@ -309,6 +309,7 @@ function initGame(skipTutorial = false) {
     gold: 0,
     goalSticky: {},
     goalsHtml: "",
+    decrees: {},
     stats: {
       storms: 0,
       shelters: 0,
