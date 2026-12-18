@@ -182,9 +182,11 @@
       });
     }
 
-    // 2. Purple Dome
+    const curEra = state.era || 1;
+
+    // 2. Purple Dome (Era 3+)
     const sc = state.sanctuary;
-    if (!sc || !(sc.left > 0)) {
+    if (curEra >= 3 && (!sc || !(sc.left > 0))) {
       const nextDomeAt = sc && typeof sc.nextAt === "number" ? sc.nextAt : (now < 180 ? 180 : now + 250);
       items.push({
         icon: "🔮",
@@ -194,9 +196,9 @@
       });
     }
 
-    // 3. Fairy Brother Sky (Grace vs. Wrath)
+    // 3. Fairy Brother Sky (Era 4+)
     const bs = state.brotherSky;
-    if (!bs || !bs.active) {
+    if (curEra >= 4 && (!bs || !bs.active)) {
       const nextBroAt = bs && typeof bs.nextTriggerAt === "number" ? bs.nextTriggerAt : 320;
       const wrath = hasStatuedSisterView();
       items.push({
@@ -207,9 +209,9 @@
       });
     }
 
-    // 4. All Hallows' Sky (Halloween)
+    // 4. All Hallows' Sky (Era 3+)
     const hs = state.halloweenSky;
-    if (!hs || !hs.active) {
+    if (curEra >= 3 && (!hs || !hs.active)) {
       const nextHalAt = hs && typeof hs.nextTriggerAt === "number" ? hs.nextTriggerAt : 395;
       items.push({
         icon: "🎃",
@@ -219,9 +221,9 @@
       });
     }
 
-    // 5. Starfall / Meteor Shower
+    // 5. Starfall / Meteor Shower (Era 3+)
     const sf = state.starfallSky;
-    if (!sf || !sf.active) {
+    if (curEra >= 3 && (!sf || !sf.active)) {
       const nextSfAt = sf && typeof sf.nextTriggerAt === "number" ? sf.nextTriggerAt : 115;
       items.push({
         icon: "☄️",
@@ -231,9 +233,9 @@
       });
     }
 
-    // 6. Wintertide Solstice
+    // 6. Wintertide Solstice (Era 4+)
     const ws = state.winterSky;
-    if (!ws || !ws.active) {
+    if (curEra >= 4 && (!ws || !ws.active)) {
       const nextWinAt = ws && typeof ws.nextTriggerAt === "number" ? ws.nextTriggerAt : 500;
       items.push({
         icon: "❄️",

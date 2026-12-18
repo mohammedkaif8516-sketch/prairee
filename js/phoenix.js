@@ -85,6 +85,7 @@ function damagePhoenix(amount = 1) {
     dropAnim: 0
   });
 
+  if (state.stats) state.stats.phoenixKills = (state.stats.phoenixKills || 0) + 1;
   sfx.playMilestone();
   spawnParticles(ph.x, ph.y, ['#fde047', '#f59e0b', '#fef08a', '#ffffff'], 26, 1.15);
   addPopup('📦 Gold Box dropped! Click within 18s!', dropX, layout.surfaceHeight - 36, '#fde047');

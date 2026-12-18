@@ -322,6 +322,9 @@ if (typeof data.townGoal === 'number' && data.townGoal > 0) TOWN_GOAL = data.tow
           if (d.role === 'digger') { dig++; if (dig > MAX_DIGGERS) d.role = 'forager'; }
         });
 
+        if (typeof eraForLevel === 'function') {
+          state.era = eraForLevel(state.level || 1);
+        }
         state.running = true;
         state.predators = [];
         state.drag = null;

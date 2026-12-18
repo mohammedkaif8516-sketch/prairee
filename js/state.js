@@ -14,6 +14,23 @@ const WITCH_SUMMON_DELAY = 25;
 const WITCH_WARN_BEFORE = 10;
 const WITCH_SKY_DURATION = 50;
 const WITCH_POST_BUFFER = 5;
+const ERA_NAMES = [
+  "",
+  "Prairie Roots",
+  "Shadows Below",
+  "Arcane Skies",
+  "The Dark Eclipse",
+  "Mythic Ascension",
+  "Endless Legend",
+];
+function eraForLevel(lv) {
+  if (lv <= 4) return 1;
+  if (lv <= 8) return 2;
+  if (lv <= 12) return 3;
+  if (lv <= 16) return 4;
+  if (lv <= 20) return 5;
+  return 6;
+}
 const COST_MULT = "15%"; // price increase: "15%", 15, or 0.15 all mean +15%
 function cc(n) { const m = parseFloat(COST_MULT); const inc = String(COST_MULT).includes("%") || m >= 1 ? m / 100 : m; return Math.round(n * (1 + inc)); }
 const SANCT_WITCH_DELAY = 45; // dome returns this many seconds after the witch era ends 
@@ -301,6 +318,25 @@ function initGame(skipTutorial = false) {
       alarms: 0,
       burns: 0,
       witchKills: 0,
+      phoenixKills: 0,
+    },
+    milestones: {
+      everBuilt: {},
+      everDid: {},
+      peaks: {
+        dogs: 3,
+        townPop: 3,
+        gold: 0,
+        diamonds: 0,
+        lv3Mounds: 0,
+        linkedClans: 0,
+        diggers: 0,
+        trees: 0,
+        talismans: 0,
+        incubators: 0,
+        distinctBirds: 0,
+        trimmedGrass: 0,
+      },
     },
   });
   spawnPrairieDog("sentinel");

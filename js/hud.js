@@ -18,9 +18,22 @@
           healHudBtn.textContent = state.healOrder ? `💊 Healing (${sickCount})` : `💊 Heal (${sickCount})`;
         }
       }
+      const curEra = state.era || 1;
+      document.getElementById('btn-larder')?.classList.toggle('hidden', curEra < 2);
+      document.getElementById('btn-hearth')?.classList.toggle('hidden', curEra < 2);
+      document.getElementById('btn-thorngate')?.classList.toggle('hidden', curEra < 2);
+      document.querySelector('[data-tool="moss"]')?.classList.toggle('hidden', curEra < 3);
+      document.getElementById('btn-condenser')?.classList.toggle('hidden', curEra < 3);
+      document.getElementById('btn-sundial')?.classList.toggle('hidden', curEra < 3);
+      document.getElementById('btn-prism')?.classList.toggle('hidden', curEra < 4);
+      document.querySelector('[data-tool="talisman"]')?.classList.toggle('hidden', curEra < 4);
+      document.getElementById('btn-roost-tree')?.classList.toggle('hidden', curEra < 5);
+      document.getElementById('btn-incubator')?.classList.toggle('hidden', curEra < 5);
+      document.querySelectorAll('.egg-pick-btn').forEach(el => el.classList.toggle('hidden', curEra < 5));
+
       const treeBtn = document.getElementById('btn-tree');
       if (treeBtn) {
-        treeBtn.classList.toggle('hidden', !state.treeUnlocked);
+        treeBtn.classList.toggle('hidden', curEra < 3 || !state.treeUnlocked);
         const label = `🌳 Tree ${(state.trees || []).length}/${getMaxTrees()} ·${TREE_COST.food}🌾 `;
         if (treeBtn.dataset.label !== label) {
           treeBtn.dataset.label = label;
@@ -29,7 +42,7 @@
       }
       const spireBtn = document.getElementById('btn-spire');
       if (spireBtn) {
-        spireBtn.classList.toggle('hidden', !state.spireUnlocked);
+        spireBtn.classList.toggle('hidden', curEra < 4 || !state.spireUnlocked);
         const sLabel = `🗼 Spire ${(state.spires || []).length}/${MAX_SPIRES} ·${SPIRE_COST.food}🌾 `;
         if (spireBtn.dataset.label !== sLabel) {
           spireBtn.dataset.label = sLabel;
