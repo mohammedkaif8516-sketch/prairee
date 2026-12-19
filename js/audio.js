@@ -463,6 +463,33 @@
       tone(ac, { type: "triangle", f0: 587.33, f1: 880, start: 0, dur: 0.18, gain: 0.05 });
       tone(ac, { type: "sine", f0: 1174.66, start: 0.08, dur: 0.22, gain: 0.04 });
     },
+    playDewSplash() {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      // Soft bubbly water droplets (rising sine plips)
+      tone(ac, { type: "sine", f0: 360, f1: 780, start: 0, dur: 0.11, gain: 0.065 });
+      tone(ac, { type: "sine", f0: 520, f1: 1080, start: 0.055, dur: 0.12, gain: 0.05 });
+      tone(ac, { type: "triangle", f0: 740, f1: 1240, start: 0.11, dur: 0.14, gain: 0.032 });
+      // Gentle mist splash burst using filtered white noise
+      const len = Math.floor(ac.sampleRate * 0.16);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const bp = ac.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(1800, ac.currentTime);
+      bp.Q.setValueAtTime(1.4, ac.currentTime);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, ac.currentTime);
+      g.gain.linearRampToValueAtTime(0.045, ac.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.15);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(ac.destination);
+      src.start(ac.currentTime);
+    },
     playZharFlare() {
       const ac = getAudioCtx();
       if (!ac) return;

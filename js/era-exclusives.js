@@ -411,7 +411,7 @@
                 spawnParticles(tx, layout.surfaceHeight - 6, ["#67e8f9", "#38bdf8", "#e0f2fe", "#86efac"], 10, 0.75);
               }
             });
-            if (typeof sfx !== "undefined") { if (typeof sfx.playPop === "function") sfx.playPop(); else if (typeof sfx.playBuild === "function") sfx.playBuild(); }
+            if (typeof sfx !== "undefined" && typeof sfx.playDewSplash === "function") sfx.playDewSplash();
             addPopup(`🪣 Dew splash cleared ${batch.length} crust!`, bx, layout.surfaceHeight - 30, "#67e8f9");
           }
         }

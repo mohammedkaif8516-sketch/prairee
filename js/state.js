@@ -191,8 +191,8 @@ function initGame(skipTutorial = false) {
     tool: "dig",
     time: 0,
 
-    food: 18,
-    dirt: 8,
+    food: 80,
+    dirt: 100,
     diamonds: 50,
     streak: 0,
     oxygen: 88,
