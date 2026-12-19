@@ -19,6 +19,9 @@
         }
       }
       const curEra = state.era || 1;
+      if (document.body && document.body.dataset.era !== String(curEra)) {
+        document.body.dataset.era = String(curEra);
+      }
       const setEraBtn = (id, eraReq, icon, name, max, costFood) => {
         const el = document.getElementById(id);
         if (!el) return;

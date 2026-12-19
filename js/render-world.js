@@ -291,11 +291,20 @@
       });
 
       // --- 2. STRATIFIED EARTH, SOD TURF & ORGANIC BURROW TUNNELS ---
+      const ERA_SOIL = {
+        1: { s0: '#6b3410', s1: '#54260b', s2: '#3b1906', s3: '#240e03', rim: '#2d1609', bg: '#170f0a' },
+        2: { s0: '#5e3418', s1: '#492816', s2: '#331c12', s3: '#1e110c', rim: '#291912', bg: '#150e0b' },
+        3: { s0: '#593222', s1: '#432421', s2: '#2d181e', s3: '#1a0e16', rim: '#261621', bg: '#130c14' },
+        4: { s0: '#4e2a26', s1: '#3b1e21', s2: '#281319', s3: '#160a10', rim: '#23121a', bg: '#11090e' },
+        5: { s0: '#5c3818', s1: '#452912', s2: '#2f1b0d', s3: '#1b1008', rim: '#2b1c0e', bg: '#160f09' },
+        6: { s0: '#522e24', s1: '#3d2022', s2: '#28141c', s3: '#150a12', rim: '#241420', bg: '#110912' },
+      };
+      const soilPal = ERA_SOIL[Math.min(6, Math.max(1, state.era || 1))] || ERA_SOIL[1];
       const soilGrad = ctx.createLinearGradient(0, layout.gridTop, 0, H);
-      soilGrad.addColorStop(0, '#6b3410');
-      soilGrad.addColorStop(0.28, '#54260b');
-      soilGrad.addColorStop(0.68, '#3b1906');
-      soilGrad.addColorStop(1, '#240e03');
+      soilGrad.addColorStop(0, soilPal.s0);
+      soilGrad.addColorStop(0.28, soilPal.s1);
+      soilGrad.addColorStop(0.68, soilPal.s2);
+      soilGrad.addColorStop(1, soilPal.s3);
       ctx.fillStyle = soilGrad;
       ctx.fillRect(0, layout.gridTop, W, H - layout.gridTop);
 
@@ -368,7 +377,7 @@
             (!openBottom && !openLeft) ? radCorner : 0
           ];
 
-          ctx.fillStyle = '#2d1609';
+          ctx.fillStyle = soilPal.rim;
           ctx.beginPath();
           ctx.roundRect(tx - 1, ty - 1, layout.tileW + 2, layout.tileH + 2, radii);
           ctx.fill();
@@ -398,7 +407,7 @@
             (!openBottom && !openLeft) ? radCorner : 0
           ];
 
-          ctx.fillStyle = '#170f0a';
+          ctx.fillStyle = soilPal.bg;
           ctx.beginPath();
           ctx.roundRect(
             tx + insetL,
