@@ -456,7 +456,7 @@
 })();
 
 // ============================================================================
-// SKY PILL DRAWER: SHOW "WHAT'S NEW" DIFF FOR ACTIVE & UPCOMING LV.2/LV.3 SKIES
+// SKY PILL DRAWER: STABLE HOVER + LV.2/LV.3 DIFF NOTES (NO BLINKING)
 // ============================================================================
 (function installSkyPillLevelDiffs() {
   const KEY_MATCHERS = [
@@ -476,86 +476,135 @@
     return null;
   }
 
-  function findForecastPopover() {
-    // Find the smallest visible container holding "SKY FORECAST"
+  function findForecastPopovers() {
+    const matches = [];
     const all = document.querySelectorAll("div, section, aside");
-    let best = null;
     for (const el of all) {
       if (el.offsetParent === null) continue;
       const t = el.textContent || "";
-      if (!t.includes("SKY FORECAST") || t.length > 900) continue;
-      if (!best || el.textContent.length < best.textContent.length) best = el;
+      if (!t.includes("SKY FORECAST") || t.length > 1400) continue;
+      matches.push(el);
     }
-    return best;
+    // Keep only the innermost matching popovers (avoid parent wrappers)
+    return matches.filter((el) => !matches.some((other) => other !== el && el.contains(other)));
   }
+
+  let isUpdating = false;
 
   function decorateSkyDrawer() {
-    if (typeof getSkyLevelDiffText !== "function") return;
-    const drawer = findForecastPopover();
-    if (!drawer) return;
+    if (isUpdating || typeof getSkyLevelDiffText !== "function") return;
+    const popovers = findForecastPopovers();
+    if (!popovers.length) return;
 
-    // 1. Show diff for the currently ACTIVE sky (if Lv.2 or Lv.3) at the top of the popover
-    let activeKey = null;
-    let activeLv = 1;
-    let activeName = "";
-    const pillEl = document.getElementById("sky-cycle-pill") || document.querySelector("[id*='sky'][id*='pill']");
-    const pillTxt = pillEl ? pillEl.textContent || "" : "";
-    const pillLvMatch = pillTxt.match(/Lv\.\s*([23])/i);
-    if (pillLvMatch) {
-      activeKey = detectSkyKey(pillTxt);
-      activeLv = Number(pillLvMatch[1]);
-      activeName = pillTxt.split("·")[0].trim();
-    }
-
-    let activeNote = drawer.querySelector(".sky-active-diff-note");
-    if (activeKey && activeLv >= 2) {
-      const diff = getSkyLevelDiffText(activeKey, activeLv);
-      if (diff) {
-        if (!activeNote) {
-          activeNote = document.createElement("div");
-          activeNote.className = "sky-active-diff-note";
-          activeNote.style.cssText =
-            "font-size:10.5px;line-height:1.35;color:#e9d5ff;background:rgba(168,85,247,0.18);border:1px solid rgba(192,132,252,0.45);border-radius:7px;padding:5px 7px;margin:4px 0 6px;";
-          const firstChild = drawer.firstElementChild;
-          if (firstChild) firstChild.insertAdjacentElement("afterend", activeNote);
-          else drawer.prepend(activeNote);
+    isUpdating = true;
+    try {
+      // If two forecast cards are overlapping, hide duplicates so only one shows
+      popovers.forEach((p, idx) => {
+        if (idx > 0) {
+          p.style.display = "none";
+          return;
         }
-        const html = `<strong style="color:#f5d0fe;">${activeName || "Active Sky"}</strong><br>${diff}`;
-        if (activeNote.innerHTML !== html) activeNote.innerHTML = html;
+        // Prevent the popover from stealing hover from #sky-cycle-pill (stops rapid blinking)
+        p.style.pointerEvents = "none";
+      });
+
+      const drawer = popovers[0];
+
+      // Remove native browser tooltip on the pill so it doesn't clash with the card
+      const pillEl = document.getElementById("sky-cycle-pill") || document.querySelector("[id*='sky'][id*='pill']");
+      if (pillEl && pillEl.hasAttribute("title")) pillEl.removeAttribute("title");
+
+      // 1. Active sky diff box at top (if currently in a Lv.2 or Lv.3 sky)
+      const pillTxt = pillEl ? pillEl.textContent || "" : "";
+      const pillLvMatch = pillTxt.match(/Lv\.\s*([23])/i);
+      const activeKey = pillLvMatch ? detectSkyKey(pillTxt) : null;
+      const activeLv = pillLvMatch ? Number(pillLvMatch[1]) : 1;
+
+      let activeNote = drawer.querySelector(".sky-active-diff-note");
+      if (activeKey && activeLv >= 2) {
+        const diff = getSkyLevelDiffText(activeKey, activeLv);
+        if (diff) {
+          if (!activeNote) {
+            activeNote = document.createElement("div");
+            activeNote.className = "sky-active-diff-note";
+            activeNote.style.cssText =
+              "pointer-events:none;font-size:10.5px;line-height:1.35;color:#e9d5ff;background:rgba(168,85,247,0.18);border:1px solid rgba(192,132,252,0.45);border-radius:7px;padding:5px 7px;margin:4px 0 6px;";
+            const firstChild = drawer.firstElementChild;
+            if (firstChild) firstChild.insertAdjacentElement("afterend", activeNote);
+            else drawer.prepend(activeNote);
+          }
+          const activeName = pillTxt.split("·")[0].trim();
+          const html = `<strong style="color:#f5d0fe;">${activeName || "Active Sky"}</strong><br>${diff}`;
+          if (activeNote.innerHTML !== html) activeNote.innerHTML = html;
+        }
+      } else if (activeNote) {
+        activeNote.remove();
       }
-    } else if (activeNote) {
-      activeNote.remove();
+
+      // 2. Upcoming sky rows: match direct/shallow row elements even if they contain child spans/divs
+      const candidates = Array.from(drawer.querySelectorAll("div, li, tr"));
+      const seenKeys = new Set();
+
+      for (const row of candidates) {
+        if (
+          row.classList.contains("sky-diff-note") ||
+          row.classList.contains("sky-active-diff-note")
+        ) continue;
+
+        const txt = (row.textContent || "").trim();
+        if (!txt || txt.length > 90 || txt.includes("SKY FORECAST")) continue;
+
+        const key = detectSkyKey(txt);
+        if (!key || seenKeys.has(key)) continue;
+
+        // Skip wrapper containers if a direct child already holds the same sky key
+        const hasChildWithKey = Array.from(row.children).some(
+          (ch) => !ch.classList.contains("sky-diff-note") && detectSkyKey(ch.textContent || "") === key && (ch.textContent || "").includes("Lv.")
+        );
+        if (hasChildWithKey) continue;
+
+        const lvMatch = txt.match(/Lv\.\s*([23])/i);
+        const stateLv =
+          typeof state !== "undefined" && state && state.skyLevels && state.skyLevels[key]
+            ? state.skyLevels[key].level || 1
+            : 1;
+        const lv = lvMatch ? Number(lvMatch[1]) : stateLv;
+
+        if (lv < 2) continue;
+        const diff = getSkyLevelDiffText(key, lv);
+        if (!diff) continue;
+
+        seenKeys.add(key);
+
+        let note = row.nextElementSibling;
+        if (!note || !note.classList.contains("sky-diff-note")) {
+          note = document.createElement("div");
+          note.className = "sky-diff-note";
+          note.style.cssText =
+            "pointer-events:none;font-size:10px;line-height:1.3;color:#fde68a;opacity:0.95;margin:1px 0 5px 4px;padding-left:6px;border-left:2px solid rgba(253,224,71,0.55);";
+          row.insertAdjacentElement("afterend", note);
+        }
+        if (note.textContent !== diff) note.textContent = diff;
+      }
+    } finally {
+      isUpdating = false;
     }
-
-    // 2. Show diff under any upcoming Lv.2 / Lv.3 row inside the forecast list
-    const rows = drawer.querySelectorAll("div, li");
-    rows.forEach((row) => {
-      if (
-        row.classList.contains("sky-diff-note") ||
-        row.classList.contains("sky-active-diff-note") ||
-        row.querySelector("div, li")
-      ) return;
-      const txt = row.textContent || "";
-      const lvMatch = txt.match(/Lv\.\s*([23])/i);
-      if (!lvMatch) return;
-      const key = detectSkyKey(txt);
-      if (!key) return;
-
-      const diff = getSkyLevelDiffText(key, Number(lvMatch[1]));
-      if (!diff) return;
-
-      let note = row.nextElementSibling;
-      if (!note || !note.classList.contains("sky-diff-note")) {
-        note = document.createElement("div");
-        note.className = "sky-diff-note";
-        note.style.cssText =
-          "font-size:10px;line-height:1.3;color:#fde68a;opacity:0.95;margin:1px 0 5px 4px;padding-left:6px;border-left:2px solid rgba(253,224,71,0.55);";
-        row.insertAdjacentElement("afterend", note);
-      }
-      if (note.textContent !== diff) note.textContent = diff;
-    });
   }
 
-  window.addEventListener("click", () => setTimeout(decorateSkyDrawer, 40));
-  setInterval(decorateSkyDrawer, 500);
+  // Observe DOM changes smoothly instead of polling blindly
+  const obs = new MutationObserver(() => {
+    if (!isUpdating) requestAnimationFrame(decorateSkyDrawer);
+  });
+  obs.observe(document.body, { childList: true, subtree: true });
+
+  window.addEventListener("mouseenter", (e) => {
+    if (e.target && e.target.closest && e.target.closest("#sky-cycle-pill, .sky-pill")) {
+      requestAnimationFrame(decorateSkyDrawer);
+    }
+  }, true);
+  window.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("#sky-cycle-pill, .sky-pill")) {
+      requestAnimationFrame(decorateSkyDrawer);
+    }
+  }, true);
 })();
