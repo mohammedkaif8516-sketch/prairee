@@ -579,15 +579,16 @@
   window.tryDeflectPredatorWithChildShield = tryDeflectPredatorWithChildShield;
   window.drawMythicChildren = drawMythicChildren;
 })();
+
 // ============================================================================
-// PER-BIRD RIGHT-CLICK MENU: SHOW CHILD UPGRADE DIRECTLY ON EACH BIRD
+// PER-BIRD RIGHT-CLICK MENU: UNIVERSAL ROOST BRANCH DETECTOR
 // ============================================================================
 (function installPerBirdChildUpgradeMenu() {
   const BIRD_MAP = [
-    { rx: /alicanto/i,           key: "silver",  parent: "Alicanto",    child: "Glint", icon: "🥈", perk: "Shields surface pups vs Coyotes" },
-    { rx: /caladrius/i,          key: "gold",    parent: "Caladrius",   child: "Sola",  icon: "🥇", perk: "Shields surface pups vs Hawks" },
-    { rx: /huma/i,               key: "diamond", parent: "Huma",        child: "Zeph",  icon: "💎", perk: "Shields surface pups vs Humans" },
-    { rx: /zhar|ptitsa|firebird/i, key: "mythic", parent: "Zhar-ptitsa", child: "Ember", icon: "🔥", perk: "Shields surface pups vs Any Predator" },
+    { rx: /alicanto/i,             key: "silver",  parent: "Alicanto",    child: "Glint", icon: "🥈", perk: "Shields surface pups vs Coyotes" },
+    { rx: /caladrius/i,            key: "gold",    parent: "Caladrius",   child: "Sola",  icon: "🥇", perk: "Shields surface pups vs Hawks" },
+    { rx: /huma/i,                 key: "diamond", parent: "Huma",        child: "Zeph",  icon: "💎", perk: "Shields surface pups vs Humans" },
+    { rx: /zhar|ptitsa|firebird/i, key: "mythic",  parent: "Zhar-ptitsa", child: "Ember", icon: "🔥", perk: "Shields surface pups vs Any Predator" },
   ];
 
   function getChildCost() {
@@ -603,7 +604,7 @@
     return !!(b && (b.hasChild || b.childUnlocked || b.child));
   }
 
-  function unlockChildForBird(info) {
+  function unlockChildForBird(info, menuEl) {
     const cost = getChildCost();
     if (
       (state.food || 0) < cost.food ||
@@ -617,7 +618,6 @@
       return;
     }
 
-    // Use existing upgrade helper if exposed, otherwise update state directly
     if (typeof window.upgradeMythicChild === "function") {
       window.upgradeMythicChild(info.key);
     } else if (typeof window.hatchMythicChild === "function") {
@@ -642,6 +642,7 @@
     }
 
     if (typeof closeRoomMenu === "function") closeRoomMenu();
+    else if (menuEl) menuEl.style.display = "none";
     if (typeof sfx !== "undefined" && typeof sfx.playMilestone === "function") sfx.playMilestone();
     if (typeof addPopup === "function") {
       addPopup(`🐣 ${info.child} hatched! (${info.perk})`, layout.width * 0.5, layout.surfaceHeight - 40, "#fde047");
@@ -649,19 +650,30 @@
     if (typeof updateHUD === "function") updateHUD();
   }
 
+  function findVisibleRoostMenu() {
+    const all = document.querySelectorAll("div, section, aside");
+    let best = null;
+    for (const el of all) {
+      if (el.offsetParent === null) continue;
+      const t = el.textContent || "";
+      if (t.length > 1400) continue;
+      if (!/Roost Branch|Remove Alicanto|Remove Caladrius|Remove Huma|Remove Zhar/i.test(t)) continue;
+      if (!el.querySelector("button")) continue;
+      if (!best || t.length < best.textContent.length) best = el;
+    }
+    return best;
+  }
+
   function injectBirdChildButton() {
-    const menu = document.getElementById("room-menu");
-    if (!menu || !menu.classList.contains("show")) return;
+    const menu = findVisibleRoostMenu();
+    if (!menu) return;
     if (menu.querySelector("#rm-bird-child-upgrade, #rm-bird-child-badge")) return;
 
     const fullTxt = menu.textContent || "";
     const info = BIRD_MAP.find((m) => m.rx.test(fullTxt));
     if (!info) return;
 
-    const rmRemove =
-      menu.querySelector("#rm-remove") ||
-      menu.querySelector("button") ||
-      menu.querySelector(".rm-cancel");
+    const firstBtn = menu.querySelector("button");
 
     if (hasChildUnlocked(info.key)) {
       const hasPoweredAttacker =
@@ -681,12 +693,12 @@
       const badge = document.createElement("div");
       badge.id = "rm-bird-child-badge";
       badge.className = "rm-sub";
-      badge.style.cssText = "margin-bottom:6px;line-height:1.35;";
+      badge.style.cssText = "margin:6px 0;padding:6px 8px;border-radius:7px;background:rgba(253,224,71,0.1);border:1px solid rgba(253,224,71,0.35);line-height:1.35;";
       badge.innerHTML =
-        `<div style="color:#fde047;font-weight:800;">🐣 ${info.icon} ${info.child} — ${info.perk}</div>` +
+        `<div style="color:#fde047;font-weight:800;font-size:12px;">🐣 ${info.icon} ${info.child} — ${info.perk}</div>` +
         `<div style="color:${statusColor};font-size:11px;font-weight:800;margin-top:2px;">Status: ${statusText}</div>`;
 
-      if (rmRemove) rmRemove.insertAdjacentElement("beforebegin", badge);
+      if (firstBtn) firstBtn.insertAdjacentElement("beforebegin", badge);
       else menu.appendChild(badge);
       return;
     }
@@ -695,14 +707,16 @@
     const btn = document.createElement("button");
     btn.type = "button";
     btn.id = "rm-bird-child-upgrade";
-    btn.style.marginBottom = "6px";
+    btn.style.cssText =
+      "width:100%;margin:4px 0 6px;padding:7px 10px;border-radius:8px;border:1px solid rgba(253,224,71,0.55);background:rgba(245,158,11,0.2);color:#fef08a;font-weight:800;font-size:12px;text-align:left;cursor:pointer;";
     btn.innerHTML = `🐣 Hatch ${info.icon} ${info.child} (${c.food}🌾 · ${c.dirt}🧱 · ${c.gold}🪙 · ${c.diamonds}💎)<span style="pointer-events:none;display:block;font-size:11px;font-weight:700;color:#fde68a;margin-top:3px;">✨ ${info.perk}</span>`;
-    btn.addEventListener("click", () => unlockChildForBird(info));
+    btn.addEventListener("click", () => unlockChildForBird(info, menu));
 
-    if (rmRemove) rmRemove.insertAdjacentElement("beforebegin", btn);
+    if (firstBtn) firstBtn.insertAdjacentElement("beforebegin", btn);
     else menu.appendChild(btn);
   }
 
-  window.addEventListener("contextmenu", () => setTimeout(injectBirdChildButton, 35));
-  window.addEventListener("pointerdown", () => setTimeout(injectBirdChildButton, 540));
+  const obs = new MutationObserver(() => requestAnimationFrame(injectBirdChildButton));
+  obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+  window.addEventListener("contextmenu", () => setTimeout(injectBirdChildButton, 40), true);
 })();
