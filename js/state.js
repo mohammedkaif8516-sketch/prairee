@@ -372,7 +372,31 @@ function spawnPrairieDog(role = "forager") {
     lockedFor: 0,
     biteTimer: Math.random() * 1.5,
     assignedTile: null,
+    ageSec: 0,
+    stormsSurvived: 0,
+    isVeteran: false,
+    name: null,
+    vetPromoFx: 0,
   });
+}
+
+const VETERAN_NAMES = ["Clover", "Bramble", "Flint", "Pip", "Willow", "Rusty", "Sage", "Dusty", "Acorn", "Hazel", "Biscuit", "Thistle"];
+function promoteToVeteran(dog) {
+  if (!dog || dog.isVeteran || dog.role === "sentinel") return;
+  const used = new Set((state && state.dogs ? state.dogs : []).map((d) => d && d.name).filter(Boolean));
+  const avail = VETERAN_NAMES.filter((n) => !used.has(n));
+  const pool = avail.length ? avail : VETERAN_NAMES;
+  dog.isVeteran = true;
+  dog.name = pool[Math.floor(Math.random() * pool.length)];
+  dog.vetPromoFx = 1.6;
+  if (typeof layout !== "undefined" && layout) {
+    const dx = layout.gridLeft + (dog.x || 0) * layout.tileW;
+    const dy = dog.y < 0 ? layout.surfaceHeight + dog.y * 55 : layout.gridTop + (dog.y || 0) * layout.tileH;
+    if (typeof spawnParticles === "function") spawnParticles(dx, dy - 8, ["#fde047", "#f59e0b", "#ef4444", "#ffffff"], 18, 0.9);
+    if (typeof addPopup === "function") addPopup(`⭐ ${dog.name} became a Veteran!`, dx, dy - 22, "#fde047");
+  }
+  if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
+  if (typeof toast === "function") toast(`⭐ ${dog.name} became a Veteran Pup! (+20% forage/dig, 2× weather resistance, +35% nearby dive speed)`, 4200);
 }
 
 function recordPupDeath() {

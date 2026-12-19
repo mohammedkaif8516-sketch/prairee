@@ -164,7 +164,7 @@
       ctx.restore();
     }
 
-    function drawRealisticPrairieDog(x, y, role, dogState, dir, phase) {
+    function drawRealisticPrairieDog(x, y, role, dogState, dir, phase, isVeteran = false) {
       const s = getMobileEntityScale();
       ctx.save();
       ctx.translate(x, y);
@@ -238,6 +238,36 @@
       ctx.beginPath();
       ctx.arc(headX + 4.4, headY + 0.5, 1.1, 0, Math.PI * 2);
       ctx.fill();
+
+      if (isVeteran && !isSentinel) {
+        // Woven crimson-and-gold Veteran scarf with fluttering tail
+        const scarfFlutter = Math.sin(phase * 9) * 1.4;
+        ctx.strokeStyle = '#b91c1c';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(headX - 3.6, headY + 3.2);
+        ctx.quadraticCurveTo(headX - 0.5, headY + 5.0, headX + 2.8, headY + 3.2);
+        ctx.stroke();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(headX - 3.2, headY + 3.2);
+        ctx.quadraticCurveTo(headX - 0.5, headY + 4.7, headX + 2.2, headY + 3.2);
+        ctx.stroke();
+        // Fluttering scarf tail
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(headX - 3.2, headY + 3.4);
+        ctx.quadraticCurveTo(headX - 7.0, headY + 3.0 + scarfFlutter, headX - 9.2, headY + 5.2 + scarfFlutter);
+        ctx.stroke();
+        // Subtle golden ear-tuft
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(headX - 2.5, headY - 5.6, 1.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       if (role === 'digger') {
         ctx.fillStyle = '#facc15';

@@ -251,6 +251,9 @@ function update(dt) {
         );
       } else {
         state.stats.storms += 1;
+        state.dogs.forEach((d) => {
+          if (d && d.role !== "sentinel") d.stormsSurvived = (d.stormsSurvived || 0) + 1;
+        });
         gain(10, 2);
         const siltGain = scaled(2);
         state.dirt += siltGain;
@@ -647,13 +650,19 @@ function update(dt) {
       return;
     }
 
+    dog.ageSec = (dog.ageSec || 0) + dt;
+    if (dog.vetPromoFx > 0) dog.vetPromoFx = Math.max(0, dog.vetPromoFx - dt);
+    if (!dog.isVeteran && (dog.ageSec >= 120 || (dog.stormsSurvived || 0) >= 2)) {
+      if (typeof promoteToVeteran === "function") promoteToVeteran(dog);
+    }
+
     if (dog.role === "digger") {
       if (state.floodLevel > 8 && dog.y > dryFloorRow) {
         dog.y += (dryFloorRow - dog.y) * Math.min(1, dt * 5);
       }
       dog.biteTimer -= dt;
       if (dog.biteTimer <= 0) {
-        dog.biteTimer = 3.2 / speedMult;
+        dog.biteTimer = 3.2 / (speedMult * (dog.isVeteran ? 1.2 : 1));
         const candidates = [];
         for (let r = 2; r < ROWS; r++) {
           if (state.floodLevel > 25 && r + 0.5 >= waterRowStart) continue;
@@ -691,8 +700,10 @@ function update(dt) {
       dog.hideTimer > 0 &&
       dog.targetHideX !== undefined
     ) {
-      dog.x += (dog.targetHideX - dog.x) * Math.min(1, dt * 4.5);
-      dog.y += (dog.targetHideY - dog.y) * Math.min(1, dt * 4.5);
+      const nearVet = dog.isVeteran || state.dogs.some((v) => v && v.isVeteran && v !== dog && Math.abs(v.x - dog.x) <= 2.5);
+      const diveRate = nearVet ? 4.5 * 1.35 : 4.5;
+      dog.x += (dog.targetHideX - dog.x) * Math.min(1, dt * diveRate);
+      dog.y += (dog.targetHideY - dog.y) * Math.min(1, dt * diveRate);
     } else {
       dog.assignedTile = null;
       dog.targetHideX = undefined;
@@ -719,7 +730,7 @@ function update(dt) {
 
       if (Math.abs(dx) < 0.15) {
         const sanctFoodBoost = sanctuaryProtecting() ? 2 : 1;
-        dog.biteTimer -= dt * speedMult * sanctFoodBoost * shadeSpeed;
+        dog.biteTimer -= dt * speedMult * sanctFoodBoost * shadeSpeed * (dog.isVeteran ? 1.2 : 1);
         if (dog.biteTimer <= 0) {
           dog.biteTimer = 2.6;
           const col = Math.max(0, Math.min(COLS - 1, Math.floor(dog.x)));
@@ -739,7 +750,7 @@ function update(dt) {
           Math.sign(dx) *
           Math.min(
             Math.abs(dx),
-            dt * 2.2 * speedMult * shadeSpeed * (dog.sick > 0 ? 0.45 : 1),
+            dt * 2.2 * speedMult * shadeSpeed * (dog.isVeteran ? 1.2 : 1) * (dog.sick > 0 ? 0.45 : 1),
           );
       }
     }
@@ -824,7 +835,7 @@ function update(dt) {
     const outside = dog.state !== "hiding" && dog.y < 0.2;
     if (state.isStorm && outside && !underPurpleDome && !underUmbrella && !(dog.rainImmune > 0)) {
       dog.wet = (dog.wet || 0) + hdt;
-      if (dog.wet > 3) {
+      if (dog.wet > (dog.isVeteran ? 6 : 3)) {
         dog.sick = 40;
         dog.sickLife = maxSickLife;
         dog.wet = 0;
@@ -846,7 +857,7 @@ function update(dt) {
     if (winterOn && outside && !warmCover && !(dog.rainImmune > 0)) {
       dog.chill = (dog.chill || 0) + dt;
       const chillLimit = typeof hasDecree === "function" && hasDecree("warm_burrow") ? 13.0 : 6.5;
-      if (dog.chill > chillLimit) {
+      if (dog.chill > chillLimit * (dog.isVeteran ? 2 : 1)) {
         dog.sick = 40;
         dog.sickLife = maxSickLife;
         dog.chill = 0;
@@ -865,7 +876,7 @@ function update(dt) {
     sickDied.forEach((d) => {
       const dx = layout.gridLeft + d.x * layout.tileW;
       const dy = d.y < 0 ? layout.surfaceHeight - 20 : layout.gridTop + d.y * layout.tileH - 12;
-      addPopup("💀 Pup died from rain sickness!", dx, dy, "#f87171");
+      addPopup(d.isVeteran ? `💔 Veteran ${d.name} died from sickness!` : "💀 Pup died from rain sickness!", dx, dy, "#f87171");
       recordPupDeath();
     });
     state.dogs = state.dogs.filter((d) => !(d.sick > 0 && d.sickLife <= 0));
@@ -1043,7 +1054,7 @@ function update(dt) {
               state.dogs = state.dogs.filter((d) => d.id !== dog.id);
               recordPupDeath();
               addPopup(
-                `💥 ${p.species.toUpperCase()} caught an exposed forager!`,
+                dog.isVeteran ? `💔 ${p.species.toUpperCase()} caught Veteran ${dog.name}!` : `💥 ${p.species.toUpperCase()} caught an exposed forager!`,
                 dogPx,
                 layout.surfaceHeight - 25,
                 "#f87171",
@@ -1726,6 +1737,13 @@ const CODEX = [
     "⭐ Levels, XP, gold & diamonds",
     `<p>Finish a Colony Level's goals to level up, earn XP & 🪙 Gold, and boost resource harvests by +25% per level. Clearing harder milestone levels also awards bonus <b>💎 Diamonds</b>.</p>
         <ul><li>Tap the 🪙 pill to trade 25 gold for +20🌾, +10🧱 and full pup healing.</li></ul>`,
+  ],
+  [
+    "⭐ Veteran Pups",
+    `<p>Any forager or digger who survives <b>4 days (120s)</b> or <b>2 rainstorms</b> is promoted to a named <b>Veteran Pup</b> wearing a crimson-and-gold scarf.</p>
+        <ul><li><b>+20% speed:</b> Veterans forage, chew grass, and auto-dig 20% faster.</li>
+        <li><b>2× weather toughness:</b> take twice as long to catch rain sickness or Wintertide Frostbite.</li>
+        <li><b>Shelter Guide Aura:</b> pups within 2.5 columns of a Veteran dive underground <b>35% faster</b> on alarms or Shelter.</li></ul>`,
   ],
   [
     "⌨️ Keyboard shortcuts",

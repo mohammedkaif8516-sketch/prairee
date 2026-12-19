@@ -561,7 +561,36 @@
           ctx.scale(sc, sc);
           ctx.translate(-dx, -dy);
         }
-        drawRealisticPrairieDog(dx, dy, dog.role, dog.state, facing, state.time + dog.id * 10);
+        drawRealisticPrairieDog(dx, dy, dog.role, dog.state, facing, state.time + dog.id * 10, !!dog.isVeteran);
+        if (dog.vetPromoFx > 0) {
+          const vp = 1 - Math.min(1, dog.vetPromoFx / 1.6);
+          ctx.save();
+          ctx.globalAlpha = 1 - vp;
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.2 * (1 - vp) + 0.5;
+          ctx.beginPath();
+          ctx.arc(dx, dy - 8, 8 + vp * 22, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (dog.isVeteran && state.hoverPos && Math.hypot(state.hoverPos.x - dx, state.hoverPos.y - (dy - 8)) <= 18) {
+          const label = `⭐ ${dog.name || 'Veteran'} · ${dog.stormsSurvived || 0}⛈️`;
+          ctx.save();
+          ctx.font = '900 9.5px Nunito, sans-serif';
+          const lw = ctx.measureText(label).width + 12;
+          ctx.fillStyle = 'rgba(18, 14, 11, 0.9)';
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.roundRect(dx - lw * 0.5, dy - 38, lw, 16, 7);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, dx, dy - 30);
+          ctx.restore();
+        }
         if (isShoo) ctx.restore();
         if (dog.role === 'forager' && dog.life !== undefined && dog.life < 99) {
           const bw = 24;

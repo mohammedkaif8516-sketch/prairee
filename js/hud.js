@@ -98,9 +98,11 @@
         : (state.breedTimer > 0 ? `${Math.min(99, Math.floor((state.breedTimer / (typeof getNurseryBreedDuration === 'function' ? getNurseryBreedDuration() : 20)) * 100))}%` : '');
 
       const tunnelCap = getTunnelShelterCapacity();
-      setText('hud-pop', `${state.dogs.length}/${getMaxCoterieCapacity()} · 🕳️${tunnelCap}` + (shortBirth ? ` · 🍼 ${shortBirth}` : ''));
+      const vets = state.dogs.filter(d => d && d.isVeteran);
+      const vetTag = vets.length ? ` · ⭐${vets.length}` : '';
+      setText('hud-pop', `${state.dogs.length}/${getMaxCoterieCapacity()} · 🕳️${tunnelCap}${vetTag}` + (shortBirth ? ` · 🍼 ${shortBirth}` : ''));
       const popPill = document.getElementById('hud-pop')?.parentElement;
-      if (popPill) popPill.title = `Coterie: ${state.dogs.length}/${getMaxCoterieCapacity()} | Dry tunnel shelter capacity: ${tunnelCap} (${TILE_PUP_CAP}/tile)${state.birthStatus ? ' | ' + state.birthStatus : ''}`;
+      if (popPill) popPill.title = `Coterie: ${state.dogs.length}/${getMaxCoterieCapacity()} | Dry tunnel shelter capacity: ${tunnelCap} (${TILE_PUP_CAP}/tile)${vets.length ? ' | Veterans: ' + vets.map(v => v.name).join(', ') : ''}${state.birthStatus ? ' | ' + state.birthStatus : ''}`;
 
       setText('hud-food', Math.floor(state.food));
       setText('hud-dirt', Math.floor(state.dirt));
