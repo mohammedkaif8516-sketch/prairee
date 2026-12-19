@@ -939,3 +939,120 @@ function openPrismMenu(clientX, clientY, room) {
 
   setInterval(syncPrismButton, 250);
 })();
+
+// ============================================================================
+// PRISM-SHARD PIERCER LV.2 UPGRADE (TWIN CRYSTAL LANCES)
+// ============================================================================
+(function installPrismLv2Upgrade() {
+  // 1. Trigger a 2nd staggered crystal lance whenever a Lv.2 Prism fires at Witch/Owl
+  const origDamageWitch = window.damageWitch;
+  if (typeof origDamageWitch === "function") {
+    let prismEchoLock = false;
+    window.damageWitch = function wrappedPrismDamageWitch(amount = 1) {
+      const res = origDamageWitch.apply(this, arguments);
+      // If a Lv.2 Prism just fired (detected via recent recoil > 0.7), fire twin follow-up lance
+      if (!prismEchoLock && state && Array.isArray(state.prisms)) {
+        const lv2 = state.prisms.find((p) => p && (p.lv || 1) >= 2 && (p.recoil || 0) > 0.7 && !p._echoSent);
+        if (lv2) {
+          lv2._echoSent = true;
+          setTimeout(() => {
+            lv2._echoSent = false;
+            if (!state || !state.witchCycle || !state.witchCycle.active || !state.witchCycle.witch || state.witchCycle.witch.hp <= 0) return;
+            prismEchoLock = true;
+            try {
+              const px = layout.gridLeft + (lv2.c + 0.5) * layout.tileW;
+              const py = layout.gridTop + (lv2.r + 0.5) * layout.tileH;
+              if (state.witchCycle.fx) {
+                state.witchCycle.fx.push({
+                  type: "bolt",
+                  x1: px + 6,
+                  y1: py - 6,
+                  x2: state.witchCycle.witch.x,
+                  y2: state.witchCycle.witch.y,
+                  t: 0,
+                  dur: 0.42,
+                  seed: Math.random() * 100,
+                });
+              }
+              origDamageWitch(1);
+              if (typeof addPopup === "function") {
+                addPopup("💎 Twin Lance! -1 HP", state.witchCycle.witch.x, state.witchCycle.witch.y - 24, "#67e8f9");
+              }
+            } finally {
+              prismEchoLock = false;
+            }
+          }, 180);
+        }
+      }
+      return res;
+    };
+  }
+
+  // 2. Inject Lv.2 Upgrade button into #room-menu whenever a Prism is right-clicked
+  function injectPrismUpgradeButton() {
+    const menu = document.getElementById("room-menu");
+    if (!menu || !menu.classList.contains("show")) return;
+    const title = menu.querySelector(".rm-title");
+    if (!title || !/prism/i.test(title.textContent || "")) return;
+    if (menu.querySelector("#rm-prism-upgrade, #rm-prism-lv2-badge")) return;
+
+    const prism = state && Array.isArray(state.prisms) ? state.prisms[0] : null;
+    if (!prism) return;
+
+    const rmRemove = menu.querySelector("#rm-remove") || menu.querySelector(".rm-cancel");
+    if ((prism.lv || 1) >= 2) {
+      const badge = document.createElement("div");
+      badge.id = "rm-prism-lv2-badge";
+      badge.className = "rm-sub";
+      badge.style.color = "#fde047";
+      badge.textContent = "⭐ Upgraded to Lv.2 (Twin Crystal Lances)";
+      if (rmRemove) rmRemove.insertAdjacentElement("beforebegin", badge);
+      else menu.appendChild(badge);
+      return;
+    }
+
+    const label =
+      typeof formatUpgradeBtnLabel === "function"
+        ? formatUpgradeBtnLabel("prism")
+        : "⬆️ Upgrade to Lv.2 (Twin Crystal Lances)";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "rm-prism-upgrade";
+    btn.style.marginBottom = "6px";
+    btn.innerHTML = label;
+    btn.addEventListener("click", () => {
+      const cost = typeof getUpgradeCost === "function"
+        ? getUpgradeCost("prism")
+        : { food: 80, dirt: 25, gold: 180, diamonds: 4 };
+      if (
+        (state.food || 0) < cost.food ||
+        (state.dirt || 0) < cost.dirt ||
+        (state.gold || 0) < cost.gold ||
+        (state.diamonds || 0) < cost.diamonds
+      ) {
+        if (typeof toast === "function") {
+          toast(`Need ${cost.food}🌾 · ${cost.dirt}🧱 · ${cost.gold}🪙 · ${cost.diamonds}💎 to upgrade Prism.`, 3000);
+        }
+        return;
+      }
+      state.food -= cost.food;
+      state.dirt -= cost.dirt;
+      state.gold -= cost.gold;
+      state.diamonds -= cost.diamonds;
+      prism.lv = 2;
+      if (typeof closeRoomMenu === "function") closeRoomMenu();
+      if (typeof sfx !== "undefined" && typeof sfx.playMilestone === "function") sfx.playMilestone();
+      const px = layout.gridLeft + (prism.c + 0.5) * layout.tileW;
+      const py = layout.gridTop + (prism.r + 0.5) * layout.tileH;
+      if (typeof spawnParticles === "function") spawnParticles(px, py, ["#67e8f9", "#fde047", "#ffffff"], 18, 1);
+      if (typeof addPopup === "function") addPopup("⭐ Prism Lv.2! Twin Lances", px, py - 14, "#fde047");
+      if (typeof updateHUD === "function") updateHUD();
+    });
+
+    if (rmRemove) rmRemove.insertAdjacentElement("beforebegin", btn);
+    else menu.appendChild(btn);
+  }
+
+  window.addEventListener("contextmenu", () => setTimeout(injectPrismUpgradeButton, 30));
+  window.addEventListener("pointerdown", () => setTimeout(injectPrismUpgradeButton, 540));
+})();

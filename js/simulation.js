@@ -2144,7 +2144,7 @@ function isWitchSuppressingStructure(worldX) {
   return Math.abs(structCol - witchCol) <= WITCH_RANGE_COLS;
 }
 
-function fireStructureArrowAtWitch(fromX, fromY, color = "#fde047") {
+function fireStructureArrowAtWitch(fromX, fromY, color = "#fde047", delay = 0) {
   const wc = state && state.witchCycle;
   if (!wc || !wc.active || !wc.witch || wc.witch.hp <= 0) return;
   state.arrows = state.arrows || [];
@@ -2159,7 +2159,7 @@ function fireStructureArrowAtWitch(fromX, fromY, color = "#fde047") {
     color,
     tx: wc.witch.x,
     ty: wc.witch.y,
-    delay: 0,
+    delay,
     t: 0,
     dur: 0.45,
     arc: -28,
@@ -2659,9 +2659,8 @@ function updateWitchCycle(dt) {
     const entryPool = openEntrances.length > 0 ? openEntrances : state.entrances;
     const usedNurseries = new Set();
     const plan = [];
-    if (nurseries.length >= 2 && entryPool.length > 0) {
-      const maxG = typeof getSkyScaled === "function" ? getSkyScaled("witch", "maxGhosts", MAX_GHOST_PUPS) : MAX_GHOST_PUPS;
-      const count = Math.min(maxG, Math.floor(nurseries.length / 2));
+    if (nurseries.length >= 1 && entryPool.length > 0) {
+      const count = Math.min(8, nurseries.length);
       for (let i = 0; i < count; i++) {
         let path = null;
         let target = null;
@@ -2767,7 +2766,7 @@ function updateWitchCycle(dt) {
           path: p.path,
           stepIdx: 0,
           targetNursery: p.target,
-          speed: GHOST_SPEED_MIN + Math.random() * GHOST_SPEED_VAR,
+          speed: (GHOST_SPEED_MIN + Math.random() * GHOST_SPEED_VAR) * 1.35,
           bobPhase: Math.random() * Math.PI * 2,
           appear: 0,
           moveMul: 0,
@@ -2859,7 +2858,7 @@ function updateWitchCycle(dt) {
 
           wc.lockTarget = null;
           w.casting = false;
-          w.lockCd = 1.6;
+          w.lockCd = 11.0;
         }
       }
     }
@@ -2912,7 +2911,10 @@ function updateWitchCycle(dt) {
       t.witchCd = Math.max(0, (t.witchCd || 0) - dt);
       if (t.witchCd <= 0 && (t.magicPower === undefined || t.magicPower > 0)) {
         t.witchCd = 2.4;
-        fireStructureArrowAtWitch(tx, layout.surfaceHeight - 54, "#c4b5fd");
+        fireStructureArrowAtWitch(tx, layout.surfaceHeight - 54, "#c4b5fd", 0);
+        if ((t.lv || 1) >= 2) {
+          fireStructureArrowAtWitch(tx + 6, layout.surfaceHeight - 58, "#e9d5ff", 0.14);
+        }
       }
     });
     (state.spires || []).forEach((s) => {
@@ -2922,7 +2924,10 @@ function updateWitchCycle(dt) {
       s.witchCd = Math.max(0, (s.witchCd || 0) - dt);
       if (s.witchCd <= 0 && (s.energy === undefined || s.energy > 0)) {
         s.witchCd = 2.2;
-        fireStructureArrowAtWitch(sx, layout.surfaceHeight - 74, "#fbbf24");
+        fireStructureArrowAtWitch(sx, layout.surfaceHeight - 74, "#fbbf24", 0);
+        if ((s.lv || 1) >= 2) {
+          fireStructureArrowAtWitch(sx + 6, layout.surfaceHeight - 78, "#fef08a", 0.14);
+        }
       }
     });
   }
@@ -3004,8 +3009,21 @@ function updateWitchCycle(dt) {
           maxR: 40,
           color: "#fde047",
         });
+        if (wc.witch && wc.witch.hp > 0) {
+          wc.fx.push({
+            type: "bolt",
+            x1: g.x,
+            y1: g.y,
+            x2: wc.witch.x,
+            y2: wc.witch.y,
+            t: 0,
+            dur: 0.45,
+            seed: Math.random() * 100,
+          });
+          damageWitch(1);
+        }
         addPopup(
-          "📕 Talisman sealed Ghost! Both vanish",
+          "📕 Talisman sealed Ghost! Witch -1 HP",
           g.x,
           g.y - 12,
           "#fde047",
