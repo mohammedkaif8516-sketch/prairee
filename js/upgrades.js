@@ -89,7 +89,7 @@
   function formatUpgradeBtnLabel(type) {
     const c = getUpgradeCost(type);
     if (!c) return "";
-    return `⬆️ Upgrade to Lv.2 (${c.food}🌾 · ${c.dirt}🧱 · ${c.gold}🪙 · ${c.diamonds}💎)<span style="display:block;font-size:11px;font-weight:700;color:#fde68a;margin-top:3px;line-height:1.25;">✨ Lv.2: ${c.perk}</span>`;
+    return `⬆️ Upgrade to Lv.2 (${c.food}🌾 · ${c.dirt}🧱 · ${c.gold}🪙 · ${c.diamonds}💎)<span style="pointer-events:none;display:block;font-size:11px;font-weight:700;color:#fde68a;margin-top:3px;line-height:1.25;">✨ Lv.2: ${c.perk}</span>`;
   }
 
   function upgradeRoomAt(r, c) {
@@ -221,4 +221,55 @@
   window.upgradeRoomAt = upgradeRoomAt;
   window.upgradeObjectBuilding = upgradeObjectBuilding;
   window.drawLv2Badges = drawLv2Badges;
+})();
+// ============================================================================
+// RESILIENT CLICK HANDLER FOR STONE LOOKOUT SPIRE LV.2 UPGRADE
+// ============================================================================
+(function installSpireUpgradeFallback() {
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("#rm-upgrade, .rm-upgrade") : null;
+    if (!btn) return;
+    const menu = document.getElementById("room-menu");
+    if (!menu || !menu.classList.contains("show")) return;
+    const title = menu.querySelector(".rm-title");
+    if (!title || !/spire|lookout/i.test(title.textContent || "")) return;
+
+    const spire = state && Array.isArray(state.spires) ? state.spires[0] : null;
+    if (!spire || (spire.lv || 1) >= 2) return;
+
+    // Give the primary handler a tick; if it didn't upgrade the spire, execute it here
+    setTimeout(() => {
+      if (!spire || (spire.lv || 1) >= 2) return;
+      const cost =
+        typeof getUpgradeCost === "function"
+          ? getUpgradeCost("spire")
+          : { food: 120, dirt: 30, gold: 150, diamonds: 4 };
+
+      if (
+        (state.food || 0) < (cost.food || 0) ||
+        (state.dirt || 0) < (cost.dirt || 0) ||
+        (state.gold || 0) < (cost.gold || 0) ||
+        (state.diamonds || 0) < (cost.diamonds || 0)
+      ) {
+        if (typeof toast === "function") {
+          toast(`Need ${cost.food}🌾 · ${cost.dirt}🧱 · ${cost.gold}🪙 · ${cost.diamonds}💎 to upgrade Spire.`, 3000);
+        }
+        return;
+      }
+
+      state.food -= cost.food || 0;
+      state.dirt -= cost.dirt || 0;
+      state.gold -= cost.gold || 0;
+      state.diamonds -= cost.diamonds || 0;
+      spire.lv = 2;
+
+      if (typeof closeRoomMenu === "function") closeRoomMenu();
+      if (typeof sfx !== "undefined" && typeof sfx.playMilestone === "function") sfx.playMilestone();
+      const sx = layout.gridLeft + spire.x * layout.tileW;
+      const sy = layout.surfaceHeight - 54;
+      if (typeof spawnParticles === "function") spawnParticles(sx, sy, ["#fde047", "#fbbf24", "#ffffff"], 18, 1);
+      if (typeof addPopup === "function") addPopup("⭐ Spire Lv.2! Twin Arrows", sx, sy - 16, "#fde047");
+      if (typeof updateHUD === "function") updateHUD();
+    }, 20);
+  }, true);
 })();
