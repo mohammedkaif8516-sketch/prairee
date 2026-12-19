@@ -418,14 +418,16 @@
       const th = layout.tileH || tw;
       // Cap the step so a laggy frame on a small/slow screen can't make it lurch.
       const sdt = Math.min(dt, 0.05);
-      let goalX, goalY, speed = snakePx(SNAKE_TILES_PER_SEC), retreat = false;
+      const wrathSpd = typeof getSkyScaled === "function" ? getSkyScaled("wrath", "speed", SNAKE_TILES_PER_SEC) : SNAKE_TILES_PER_SEC;
+      const wrathMaxKills = typeof getSkyScaled === "function" ? getSkyScaled("wrath", "maxKills", MAX_ELIMINATED_BY_SNAKE) : MAX_ELIMINATED_BY_SNAKE;
+      let goalX, goalY, speed = snakePx(wrathSpd), retreat = false;
 
       if (sr.targetPup && (sr.targetPup.dead || (typeof sr.targetPup.life === "number" && sr.targetPup.life <= 0) || sr.targetPup.y <= 1.0)) sr.targetPup = null;
-      if (sr.eliminated < MAX_ELIMINATED_BY_SNAKE && !sr.targetPup) {
+      if (sr.eliminated < wrathMaxKills && !sr.targetPup) {
         sr.targetPup = findNextShelteredPup((sr.snakeX - layout.gridLeft) / layout.tileW, (sr.snakeY - layout.gridTop) / layout.tileH);
       }
 
-      if (sr.eliminated >= MAX_ELIMINATED_BY_SNAKE || !sr.targetPup) {
+      if (sr.eliminated >= wrathMaxKills || !sr.targetPup) {
         retreat = true; goalX = hole.x; goalY = groundY; speed = snakePx(SNAKE_RETREAT_TILES_PER_SEC);
       } else if (!sr.entered) {
         goalX = hole.x; goalY = groundY;
@@ -674,6 +676,7 @@
         const serpentBusy = bs.mode === "deadly" && ["wand_out", "hunting", "wand_back", "wand_return"].includes(sr.phase);
         const unlockingBusy = !!(state.barnOwlCycle && state.barnOwlCycle.activeUnlock && !state.barnOwlCycle.activeUnlock.completed);
         if (!serpentBusy && !unlockingBusy) {
+          if (typeof recordSkyCycleComplete === "function") recordSkyCycleComplete(bs.mode === "deadly" ? "wrath" : "grace");
           bs.active = false;
           if (bs.brother) bs.brother.departing = true;
         }
@@ -1744,10 +1747,12 @@
         if (Math.abs(mx - g.x) <= 20 && Math.abs(my - g.y) <= 22) {
           g.collected = true;
           e.preventDefault(); e.stopImmediatePropagation();
-          if (g.kind === "diamonds") state.diamonds = (state.diamonds || 0) + g.amount;
-          else if (g.kind === "gold") state.gold = (state.gold || 0) + g.amount;
-          else if (g.kind === "dirt") state.dirt = (state.dirt || 0) + g.amount;
-          else if (g.kind === "food") state.food = (state.food || 0) + g.amount;
+          const gMult = typeof getSkyScaled === "function" ? getSkyScaled("grace", "giftMult", 1) : 1;
+          const amt = Math.max(1, Math.round(g.amount * gMult));
+          if (g.kind === "diamonds") state.diamonds = (state.diamonds || 0) + amt;
+          else if (g.kind === "gold") state.gold = (state.gold || 0) + amt;
+          else if (g.kind === "dirt") state.dirt = (state.dirt || 0) + amt;
+          else if (g.kind === "food") state.food = (state.food || 0) + amt;
 
           for (let i = 0; i < 14; i++) pushFx(bs, { type: "burst", x: g.x, y: g.y, vx: rand(-40, 40), vy: rand(-50, 10), life: rand(0.9, 1.6), size: rand(1.5, 3), col: pick([g.glow, "#ffffff", g.fill]) });
           pushFx(bs, { type: "ring", x: g.x, y: g.y, vx: 0, vy: 0, life: 1, size: 26, col: g.glow });

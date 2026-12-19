@@ -60,7 +60,7 @@
 
   // ---------- Temporary Modifiers (Revert to neutral 1.0 / false immediately when ended) ----------
   function getHalloweenPredatorSpeedMult() {
-    return isHalloweenSkyActive() ? 1.28 : 1.0;
+    return isHalloweenSkyActive() ? (typeof getSkyScaled === "function" ? getSkyScaled("halloween", "predSpeed", 1.28) : 1.28) : 1.0;
   }
 
   function getHalloweenPredatorSpawnMult() {
@@ -68,11 +68,11 @@
   }
 
   function getHalloweenFoodMult() {
-    return isHalloweenSkyActive() ? 1.5 : 1.0;
+    return isHalloweenSkyActive() ? (typeof getSkyScaled === "function" ? getSkyScaled("halloween", "foodMult", 1.5) : 1.5) : 1.0;
   }
 
   function getHalloweenAlarmRewardMult() {
-    return isHalloweenSkyActive() ? 2.0 : 1.0;
+    return isHalloweenSkyActive() ? (typeof getSkyScaled === "function" ? getSkyScaled("halloween", "alarmMult", 2.0) : 2.0) : 1.0;
   }
 
   function getHalloweenO2GainMult() {
@@ -80,11 +80,11 @@
   }
 
   function getHalloweenO2DrainMult() {
-    return isHalloweenSkyActive() ? 1.35 : 1.0; // +35% stale O2 drain in graveyard fog
+    return isHalloweenSkyActive() ? (typeof getSkyScaled === "function" ? getSkyScaled("halloween", "o2Drain", 1.35) : 1.35) : 1.0;
   }
 
   function getHalloweenIncubatorSpeedMult() {
-    return isHalloweenSkyActive() ? 2.0 : 1.0;
+    return isHalloweenSkyActive() ? (typeof getSkyScaled === "function" ? getSkyScaled("halloween", "hatchMult", 2.0) : 2.0) : 1.0;
   }
 
   function getHalloweenStructureDrainMult(structObj) {
@@ -174,6 +174,7 @@
     hs.pumpkins = [];
     hs.wisps = [];
     if (!silent) {
+      if (typeof recordSkyCycleComplete === "function") recordSkyCycleComplete("halloween");
       if (typeof toast === "function") {
         toast("🌅 All Hallows' Sky fades! Normal sky returns and all temporary spooky effects end.", 5500);
       }

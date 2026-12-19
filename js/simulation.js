@@ -730,7 +730,7 @@ function update(dt) {
       const shadeSpeed = (underTree ? 1.15 : 1.0) * sunBoost * winterWalkMult * eraDustMult * eraWindMult;
 
       if (Math.abs(dx) < 0.15) {
-        const sanctFoodBoost = sanctuaryProtecting() ? 2 : 1;
+        const sanctFoodBoost = sanctuaryProtecting() ? (typeof getSkyScaled === "function" ? getSkyScaled("purple", "forageMult", 2) : 2) : 1;
         dog.biteTimer -= dt * speedMult * sanctFoodBoost * shadeSpeed * (dog.isVeteran ? 1.2 : 1);
         if (dog.biteTimer <= 0) {
           dog.biteTimer = 2.6;
@@ -858,7 +858,8 @@ function update(dt) {
     if (winterOn && outside && !warmCover && !(dog.rainImmune > 0)) {
       dog.chill = (dog.chill || 0) + dt;
       const chillLimit = typeof hasDecree === "function" && hasDecree("warm_burrow") ? 13.0 : 6.5;
-      if (dog.chill > chillLimit * (dog.isVeteran ? 2 : 1)) {
+      const winChillMult = typeof getSkyScaled === "function" ? getSkyScaled("winter", "chillMult", 1) : 1;
+      if (dog.chill > chillLimit * winChillMult * (dog.isVeteran ? 2 : 1)) {
         dog.sick = 40;
         dog.sickLife = maxSickLife;
         dog.chill = 0;
@@ -2236,7 +2237,9 @@ function damageWitch(amount = 1) {
     wc.cycleDeaths = 0;
     wc.pendingTimer = 0;
     wc.warned10s = false;
-    state.diamonds = (state.diamonds || 0) + 25;
+    const wDia = typeof getSkyScaled === "function" ? getSkyScaled("witch", "rewardDia", 25) : 25;
+    state.diamonds = (state.diamonds || 0) + wDia;
+    if (typeof recordSkyCycleComplete === "function") recordSkyCycleComplete("witch");
     wc.lockTarget = null;
     wc.summon = null;
     wc.summonDone = false;
@@ -2512,8 +2515,8 @@ function updateWitchCycle(dt) {
         entryT: 0,
         appear: 0,
         sweepPhase: -Math.PI / 2,
-        hp: WITCH_MAX_HP,
-        maxHp: WITCH_MAX_HP,
+        hp: typeof getSkyScaled === "function" ? getSkyScaled("witch", "hp", WITCH_MAX_HP) : WITCH_MAX_HP,
+        maxHp: typeof getSkyScaled === "function" ? getSkyScaled("witch", "hp", WITCH_MAX_HP) : WITCH_MAX_HP,
         attackCd: 3.0,
         phase: 0,
         hitFlash: 0,
@@ -2555,6 +2558,7 @@ function updateWitchCycle(dt) {
       wc.cycleDeaths = 0;
       wc.pendingTimer = 0;
       wc.warned10s = false;
+      if (typeof recordSkyCycleComplete === "function") recordSkyCycleComplete("witch");
       toast('🌅 Dark Witch Sky ended. Normal sky returns and death count resets to 0.', 6500);
       addPopup('🌅 Normal sky · Deaths reset to 0', layout.width * 0.5, 44, '#fde68a');
     }
@@ -2648,7 +2652,8 @@ function updateWitchCycle(dt) {
     const usedNurseries = new Set();
     const plan = [];
     if (nurseries.length >= 2 && entryPool.length > 0) {
-      const count = Math.min(MAX_GHOST_PUPS, Math.floor(nurseries.length / 2));
+      const maxG = typeof getSkyScaled === "function" ? getSkyScaled("witch", "maxGhosts", MAX_GHOST_PUPS) : MAX_GHOST_PUPS;
+      const count = Math.min(maxG, Math.floor(nurseries.length / 2));
       for (let i = 0; i < count; i++) {
         let path = null;
         let target = null;
@@ -2797,7 +2802,8 @@ function updateWitchCycle(dt) {
           return Math.abs(ax - w.x) - Math.abs(bx - w.x);
         });
         const pick = unlocked[0];
-        wc.lockTarget = { type: pick.type, label: pick.label, obj: pick.obj, yOff: pick.yOff, timer: 0, dur: 3.0 };
+        const lockDur = typeof getSkyScaled === "function" ? getSkyScaled("witch", "lockSec", 3.0) : 3.0;
+        wc.lockTarget = { type: pick.type, label: pick.label, obj: pick.obj, yOff: pick.yOff, timer: 0, dur: lockDur };
         w.casting = true;
         w.castAnim = 3.0;
         const tx = layout.gridLeft + pick.obj.x * layout.tileW;

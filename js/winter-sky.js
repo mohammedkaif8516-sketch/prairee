@@ -82,11 +82,11 @@
   }
 
   function getWinterBirthMult() {
-    return isWinterSkyActive() ? 1.3 : 1.0;
+    return isWinterSkyActive() ? (typeof getSkyScaled === "function" ? getSkyScaled("winter", "birthMult", 1.3) : 1.3) : 1.0;
   }
 
   function getWinterCondenserRateMult() {
-    return isWinterSkyActive() ? 0.5 : 0;
+    return isWinterSkyActive() ? (typeof getSkyScaled === "function" ? getSkyScaled("winter", "condenserMult", 0.5) : 0.5) : 0;
   }
 
   function isEntranceSnowClogged(col) {
@@ -182,6 +182,7 @@
     });
     if (typeof recalculateAirflow === "function") recalculateAirflow();
     if (!silent) {
+      if (typeof recordSkyCycleComplete === "function") recordSkyCycleComplete("winter");
       if (typeof toast === "function") {
         toast("☀️ The Wintertide snow melts away! Grass resumes growing and all snowdrifts clear.", 5500);
       }

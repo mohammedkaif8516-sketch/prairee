@@ -390,6 +390,7 @@ function sanctuaryFactor() {
       }
     }
     if (sc.left === 0) {
+      if (typeof recordSkyCycleComplete === 'function') recordSkyCycleComplete('purple');
       if (protectedNow) sfx.playSanctuaryEnd();
       if (typeof jumpSkyToNight === 'function') jumpSkyToNight();
       toast(protectedNow
@@ -402,7 +403,10 @@ function sanctuaryFactor() {
       sc.nextAt = state.time + SANCT_WITCH_DELAY;
       return;
     }
-    sc.left = SANCT_DURATION;
+    sc.left = typeof getSkyScaled === 'function' ? getSkyScaled('purple', 'duration', SANCT_DURATION) : SANCT_DURATION;
+    if (typeof getSkyLevel === 'function' && getSkyLevel('purple') >= 3) {
+      state.dogs.forEach((d) => { if (d) { d.sick = 0; d.sickLife = undefined; d.healPaid = false; } });
+    }
     sc.warnedSec = null;
     sc.chimeCd = 3.2;
     while (sc.nextAt <= state.time) sc.nextAt += SANCT_PERIOD;
@@ -585,7 +589,8 @@ function sanctuaryFactor() {
         const zharDrain = typeof getZharDrainMult === "function" ? getZharDrainMult() : 1;
         if (sanctuaryProtecting()) {
           const vcMult = typeof hasDecree === "function" && hasDecree("verdant_canopy") ? 1.35 : 1;
-          t.magicPower = Math.min(100, t.magicPower + dt * 4.5 * zharRech * vcMult);
+          const skyRech = typeof getSkyScaled === "function" ? getSkyScaled("purple", "treeRechargeMult", 1) : 1;
+          t.magicPower = Math.min(100, t.magicPower + dt * 4.5 * zharRech * vcMult * skyRech);
           return;
         }
 

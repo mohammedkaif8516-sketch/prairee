@@ -80,7 +80,7 @@
 
   // ---------- Temporary Modifier (Reverts to 0 when ended) ----------
   function getStarfallCondenserRateMult() {
-    return isStarfallSkyActive() ? 1.5 : 0;
+    return isStarfallSkyActive() ? (typeof getSkyScaled === "function" ? getSkyScaled("starfall", "condenserMult", 1.5) : 1.5) : 0;
   }
 
   // ---------- Start / End ----------
@@ -145,6 +145,7 @@
     sf.unlockShards = [];
     sf.rogueMeteors = [];
     if (!silent) {
+      if (typeof recordSkyCycleComplete === "function") recordSkyCycleComplete("starfall");
       if (typeof toast === "function") {
         toast("🌌 The Starfall Meteor Shower clears! Normal skies return.", 5000);
       }
@@ -245,7 +246,7 @@
       targetX: tx,
       targetY: ty,
       elapsed: 0,
-      dur: METEOR_FALL_SEC,
+      dur: typeof getSkyScaled === "function" ? getSkyScaled("starfall", "meteorSec", METEOR_FALL_SEC) : METEOR_FALL_SEC,
       resolved: false,
     };
     sf.rogueMeteors.push(meteor);
@@ -414,7 +415,8 @@
     if (!alive || obj.witchLocked || obj.owlLocked) return;
 
     const prev = ps.kind === "tree" ? (obj.magicPower ?? 0) : (obj.energy ?? 0);
-    const next = Math.min(100, prev + PURPLE_SHARD_CHARGE);
+    const pCharge = typeof getSkyScaled === "function" ? getSkyScaled("starfall", "purpleCharge", PURPLE_SHARD_CHARGE) : PURPLE_SHARD_CHARGE;
+    const next = Math.min(100, prev + pCharge);
     if (ps.kind === "tree") obj.magicPower = next;
     else obj.energy = next;
 

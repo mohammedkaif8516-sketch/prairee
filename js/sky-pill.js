@@ -63,7 +63,7 @@
       const deadly = bs.mode === "deadly";
       return {
         icon: deadly ? "🐍" : "✨",
-        text: `${deadly ? "Wrath Sky" : "Grace Sky"} · ${rem}s → ${cycle.phase.label}`,
+        text: `${deadly ? "Wrath Sky" : "Grace Sky"} Lv.${typeof getSkyLevel === "function" ? getSkyLevel(deadly ? "wrath" : "grace") : 1} · ${rem}s → ${cycle.phase.label}`,
         title: "Tap for upcoming sky forecast",
         accent: deadly ? "#f87171" : "#fde047",
       };
@@ -74,7 +74,7 @@
       const rem = Math.max(0, Math.ceil(wc.timeLeft || 0));
       return {
         icon: "🧙‍♀️",
-        text: `Witch Sky · ${rem}s → ${cycle.phase.label}`,
+        text: `Witch Sky Lv.${typeof getSkyLevel === "function" ? getSkyLevel("witch") : 1} · ${rem}s → ${cycle.phase.label}`,
         title: "Tap for upcoming sky forecast",
         accent: "#d8b4fe",
       };
@@ -85,7 +85,7 @@
       const rem = Math.max(0, Math.ceil(hs.timeLeft || 0));
       return {
         icon: "🎃",
-        text: `Halloween · ${rem}s → ${cycle.phase.label}`,
+        text: `Halloween Lv.${typeof getSkyLevel === "function" ? getSkyLevel("halloween") : 1} · ${rem}s → ${cycle.phase.label}`,
         title: "Tap for upcoming sky forecast",
         accent: "#fb923c",
       };
@@ -96,7 +96,7 @@
       const rem = Math.max(0, Math.ceil(ws.timeLeft || 0));
       return {
         icon: "❄️",
-        text: `Wintertide · ${rem}s → ${cycle.phase.label}`,
+        text: `Wintertide Lv.${typeof getSkyLevel === "function" ? getSkyLevel("winter") : 1} · ${rem}s → ${cycle.phase.label}`,
         title: "Tap for upcoming sky forecast",
         accent: "#bae6fd",
       };
@@ -107,7 +107,7 @@
       const rem = Math.max(0, Math.ceil(sf.timeLeft || 0));
       return {
         icon: "☄️",
-        text: `Starfall · ${rem}s → ${cycle.phase.label}`,
+        text: `Starfall Lv.${typeof getSkyLevel === "function" ? getSkyLevel("starfall") : 1} · ${rem}s → ${cycle.phase.label}`,
         title: "Tap for upcoming sky forecast",
         accent: "#a5b4fc",
       };
@@ -118,7 +118,7 @@
       const rem = Math.max(0, Math.ceil(state.sanctuary.left));
       return {
         icon: "🔮",
-        text: `Purple Sky · ${rem}s → ${cycle.phase.label}`,
+        text: `Purple Sky Lv.${typeof getSkyLevel === "function" ? getSkyLevel("purple") : 1} · ${rem}s → ${cycle.phase.label}`,
         title: "Tap for upcoming sky forecast",
         accent: "#c084fc",
       };
@@ -190,7 +190,7 @@
       const nextDomeAt = sc && typeof sc.nextAt === "number" ? sc.nextAt : (now < 180 ? 180 : now + 250);
       items.push({
         icon: "🔮",
-        label: "Purple Dome",
+        label: `Purple Dome Lv.${typeof getSkyLevel === "function" ? getSkyLevel("purple") : 1} (${typeof getSkyCycleProgress === "function" ? getSkyCycleProgress("purple") : "0/3"})`,
         eta: Math.max(0, nextDomeAt - now),
         color: "#c084fc",
       });
@@ -203,7 +203,7 @@
       const wrath = hasStatuedSisterView();
       items.push({
         icon: wrath ? "🐍" : "✨",
-        label: wrath ? "Wrath Sky" : "Grace Sky",
+        label: `${wrath ? "Wrath Sky" : "Grace Sky"} Lv.${typeof getSkyLevel === "function" ? getSkyLevel(wrath ? "wrath" : "grace") : 1} (${typeof getSkyCycleProgress === "function" ? getSkyCycleProgress(wrath ? "wrath" : "grace") : "0/3"})`,
         eta: Math.max(0, nextBroAt - now),
         color: wrath ? "#f87171" : "#fde047",
       });
@@ -215,7 +215,7 @@
       const nextHalAt = hs && typeof hs.nextTriggerAt === "number" ? hs.nextTriggerAt : 395;
       items.push({
         icon: "🎃",
-        label: "Halloween",
+        label: `Halloween Lv.${typeof getSkyLevel === "function" ? getSkyLevel("halloween") : 1} (${typeof getSkyCycleProgress === "function" ? getSkyCycleProgress("halloween") : "0/3"})`,
         eta: Math.max(0, nextHalAt - now),
         color: "#fb923c",
       });
@@ -227,7 +227,7 @@
       const nextSfAt = sf && typeof sf.nextTriggerAt === "number" ? sf.nextTriggerAt : 115;
       items.push({
         icon: "☄️",
-        label: "Starfall",
+        label: `Starfall Lv.${typeof getSkyLevel === "function" ? getSkyLevel("starfall") : 1} (${typeof getSkyCycleProgress === "function" ? getSkyCycleProgress("starfall") : "0/3"})`,
         eta: Math.max(0, nextSfAt - now),
         color: "#a5b4fc",
       });
@@ -239,7 +239,7 @@
       const nextWinAt = ws && typeof ws.nextTriggerAt === "number" ? ws.nextTriggerAt : 500;
       items.push({
         icon: "❄️",
-        label: "Wintertide",
+        label: `Wintertide Lv.${typeof getSkyLevel === "function" ? getSkyLevel("winter") : 1} (${typeof getSkyCycleProgress === "function" ? getSkyCycleProgress("winter") : "0/3"})`,
         eta: Math.max(0, nextWinAt - now),
         color: "#bae6fd",
       });

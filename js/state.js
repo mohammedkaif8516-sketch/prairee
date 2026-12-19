@@ -296,6 +296,7 @@ function initGame(skipTutorial = false) {
     hungerTimer: 0,
     breedTimer: 0,
     townTickTimer: 0,
+    skyLevels: {},
   };
 
   TOWN_GOAL = 10000;

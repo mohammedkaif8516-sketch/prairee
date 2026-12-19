@@ -184,7 +184,7 @@ function updateCondensers(dt) {
     let rate = 0;
     if (insideDome) {
       c.mode = 'dome';
-      rate = 1 / CONDENSER_DOME_SEC;
+      rate = 1 / (typeof getSkyScaled === 'function' ? getSkyScaled('purple', 'condenserSec', CONDENSER_DOME_SEC) : CONDENSER_DOME_SEC);
     } else if (sfMult > 0) {
       c.mode = 'starfall';
       rate = sfMult / CONDENSER_NIGHT_SEC;
