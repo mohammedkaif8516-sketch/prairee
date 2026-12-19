@@ -223,7 +223,7 @@ const ERA_TUTORIALS = {
     {
       id: "era5_roost_tree",
       title: "Era 5 · Plant the Mythic Roost Tree",
-      desc: "Select 🌳 Roost Tree and plant it on open surface grass (80💎). Perched Mythical Birds grant permanent Passive Auras, Crown of the Roost (+1💎/60s), and 4-Bird Fusion!",
+      desc: "1) Tap 🌳 Roost Tree (80💎) below, then 2) click the glowing open grass zone on the surface. Perched Mythical Birds grant Passive Auras, Crown of the Roost (+1💎/60s), and 4-Bird Fusion!",
       tool: "roostTree",
       view: "burrow",
       highlightSelector: "#btn-roost-tree",
@@ -338,7 +338,14 @@ function updateTutorialUI() {
 
   if (stepBadge) stepBadge.textContent = `✨ Era ${eraNum} Guide • Step ${stepIdx + 1}/${steps.length}`;
   if (titleEl) titleEl.textContent = cfg.title;
-  if (descEl) descEl.textContent = cfg.desc;
+  if (descEl) {
+    const actionCue = cfg.tool
+      ? (state.tool === cfg.tool
+          ? '<div style="margin-top:4px;font-size:11px;font-weight:800;color:#6ee7b7;">✓ Tool selected — click the glowing target on the map</div>'
+          : '<div style="margin-top:4px;font-size:11px;font-weight:800;color:#fde047;">👆 Tap the pulsing tool button below first</div>')
+      : "";
+    descEl.innerHTML = cfg.desc + actionCue;
+  }
   if (nextBtn) nextBtn.textContent = stepIdx === steps.length - 1 ? "Finish ✓" : "Next ➔";
 
   if (cfg.view && state.view !== cfg.view) setGameView(cfg.view);
@@ -630,30 +637,48 @@ function drawAnimatedTutorialOverlay(W, H) {
     return candidates[0];
   };
 
-  const isValidSurfaceCol = (c) => {
+  const getSurfaceObstacles = () => [
+    ...(state.entrances || []).map((e) => e.col),
+    ...(state.trees || []).map((o) => o.x),
+    ...(state.sundials || []).map((o) => o.x),
+    ...(state.condensers || []).map((o) => o.x),
+    ...(state.spires || []).map((o) => o.x),
+    ...(state.roost && state.roost.tree ? [state.roost.tree.x] : []),
+    ...(state.fairyStatue ? [state.fairyStatue.x] : []),
+    ...((state.eraExclusives && state.eraExclusives.groundingRods) || []).map((o) => o.col),
+    ...((state.eraExclusives && state.eraExclusives.dewBasins) || []).map((o) => o.col),
+    ...((state.eraExclusives && state.eraExclusives.windAnchors) || []).map((o) => o.col),
+  ];
+
+  const isValidSurfaceCol = (c, minGap = 2) => {
     if (c < 1 || c >= COLS - 1) return false;
     if (state.grid[0][c] !== 0) return false;
-    if (state.entrances.some((e) => Math.abs(e.col - c) < 2)) return false;
-    const occupied = [
-      ...(state.trees || []).map((o) => Math.round(o.x)),
-      ...(state.sundials || []).map((o) => Math.round(o.x)),
-      ...(state.condensers || []).map((o) => Math.round(o.x)),
-      ...(state.spires || []).map((o) => Math.round(o.x)),
-      ...((state.eraExclusives && state.eraExclusives.groundingRods) || []).map((o) => o.col),
-      ...((state.eraExclusives && state.eraExclusives.dewBasins) || []).map((o) => o.col),
-      ...((state.eraExclusives && state.eraExclusives.windAnchors) || []).map((o) => o.col),
-    ];
-    return !occupied.some((oc) => Math.abs(oc - c) < 2);
+    return !getSurfaceObstacles().some((oc) => Math.abs(oc - (c + 0.5)) < minGap);
   };
 
   const pickSurfaceCol = (stepId, customValidator = null) => {
     const anchorC = (STEP_ANCHORS[stepId] && STEP_ANCHORS[stepId].c) ?? Math.floor(COLS * 0.5);
+    const obs = getSurfaceObstacles();
+    const minGap = stepId === "era5_roost_tree" ? 2.4 : 2;
     const cols = [];
     for (let c = 1; c < COLS - 1; c++) {
-      if (customValidator ? customValidator(c) : isValidSurfaceCol(c)) cols.push(c);
+      if (customValidator ? customValidator(c) : isValidSurfaceCol(c, minGap)) cols.push(c);
+    }
+    // Fallback to standard gap if surface is very crowded
+    if (!cols.length && !customValidator && minGap > 2) {
+      for (let c = 1; c < COLS - 1; c++) {
+        if (isValidSurfaceCol(c, 1.8)) cols.push(c);
+      }
     }
     if (!cols.length) return -1;
-    cols.sort((a, b) => Math.abs(a - anchorC) - Math.abs(b - anchorC));
+    // Prefer the most open spot (largest clearance from obstacles), with anchor as tie-breaker
+    const minClearance = (c) => obs.length ? Math.min(...obs.map((o) => Math.abs(o - (c + 0.5)))) : 10;
+    cols.sort((a, b) => {
+      const ca = Math.min(4, minClearance(a));
+      const cb = Math.min(4, minClearance(b));
+      if (Math.abs(cb - ca) > 0.4) return cb - ca;
+      return Math.abs(a - anchorC) - Math.abs(b - anchorC);
+    });
     return cols[0];
   };
 
@@ -824,7 +849,11 @@ function drawAnimatedTutorialOverlay(W, H) {
     }
     if (col === -1) col = pickSurfaceCol(id);
     if (col !== -1) {
-      drawAnimatedBeacon(layout.gridLeft + (col + 0.5) * layout.tileW, layout.surfaceHeight - 16, layout.tileW + 4, 34, lblMap[id], "#fde047");
+      const isRoost = id === "era5_roost_tree";
+      const bw = isRoost ? Math.max(layout.tileW * 1.7, 68) : layout.tileW + 6;
+      const bh = isRoost ? 58 : 38;
+      const by = layout.surfaceHeight - bh * 0.5;
+      drawAnimatedBeacon(layout.gridLeft + (col + 0.5) * layout.tileW, by, bw, bh, lblMap[id], "#fde047");
     }
   } else if (id === "talisman") {
     let pick = null;
