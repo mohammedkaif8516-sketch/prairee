@@ -59,9 +59,12 @@
         const raw = typeof parsed.rawSave === "string" ? parsed.rawSave : JSON.stringify(parsed);
         // Validate that the inner save is valid JSON
         JSON.parse(raw);
+        // Prevent auto-save / beforeunload from overwriting the imported save during reload
+        if (typeof state !== "undefined" && state) state.running = false;
+        window.saveGame = () => {};
         localStorage.setItem(key, raw);
         if (typeof toast === "function") toast("📥 Save imported! Reloading burrow...", 2000);
-        setTimeout(() => location.reload(), 400);
+        location.reload();
       } catch (err) {
         if (typeof toast === "function") toast("⚠️ Invalid save file.", 3500);
       }
