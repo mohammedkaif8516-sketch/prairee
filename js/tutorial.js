@@ -573,11 +573,88 @@ function drawAnimatedTutorialOverlay(W, H) {
     ctx.restore();
   }
 
-  const findOpenSurfaceCol = () => {
-    for (let c = 3; c < COLS - 2; c++) {
-      if (typeof eraToolValidAt === "function" && eraToolValidAt(state.tool, 0, c, true)) return c;
+  // Check if an underground tile is truly free (rooms, talismans, Era exclusives, etc.)
+  const isTileCompletelyFree = (r, c) => {
+    if (r < 1 || r >= ROWS || c < 0 || c >= COLS) return false;
+    if (state.grid?.[r]?.[c] !== 1) return false;
+    if (state.rooms?.[r]?.[c]) return false;
+    if (state.talismans?.[r]?.[c]) return false;
+    if (typeof isDugTileOccupied === "function" && isDugTileOccupied(r, c)) return false;
+    if (state.hearth && state.hearth.r === r && state.hearth.c === c) return false;
+    if ((state.prisms || []).some((p) => p && p.r === r && p.c === c)) return false;
+    const ex = state.eraExclusives;
+    if (ex) {
+      if ((ex.timberBraces || []).some((b) => b && b.r === r && b.c === c)) return false;
+      if ((ex.ashScrubbers || []).some((b) => b && b.r === r && b.c === c)) return false;
     }
-    return 9;
+    return true;
+  };
+
+  // Preferred corner/zone anchor per step so tutorials spread across the burrow
+  const STEP_ANCHORS = {
+    // Era 1
+    era1_toilet:       { r: 1,        c: COLS - 2 }, // Top-Right
+    era1_nursery:      { r: ROWS - 2, c: 2 },        // Bottom-Left
+    era1_hospital:     { r: 2,        c: Math.floor(COLS * 0.5) }, // Upper-Center
+    era1_dewbasin:     { c: Math.floor(COLS * 0.25) }, // Left-Center surface
+    // Era 2
+    era2_timberbrace:  { r: 3,        c: Math.floor(COLS * 0.5) }, // Mid-Center
+    era2_larder:       { r: ROWS - 3, c: COLS - 3 }, // Lower-Right
+    era2_hearth:       { r: 2,        c: 2 },        // Upper-Left
+    undug_trap:        { r: ROWS - 1, c: COLS - 2 }, // Bottom-Right
+    // Era 3
+    era3_groundingrod: { c: COLS - 3 },              // Far-Right surface
+    era3_moss:         { r: 2,        c: COLS - 3 }, // Upper-Right
+    era3_tree:         { c: 2 },                     // Far-Left surface
+    era3_sundial:      { c: Math.floor(COLS * 0.65) }, // Right-Center surface
+    era3_condenser:    { c: Math.floor(COLS * 0.5) },  // Center surface (or near Sun-Dial)
+    // Era 4
+    era4_ashscrubber:  { r: 1,        c: COLS - 3 }, // Top-Right Row 1
+    talisman:          { r: 2,        c: Math.floor(COLS * 0.5) }, // Upper-Center
+    era4_prism:        { r: ROWS - 1, c: Math.floor(COLS * 0.72) }, // Bottom-Right 3m
+    era4_spire:        { c: Math.floor(COLS * 0.3) }, // Left-Center surface
+    // Era 5
+    era5_windanchor:   { c: COLS - 4 },              // Right surface
+    era5_roost_tree:   { c: Math.floor(COLS * 0.5) }, // Center surface
+    era5_incubator:    { r: ROWS - 2, c: COLS - 3 }, // Bottom-Right
+  };
+
+  const pickNearestToAnchor = (candidates, stepId) => {
+    if (!candidates.length) return null;
+    const anchor = STEP_ANCHORS[stepId] || { r: 2, c: Math.floor(COLS * 0.5) };
+    candidates.sort((a, b) => {
+      const da = Math.hypot((a.r - (anchor.r ?? 2)) * 1.3, a.c - (anchor.c ?? 10));
+      const db = Math.hypot((b.r - (anchor.r ?? 2)) * 1.3, b.c - (anchor.c ?? 10));
+      return da - db;
+    });
+    return candidates[0];
+  };
+
+  const isValidSurfaceCol = (c) => {
+    if (c < 1 || c >= COLS - 1) return false;
+    if (state.grid[0][c] !== 0) return false;
+    if (state.entrances.some((e) => Math.abs(e.col - c) < 2)) return false;
+    const occupied = [
+      ...(state.trees || []).map((o) => Math.round(o.x)),
+      ...(state.sundials || []).map((o) => Math.round(o.x)),
+      ...(state.condensers || []).map((o) => Math.round(o.x)),
+      ...(state.spires || []).map((o) => Math.round(o.x)),
+      ...((state.eraExclusives && state.eraExclusives.groundingRods) || []).map((o) => o.col),
+      ...((state.eraExclusives && state.eraExclusives.dewBasins) || []).map((o) => o.col),
+      ...((state.eraExclusives && state.eraExclusives.windAnchors) || []).map((o) => o.col),
+    ];
+    return !occupied.some((oc) => Math.abs(oc - c) < 2);
+  };
+
+  const pickSurfaceCol = (stepId, customValidator = null) => {
+    const anchorC = (STEP_ANCHORS[stepId] && STEP_ANCHORS[stepId].c) ?? Math.floor(COLS * 0.5);
+    const cols = [];
+    for (let c = 1; c < COLS - 1; c++) {
+      if (customValidator ? customValidator(c) : isValidSurfaceCol(c)) cols.push(c);
+    }
+    if (!cols.length) return -1;
+    cols.sort((a, b) => Math.abs(a - anchorC) - Math.abs(b - anchorC));
+    return cols[0];
   };
 
   if (id === "chew_grass") {
@@ -600,159 +677,144 @@ function drawAnimatedTutorialOverlay(W, H) {
       drawAnimatedBeacon(layout.gridLeft + (ent.col + 0.5) * layout.tileW, layout.surfaceHeight - 16, layout.tileW + 8, 38, "PACK TO Lv.3", "#fde047");
     }
   } else if (id === "era1_toilet" || id === "era1_hospital") {
+    const cands = [];
     for (let r = 1; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        if (state.grid[r][c] === 1 && !state.rooms[r][c]) {
-          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, id === "era1_toilet" ? "PLACE 🚽 TOILET" : "PLACE 🏥 HOSPITAL", "#6ee7b7");
-          return;
-        }
+        if (isTileCompletelyFree(r, c)) cands.push({ r, c });
       }
+    }
+    const pick = pickNearestToAnchor(cands, id);
+    if (pick) {
+      drawAnimatedBeacon(layout.gridLeft + (pick.c + 0.5) * layout.tileW, layout.gridTop + (pick.r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, id === "era1_toilet" ? "PLACE 🚽 TOILET" : "PLACE 🏥 HOSPITAL", "#6ee7b7");
     }
   } else if (id === "era1_nursery") {
+    const cands = [];
     for (let r = 4; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        if (typeof roomPlacementValid === "function" && roomPlacementValid("nursery", r, c)) {
-          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 🪺 NURSERY (2m+)", "#fde047");
-          return;
+        if (isTileCompletelyFree(r, c) && typeof roomPlacementValid === "function" && roomPlacementValid("nursery", r, c)) {
+          cands.push({ r, c });
         }
       }
+    }
+    const pick = pickNearestToAnchor(cands, id);
+    if (pick) {
+      drawAnimatedBeacon(layout.gridLeft + (pick.c + 0.5) * layout.tileW, layout.gridTop + (pick.r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 🪺 NURSERY (2m+)", "#fde047");
     }
   } else if (id === "era1_dewbasin" || id === "era3_groundingrod" || id === "era5_windanchor") {
-    const col = findOpenSurfaceCol();
+    const col = pickSurfaceCol(id, (c) => typeof eraToolValidAt === "function" && eraToolValidAt(state.tool, 0, c, true));
     const lbl = id === "era1_dewbasin" ? "PLACE 🪣 DEW-BASIN" : id === "era3_groundingrod" ? "PLACE ⚡ ROD" : "PLACE 🪁 ANCHOR";
-    drawAnimatedBeacon(layout.gridLeft + (col + 0.5) * layout.tileW, layout.surfaceHeight - 16, layout.tileW + 4, 34, lbl, "#6ee7b7");
+    if (col !== -1) {
+      drawAnimatedBeacon(layout.gridLeft + (col + 0.5) * layout.tileW, layout.surfaceHeight - 16, layout.tileW + 4, 34, lbl, "#6ee7b7");
+    }
   } else if (id === "era2_timberbrace") {
+    const cands = [];
     for (let r = 1; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        if (typeof eraToolValidAt === "function" && eraToolValidAt("timberbrace", r, c, false)) {
-          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 🪵 BRACE", "#6ee7b7", true);
-          return;
+        if (isTileCompletelyFree(r, c) && typeof eraToolValidAt === "function" && eraToolValidAt("timberbrace", r, c, false)) {
+          cands.push({ r, c });
         }
       }
     }
+    const pick = pickNearestToAnchor(cands, id);
+    if (pick) {
+      drawAnimatedBeacon(layout.gridLeft + (pick.c + 0.5) * layout.tileW, layout.gridTop + (pick.r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 🪵 BRACE", "#6ee7b7", true);
+    }
   } else if (id === "era4_ashscrubber") {
+    const cands = [];
     for (let c = 0; c < COLS; c++) {
-      if (typeof eraToolValidAt === "function" && eraToolValidAt("ashscrubber", 1, c, false)) {
-        drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + 1.5 * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 🏮 SCRUBBER", "#6ee7b7");
-        return;
+      if (isTileCompletelyFree(1, c) && typeof eraToolValidAt === "function" && eraToolValidAt("ashscrubber", 1, c, false)) {
+        cands.push({ r: 1, c });
       }
+    }
+    const pick = pickNearestToAnchor(cands, id);
+    if (pick) {
+      drawAnimatedBeacon(layout.gridLeft + (pick.c + 0.5) * layout.tileW, layout.gridTop + 1.5 * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 🏮 SCRUBBER", "#6ee7b7");
     }
   } else if (id === "ferret_gate") {
     const targetCol = state.ferret ? state.ferret.entryCol : state.entrances[0]?.col ?? 6;
     for (let r = 1; r < ROWS; r++) {
-      if (typeof thornGateDropValid === "function" && thornGateDropValid(r, targetCol)) {
+      if (isTileCompletelyFree(r, targetCol) && typeof thornGateDropValid === "function" && thornGateDropValid(r, targetCol)) {
         drawAnimatedBeacon(layout.gridLeft + (targetCol + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 🌵 GATE", "#6ee7b7");
         return;
       }
     }
   } else if (id === "undug_trap") {
-    for (let r = ROWS - 1; r >= 1; r--) {
+    const cands = [];
+    for (let r = 1; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        if (
-          state.grid[r][c] === 1 &&
-          typeof isDugTileOccupied === "function" &&
-          !isDugTileOccupied(r, c) &&
-          typeof wouldOrphanTunnels === "function" &&
-          !wouldOrphanTunnels(r, c)
-        ) {
-          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "RIGHT-CLICK → UNDUG", "#fde047");
-          return;
+        if (isTileCompletelyFree(r, c) && typeof wouldOrphanTunnels === "function" && !wouldOrphanTunnels(r, c)) {
+          cands.push({ r, c });
         }
       }
+    }
+    const pick = pickNearestToAnchor(cands, id);
+    if (pick) {
+      drawAnimatedBeacon(layout.gridLeft + (pick.c + 0.5) * layout.tileW, layout.gridTop + (pick.r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "RIGHT-CLICK → UNDUG", "#fde047");
     }
   } else if (id === "era2_larder" || id === "era2_hearth") {
     const isHearth = id === "era2_hearth";
-    const maxR = isHearth ? Math.min(5, ROWS) : ROWS; // Hearth: rows 1..4 only
+    const maxR = isHearth ? Math.min(5, ROWS) : ROWS;
     const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-    const isEmptyDug = (r, c) =>
-      r >= 1 && r < maxR && c >= 0 && c < COLS &&
-      state.grid[r][c] === 1 &&
-      !state.rooms[r][c] &&
-      !(typeof isDugTileOccupied === "function" && isDugTileOccupied(r, c));
+    const synCands = [];
+    const anyCands = [];
 
-    let best = null;
-    let bestLabel = isHearth ? "PLACE 🔥 HEARTH (ROWS 1–4)" : "PLACE 🍯 LARDER";
-
-    // Prefer synergy-adjacent tile first
-    for (let r = 1; r < maxR && !best; r++) {
-      for (let c = 0; c < COLS && !best; c++) {
-        if (!isEmptyDug(r, c)) continue;
-        const hasSynergyNeighbor = dirs.some(([dr, dc]) => {
+    for (let r = 1; r < maxR; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (!isTileCompletelyFree(r, c)) continue;
+        anyCands.push({ r, c });
+        const hasSyn = dirs.some(([dr, dc]) => {
           const nr = r + dr, nc = c + dc;
           if (nr < 1 || nr >= ROWS || nc < 0 || nc >= COLS) return false;
           if (isHearth) {
-            const nearLarder = (state.larders || []).some((l) => l && l.r === nr && l.c === nc);
-            return nearLarder || state.rooms[nr][nc] === "hospital";
+            return (state.larders || []).some((l) => l && l.r === nr && l.c === nc) || state.rooms[nr][nc] === "hospital";
           }
           return state.rooms[nr][nc] === "nursery";
         });
-        if (hasSynergyNeighbor) {
-          best = { r, c };
-          bestLabel = isHearth ? "PLACE 🔥 HEARTH (SYNERGY!)" : "PLACE 🍯 LARDER (SYNERGY!)";
-        }
+        if (hasSyn) synCands.push({ r, c });
       }
     }
 
-    // Fallback: any valid empty dug tile
-    if (!best) {
-      for (let r = 1; r < maxR && !best; r++) {
-        for (let c = 0; c < COLS && !best; c++) {
-          if (isEmptyDug(r, c)) best = { r, c };
-        }
-      }
-    }
-
-    if (best) {
-      drawAnimatedBeacon(layout.gridLeft + (best.c + 0.5) * layout.tileW, layout.gridTop + (best.r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, bestLabel, "#fde047");
-      return;
-    }
-
-    // If no empty dug tile exists in valid rows, guide player to dig one
-    for (let r = 1; r < maxR; r++) {
-      for (let c = 1; c < COLS - 1; c++) {
-        if (state.grid[r][c] === 0 && typeof hasAdjacentTunnel === "function" && hasAdjacentTunnel(r, c)) {
-          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, isHearth ? "DIG IN ROWS 1–4 FIRST ⛏️" : "DIG A TUNNEL FIRST ⛏️", "#fb923c");
-          return;
+    const pick = pickNearestToAnchor(synCands.length ? synCands : anyCands, id);
+    if (pick) {
+      const lbl = synCands.length
+        ? (isHearth ? "PLACE 🔥 HEARTH (SYNERGY!)" : "PLACE 🍯 LARDER (SYNERGY!)")
+        : (isHearth ? "PLACE 🔥 HEARTH (ROWS 1–4)" : "PLACE 🍯 LARDER");
+      drawAnimatedBeacon(layout.gridLeft + (pick.c + 0.5) * layout.tileW, layout.gridTop + (pick.r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, lbl, "#fde047");
+    } else {
+      for (let r = 1; r < maxR; r++) {
+        for (let c = 1; c < COLS - 1; c++) {
+          if (state.grid[r][c] === 0 && typeof hasAdjacentTunnel === "function" && hasAdjacentTunnel(r, c)) {
+            drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, isHearth ? "DIG IN ROWS 1–4 FIRST ⛏️" : "DIG A TUNNEL FIRST ⛏️", "#fb923c");
+            return;
+          }
         }
       }
     }
   } else if (id === "era3_moss" || id === "era5_incubator") {
     const lblMap = { era3_moss: "PLACE 🌿 MOSS", era5_incubator: "PLACE 🪺 INCUBATOR" };
     const maxR = id === "era3_moss" ? Math.min(4, ROWS) : ROWS;
+    const cands = [];
     for (let r = 1; r < maxR; r++) {
       for (let c = 0; c < COLS; c++) {
-        if (state.grid[r][c] === 1 && !state.rooms[r][c] && !(typeof isDugTileOccupied === "function" && isDugTileOccupied(r, c))) {
-          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, lblMap[id], "#6ee7b7");
-          return;
-        }
+        if (isTileCompletelyFree(r, c)) cands.push({ r, c });
       }
+    }
+    const pick = pickNearestToAnchor(cands, id);
+    if (pick) {
+      drawAnimatedBeacon(layout.gridLeft + (pick.c + 0.5) * layout.tileW, layout.gridTop + (pick.r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, lblMap[id], "#6ee7b7");
     }
   } else if (id === "era4_prism") {
     const br = ROWS - 1;
+    const cands = [];
     for (let c = 0; c < COLS; c++) {
-      if (state.grid[br][c] === 1 && !state.rooms[br][c]) {
-        drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (br + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 💎 PRISM (3m)", "#fde047");
-        return;
-      }
+      if (isTileCompletelyFree(br, c)) cands.push({ r: br, c });
+    }
+    const pick = pickNearestToAnchor(cands, id);
+    if (pick) {
+      drawAnimatedBeacon(layout.gridLeft + (pick.c + 0.5) * layout.tileW, layout.gridTop + (pick.r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 💎 PRISM (3m)", "#fde047");
     }
   } else if (id === "era3_tree" || id === "era3_sundial" || id === "era3_condenser" || id === "era4_spire" || id === "era5_roost_tree") {
     const lblMap = { era3_tree: "PLANT 🌳 TREE", era3_sundial: "PLACE ☀️ SUN-DIAL", era3_condenser: "PLACE 🔭 CONDENSER", era4_spire: "PLACE 🗼 SPIRE", era5_roost_tree: "PLANT 🌳 ROOST TREE" };
-    const isValidSurfaceCol = (c) => {
-      if (c < 1 || c >= COLS - 1) return false;
-      if (state.grid[0][c] !== 0) return false;
-      if (state.entrances.some((e) => Math.abs(e.col - c) < 2)) return false;
-      const occupied = [
-        ...(state.trees || []).map((o) => Math.round(o.x)),
-        ...(state.sundials || []).map((o) => Math.round(o.x)),
-        ...(state.condensers || []).map((o) => Math.round(o.x)),
-        ...(state.spires || []).map((o) => Math.round(o.x)),
-        ...((state.eraExclusives && state.eraExclusives.groundingRods) || []).map((o) => o.col),
-        ...((state.eraExclusives && state.eraExclusives.dewBasins) || []).map((o) => o.col),
-        ...((state.eraExclusives && state.eraExclusives.windAnchors) || []).map((o) => o.col),
-      ];
-      if (occupied.some((oc) => Math.abs(oc - c) < 2)) return false;
-      return true;
-    };
     let col = -1;
     if (id === "era3_condenser" && state.sundials && state.sundials.length > 0) {
       const sdCol = Math.round(state.sundials[0].x);
@@ -760,22 +822,20 @@ function drawAnimatedTutorialOverlay(W, H) {
         if (isValidSurfaceCol(sdCol + off)) { col = sdCol + off; break; }
       }
     }
-    if (col === -1) {
-      for (let c = 1; c < COLS - 1; c++) {
-        if (isValidSurfaceCol(c)) { col = c; break; }
-      }
-    }
+    if (col === -1) col = pickSurfaceCol(id);
     if (col !== -1) {
       drawAnimatedBeacon(layout.gridLeft + (col + 0.5) * layout.tileW, layout.surfaceHeight - 16, layout.tileW + 4, 34, lblMap[id], "#fde047");
     }
   } else if (id === "talisman") {
+    const cands = [];
     for (let r = 1; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        if (state.grid[r][c] === 1 && !state.rooms[r][c] && !(state.talismans && state.talismans[r][c])) {
-          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 📕 TALISMAN", "#fde047");
-          return;
-        }
+        if (isTileCompletelyFree(r, c)) cands.push({ r, c });
       }
+    }
+    const pick = pickNearestToAnchor(cands, id);
+    if (pick) {
+      drawAnimatedBeacon(layout.gridLeft + (pick.c + 0.5) * layout.tileW, layout.gridTop + (pick.r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 📕 TALISMAN", "#fde047");
     }
   }
 }
