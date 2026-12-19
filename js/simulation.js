@@ -3011,13 +3011,13 @@ function updateWitchCycle(dt) {
         });
         if (wc.witch && wc.witch.hp > 0) {
           wc.fx.push({
-            type: "bolt",
+            type: "talismanWard",
             x1: g.x,
             y1: g.y,
             x2: wc.witch.x,
             y2: wc.witch.y,
             t: 0,
-            dur: 0.45,
+            dur: 0.85,
             seed: Math.random() * 100,
           });
           damageWitch(1);
@@ -3971,6 +3971,110 @@ function drawWitchAndGhosts() {
       ctx.lineWidth = 2.4 * sharp * sf;
       ctx.beginPath();
       ctx.ellipse(f.x, layout.surfaceHeight - 2, shockR * 1.15, 5.5 * sf, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (f.type === "talismanWard") {
+      // Steady curved golden ward ribbon from Talisman -> Witch
+      const fade = Math.sin(Math.min(1, p) * Math.PI);
+      const ease = easeOutCubic(Math.min(1, p * 1.6));
+      const cx = (f.x1 + f.x2) * 0.5 + Math.sin(f.seed) * 26;
+      const cy = Math.min(f.y1, f.y2) - 36;
+
+      ctx.lineCap = "round";
+      const grad = ctx.createLinearGradient(f.x1, f.y1, f.x2, f.y2);
+      grad.addColorStop(0, "rgba(245, 158, 11, 0.25)");
+      grad.addColorStop(0.5, "rgba(253, 224, 71, 0.92)");
+      grad.addColorStop(1, "rgba(254, 249, 195, 0.98)");
+
+      // Soft outer amber glow
+      ctx.globalAlpha = fade * 0.45;
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(f.x1, f.y1);
+      ctx.quadraticCurveTo(cx, cy, f.x2, f.y2);
+      ctx.stroke();
+
+      // Steady inner golden ribbon
+      ctx.globalAlpha = fade * 0.95;
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(f.x1, f.y1);
+      ctx.quadraticCurveTo(cx, cy, f.x2, f.y2);
+      ctx.stroke();
+
+      // Gliding golden ward beads along the arc
+      for (let k = 0; k < 4; k++) {
+        const u = Math.min(1, Math.max(0, ease - k * 0.14));
+        const iu = 1 - u;
+        const bx = iu * iu * f.x1 + 2 * iu * u * cx + u * u * f.x2;
+        const by = iu * iu * f.y1 + 2 * iu * u * cy + u * u * f.y2;
+        ctx.globalAlpha = fade * (1 - k * 0.18);
+        ctx.fillStyle = k === 0 ? "#ffffff" : "#fde047";
+        ctx.beginPath();
+        ctx.arc(bx, by, 3.2 - k * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Golden sealing ring blooming around the Witch
+      ctx.globalAlpha = (1 - p) * 0.85;
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(f.x2, f.y2, 8 + ease * 26, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (f.type === "prismTwin") {
+      // Steady, razor-clean cyan-white crystalline lance from Lv.2 Prism -> Witch
+      const fade = Math.pow(Math.max(0, 1 - p), 0.7);
+      const ease = easeOutCubic(Math.min(1, p * 2.1));
+
+      ctx.lineCap = "round";
+      const beamG = ctx.createLinearGradient(f.x1, f.y1, f.x2, f.y2);
+      beamG.addColorStop(0, "rgba(103, 232, 249, 0.35)");
+      beamG.addColorStop(0.5, "rgba(165, 243, 252, 0.95)");
+      beamG.addColorStop(1, "rgba(255, 255, 255, 1)");
+
+      // Soft prismatic outer halo
+      ctx.globalAlpha = fade * 0.42;
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(f.x1, f.y1);
+      ctx.lineTo(f.x2, f.y2);
+      ctx.stroke();
+
+      // Clean white-cyan core shaft
+      ctx.globalAlpha = fade * 0.96;
+      ctx.strokeStyle = beamG;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(f.x1, f.y1);
+      ctx.lineTo(f.x2, f.y2);
+      ctx.stroke();
+
+      // Rising crystal diamond glints along the shaft
+      for (let k = 0; k < 3; k++) {
+        const u = Math.min(1, Math.max(0, ease - k * 0.18));
+        const gx = f.x1 + (f.x2 - f.x1) * u;
+        const gy = f.y1 + (f.y2 - f.y1) * u;
+        const r = 3.6 - k * 0.7;
+        ctx.globalAlpha = fade * 0.9;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(gx, gy - r);
+        ctx.lineTo(gx + r * 0.65, gy);
+        ctx.lineTo(gx, gy + r);
+        ctx.lineTo(gx - r * 0.65, gy);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Crisp cyan impact ring on the Witch
+      ctx.globalAlpha = (1 - p) * 0.9;
+      ctx.strokeStyle = "#67e8f9";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(f.x2, f.y2, 6 + ease * 22, 0, Math.PI * 2);
       ctx.stroke();
     } else if (f.type === "bolt") {
       ctx.globalAlpha = 1 - p;

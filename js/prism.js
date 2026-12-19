@@ -964,13 +964,13 @@ function openPrismMenu(clientX, clientY, room) {
               const py = layout.gridTop + (lv2.r + 0.5) * layout.tileH;
               if (state.witchCycle.fx) {
                 state.witchCycle.fx.push({
-                  type: "bolt",
+                  type: "prismTwin",
                   x1: px + 6,
                   y1: py - 6,
                   x2: state.witchCycle.witch.x,
                   y2: state.witchCycle.witch.y,
                   t: 0,
-                  dur: 0.42,
+                  dur: 0.65,
                   seed: Math.random() * 100,
                 });
               }
@@ -1055,4 +1055,65 @@ function openPrismMenu(clientX, clientY, room) {
 
   window.addEventListener("contextmenu", () => setTimeout(injectPrismUpgradeButton, 30));
   window.addEventListener("pointerdown", () => setTimeout(injectPrismUpgradeButton, 540));
+})();
+
+(function installPrismLv2Aura() {
+  const origDrawPrisms = window.drawPrisms;
+  if (typeof origDrawPrisms !== "function") return;
+
+  window.drawPrisms = function wrappedDrawPrismsLv2() {
+    const res = origDrawPrisms.apply(this, arguments);
+    if (!state || state.view !== "burrow" || !Array.isArray(state.prisms)) return res;
+    const now = performance.now() / 1000;
+
+    state.prisms.forEach((p) => {
+      if (!p || (p.lv || 1) < 2) return;
+      const cx = layout.gridLeft + (p.c + 0.5) * layout.tileW;
+      const cy = layout.gridTop + (p.r + 0.5) * layout.tileH;
+      const pulse = 0.85 + 0.15 * Math.sin(now * 2.4);
+
+      ctx.save();
+      // Gentle steady cyan halo
+      const halo = ctx.createRadialGradient(cx, cy, 2, cx, cy, layout.tileW * 0.52);
+      halo.addColorStop(0, `rgba(103, 232, 249, ${0.22 * pulse})`);
+      halo.addColorStop(1, "rgba(34, 211, 238, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, layout.tileW * 0.52, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Two slow, steady orbiting crystal motes (signifying Twin Lances)
+      for (let i = 0; i < 2; i++) {
+        const ang = now * 1.4 + i * Math.PI;
+        const mx = cx + Math.cos(ang) * (layout.tileW * 0.34);
+        const my = cy + Math.sin(ang) * (layout.tileH * 0.26);
+        ctx.fillStyle = i === 0 ? "#e0f2fe" : "#67e8f9";
+        ctx.beginPath();
+        ctx.moveTo(mx, my - 3.2);
+        ctx.lineTo(mx + 2.2, my);
+        ctx.lineTo(mx, my + 3.2);
+        ctx.lineTo(mx - 2.2, my);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Clean ★2 badge at top-right of the Prism tile
+      const bx = layout.gridLeft + (p.c + 1) * layout.tileW - 11;
+      const by = layout.gridTop + p.r * layout.tileH + 9;
+      ctx.fillStyle = "rgba(12, 18, 28, 0.88)";
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(bx - 9, by - 6, 18, 12, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fde047";
+      ctx.font = "900 8px Nunito, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("★2", bx, by + 0.5);
+      ctx.restore();
+    });
+    return res;
+  };
 })();
