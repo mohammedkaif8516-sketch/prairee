@@ -654,7 +654,9 @@
     const all = document.querySelectorAll("div, section, aside");
     let best = null;
     for (const el of all) {
-      if (el.offsetParent === null) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") continue;
+      if (el.getBoundingClientRect().width === 0) continue;
       const t = el.textContent || "";
       if (t.length > 1400) continue;
       if (!/Roost Branch|Remove Alicanto|Remove Caladrius|Remove Huma|Remove Zhar/i.test(t)) continue;
