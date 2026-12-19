@@ -654,13 +654,14 @@
     if (!menu || !menu.classList.contains("show")) return;
     if (menu.querySelector("#rm-bird-child-upgrade, #rm-bird-child-badge")) return;
 
-    const titleEl = menu.querySelector(".rm-title");
-    if (!titleEl) return;
-    const titleTxt = titleEl.textContent || "";
-    const info = BIRD_MAP.find((m) => m.rx.test(titleTxt));
+    const fullTxt = menu.textContent || "";
+    const info = BIRD_MAP.find((m) => m.rx.test(fullTxt));
     if (!info) return;
 
-    const rmRemove = menu.querySelector("#rm-remove") || menu.querySelector(".rm-cancel");
+    const rmRemove =
+      menu.querySelector("#rm-remove") ||
+      menu.querySelector("button") ||
+      menu.querySelector(".rm-cancel");
 
     if (hasChildUnlocked(info.key)) {
       const hasPoweredAttacker =
