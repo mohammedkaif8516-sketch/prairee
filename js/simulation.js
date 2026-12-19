@@ -2239,7 +2239,7 @@ function updateBarnOwlTargeting(dt) {
   // Magical Trees target Barn Owl within 5 columns when not owl-locked or witch-locked
   (state.trees || []).forEach((t) => {
     if (!t || t.owlLocked || t.witchLocked) return;
-    if (t.magicPower !== undefined && t.magicPower <= 0) return;
+    if (t.magicPower !== undefined && t.magicPower < 5) return;
     const treeCol = Math.floor(t.x);
     if (Math.abs(treeCol - owlCol) > 5) return;
     t.owlCd = Math.max(0, (t.owlCd || 0) - dt);
@@ -2252,7 +2252,7 @@ function updateBarnOwlTargeting(dt) {
   // Stone Lookout Spires target Barn Owl within 12 columns when not owl-locked or witch-locked
   (state.spires || []).forEach((s) => {
     if (!s || s.owlLocked || s.witchLocked) return;
-    if (s.energy !== undefined && s.energy <= 0) return;
+    if (s.energy !== undefined && s.energy < 8) return;
     const spireCol = Math.floor(s.x);
     if (Math.abs(spireCol - owlCol) > 12) return;
     s.owlCd = Math.max(0, (s.owlCd || 0) - dt);
@@ -2945,7 +2945,7 @@ function updateWitchCycle(dt) {
       const tx = layout.gridLeft + t.x * layout.tileW;
       if (isWitchSuppressingStructure(tx)) return;
       t.witchCd = Math.max(0, (t.witchCd || 0) - dt);
-      if (t.witchCd <= 0 && (t.magicPower === undefined || t.magicPower > 0)) {
+      if (t.witchCd <= 0 && (t.magicPower === undefined || t.magicPower >= 5)) {
         t.witchCd = 2.4;
         fireStructureArrowAtWitch(tx, layout.surfaceHeight - 54, "#c4b5fd", 0);
         if ((t.lv || 1) >= 2) {
@@ -2958,7 +2958,7 @@ function updateWitchCycle(dt) {
       const sx = layout.gridLeft + s.x * layout.tileW;
       if (isWitchSuppressingStructure(sx)) return;
       s.witchCd = Math.max(0, (s.witchCd || 0) - dt);
-      if (s.witchCd <= 0 && (s.energy === undefined || s.energy > 0)) {
+      if (s.witchCd <= 0 && (s.energy === undefined || s.energy >= 8)) {
         s.witchCd = 2.2;
         fireStructureArrowAtWitch(sx, layout.surfaceHeight - 74, "#fbbf24", 0);
         if ((s.lv || 1) >= 2) {

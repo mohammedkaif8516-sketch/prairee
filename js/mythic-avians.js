@@ -325,8 +325,8 @@
       if (!obj) return true;
       const locked = !!(obj.witchLocked || obj.owlLocked);
       const drained =
-        (typeof obj.magicPower === "number" && obj.magicPower <= 0) ||
-        (typeof obj.energy === "number" && obj.energy <= 0);
+        (typeof obj.magicPower === "number" && obj.magicPower < 5) ||
+        (typeof obj.energy === "number" && obj.energy < 8);
       return locked || drained;
     });
   }

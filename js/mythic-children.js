@@ -98,7 +98,7 @@
     if (readySpire) return true;
 
     const readyPrism = (state.prisms || []).some(
-      (p) => p && !isBuildingLocked(p) && (p.energy === undefined || p.energy > 0)
+      (p) => p && !isBuildingLocked(p) && (p.energy === undefined || p.energy >= 8)
     );
     if (readyPrism) return true;
 
@@ -679,8 +679,8 @@
 
     if (hasChildUnlocked(info.key)) {
       const hasPoweredAttacker =
-        (state.trees || []).some((t) => t && !t.witchLocked && !t.owlLocked && (t.magicPower === undefined || t.magicPower > 0)) ||
-        (state.spires || []).some((s) => s && !s.witchLocked && !s.owlLocked && (s.energy === undefined || s.energy > 0));
+        (state.trees || []).some((t) => t && !t.witchLocked && !t.owlLocked && (t.magicPower === undefined || t.magicPower >= 5)) ||
+        (state.spires || []).some((s) => s && !s.witchLocked && !s.owlLocked && (s.energy === undefined || s.energy >= 8));
 
       const childObj = state.roost && state.roost.children ? state.roost.children[info.key] : null;
       const isRoosting =
