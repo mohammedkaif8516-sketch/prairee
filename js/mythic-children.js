@@ -727,60 +727,81 @@
 // VISUAL FLEDGLINGS (MYTHICAL CHILDREN) PERCHED ON ROOST BRANCHES
 // ============================================================================
 (function installRoostBranchChicksVisual() {
+  // 2-bar × 2-side hanging roost layout:
+  // Top bar:    silver (left, side -1)   | gold (right, side +1)
+  // Bottom bar: diamond (left, side -1)  | mythic (right, side +1)
   const CHICK_STYLES = {
-    silver:  { body: "#e2e8f0", wing: "#94a3b8", belly: "#f8fafc", crest: "#fbbf24", glow: "rgba(226,232,240,0.45)", floor: 0, side: -1 },
-    gold:    { body: "#fde047", wing: "#f59e0b", belly: "#fef9c3", crest: "#ffffff", glow: "rgba(253,224,71,0.45)",  floor: 1, side: 1  },
-    diamond: { body: "#22d3ee", wing: "#0ea5e9", belly: "#cffafe", crest: "#34d399", glow: "rgba(34,211,238,0.45)",  floor: 2, side: -1 },
-    mythic:  { body: "#f97316", wing: "#dc2626", belly: "#fde047", crest: "#fef08a", glow: "rgba(249,115,22,0.5)",   floor: 3, side: 1  },
+    silver:  { body: "#e2e8f0", wing: "#94a3b8", belly: "#f8fafc", crest: "#fbbf24", glow: "rgba(226,232,240,0.45)", bar: 0, side: -1 },
+    gold:    { body: "#fde047", wing: "#f59e0b", belly: "#fef9c3", crest: "#ffffff", glow: "rgba(253,224,71,0.45)",  bar: 0, side:  1 },
+    diamond: { body: "#22d3ee", wing: "#0ea5e9", belly: "#cffafe", crest: "#34d399", glow: "rgba(34,211,238,0.45)",  bar: 1, side: -1 },
+    mythic:  { body: "#f97316", wing: "#dc2626", belly: "#fde047", crest: "#fef08a", glow: "rgba(249,115,22,0.5)",   bar: 1, side:  1 },
   };
 
-  // Cache each parent bird's exact branch perch coordinates while they are roosting
   const cachedPerch = {};
 
   function isChildUnlocked(key) {
     if (!state || !state.roost) return false;
     if (state.roost.children && state.roost.children[key]) return true;
-    const birds = state.roost.birds || [];
+    const birds = getAllRoostBirds();
     const b = birds.find((x) => x && (x.tier === key || x.type === key || x.key === key));
     return !!(b && (b.hasChild || b.childUnlocked || b.child));
   }
 
-  function getChickBranchPos(key, style) {
-    const birds = (state && state.roost && state.roost.birds) || [];
-    const parent = birds.find((x) => x && (x.tier === key || x.type === key || x.key === key));
+  function getAllRoostBirds() {
+    if (!state) return [];
+    if (state.roost && Array.isArray(state.roost.birds) && state.roost.birds.length) return state.roost.birds;
+    if (Array.isArray(state.mythicBirds) && state.mythicBirds.length) return state.mythicBirds;
+    if (Array.isArray(state.birds) && state.birds.length) return state.birds;
+    return [];
+  }
 
-    // 1. Prefer explicit perch/home coordinates if the parent stores them
+  function getChickBranchPos(key, style) {
+    const isMobile = layout.width < 640;
+    const xGap = isMobile ? 16 : 22; // sit cleanly on the outer tip of the same bar
+    const yFeetOffset = isMobile ? 2 : 3;
+
+    // 1. Match live parent bird perch coordinates if available
+    const birds = getAllRoostBirds();
+    const parent = birds.find((x) => x && (x.tier === key || x.type === key || x.key === key));
     if (parent) {
       const px = parent.perchX ?? parent.homeX ?? parent.roostX;
       const py = parent.perchY ?? parent.homeY ?? parent.roostY;
       if (Number.isFinite(px) && Number.isFinite(py)) {
         cachedPerch[key] = { x: px, y: py };
-        return { x: px + style.side * 16, y: py + 2 };
+        return { x: px + style.side * xGap, y: py + yFeetOffset };
       }
-      // If parent is currently perched/idle, record its live x/y as the branch perch
-      const isIdle = !parent.state || parent.state === "roost" || parent.state === "roosting" || parent.state === "idle" || parent.state === "perched";
-      if (isIdle && Number.isFinite(parent.x) && Number.isFinite(parent.y) && parent.y < layout.surfaceHeight) {
+      const isIdle = !parent.state || /roost|idle|perch/i.test(parent.state);
+      if (isIdle && Number.isFinite(parent.x) && Number.isFinite(parent.y) && parent.y < layout.surfaceHeight * 0.65) {
         cachedPerch[key] = { x: parent.x, y: parent.y };
-        return { x: parent.x + style.side * 16, y: parent.y + 2 };
+        return { x: parent.x + style.side * xGap, y: parent.y + yFeetOffset };
       }
     }
 
-    // 2. Use last cached perch if parent is currently flying
     if (cachedPerch[key]) {
-      return { x: cachedPerch[key].x + style.side * 16, y: cachedPerch[key].y + 2 };
+      return { x: cachedPerch[key].x + style.side * xGap, y: cachedPerch[key].y + yFeetOffset };
     }
 
-    // 3. Fallback to top-right 4-floor roost anchor
-    const isMobile = layout.width < 640;
-    const baseX = layout.width - (isMobile ? 38 : 56);
-    const baseY = (isMobile ? 42 : 52) + style.floor * (isMobile ? 16 : 22);
-    return { x: baseX + style.side * (isMobile ? 12 : 16), y: baseY };
+    // 2. Fallback matched to the 2-bar × 2-side hanging roost geometry
+    const poleX =
+      (state.roost && Number.isFinite(state.roost.x) ? state.roost.x : null) ??
+      (state.roost && state.roost.tree && Number.isFinite(state.roost.tree.x) ? layout.gridLeft + state.roost.tree.x * layout.tileW : null) ??
+      (layout.width - (isMobile ? 48 : 74));
+
+    const topBarY = isMobile ? 34 : 44;
+    const barGapY = isMobile ? 28 : 40;
+    const outerX = isMobile ? 34 : 50;
+
+    return {
+      x: poleX + style.side * outerX,
+      y: topBarY + style.bar * barGapY - 5,
+    };
   }
 
   function drawSmallChick(x, y, style, now, phase) {
-    const scale = layout.width < 640 ? 0.78 : 1.0;
-    const bob = Math.sin(now * 3.2 + phase) * 1.1;
-    const flutter = Math.sin(now * 6.5 + phase) > 0.78 ? Math.sin(now * 24) * 0.28 : 0;
+    const scale = layout.width < 640 ? 0.68 : 0.86;
+    const bob = Math.sin(now * 3.2 + phase) * 0.8;
+    const flutter = Math.sin(now * 6.5 + phase) > 0.78 ? Math.sin(now * 24) * 0.25 : 0;
+    // Face inward toward its parent on the bar
     const facing = style.side < 0 ? 1 : -1;
 
     ctx.save();
@@ -788,15 +809,15 @@
     ctx.scale(scale * facing, scale);
 
     // Soft fledgling aura
-    const g = ctx.createRadialGradient(0, -3, 1, 0, -3, 11);
+    const g = ctx.createRadialGradient(0, -3, 1, 0, -3, 10);
     g.addColorStop(0, style.glow);
     g.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(0, -3, 11, 0, Math.PI * 2);
+    ctx.arc(0, -3, 10, 0, Math.PI * 2);
     ctx.fill();
 
-    // Tiny feet gripping the branch
+    // Tiny feet gripping the wooden bar
     ctx.strokeStyle = "#f59e0b";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -810,54 +831,54 @@
     ctx.fillStyle = style.wing;
     ctx.beginPath();
     ctx.moveTo(-5, -1);
-    ctx.lineTo(-10, -3.5);
-    ctx.lineTo(-9, 1);
+    ctx.lineTo(-9.5, -3.2);
+    ctx.lineTo(-8.5, 1);
     ctx.closePath();
     ctx.fill();
 
     // Plump little body
     ctx.fillStyle = style.body;
     ctx.beginPath();
-    ctx.ellipse(0, -1.5, 6.2, 4.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -1.5, 6.0, 4.6, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Soft belly patch
     ctx.fillStyle = style.belly;
     ctx.beginPath();
-    ctx.ellipse(1.5, -0.5, 3.6, 2.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(1.4, -0.5, 3.4, 2.6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Little wing (with occasional gentle flutter)
+    // Little wing
     ctx.save();
     ctx.translate(-1, -2);
     ctx.rotate(-0.15 + flutter);
     ctx.fillStyle = style.wing;
     ctx.beginPath();
-    ctx.ellipse(-1, 0.5, 4.2, 2.4, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(-1, 0.5, 4.0, 2.3, -0.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
     // Head
     ctx.fillStyle = style.body;
     ctx.beginPath();
-    ctx.arc(4.2, -5.8, 3.8, 0, Math.PI * 2);
+    ctx.arc(4.0, -5.6, 3.6, 0, Math.PI * 2);
     ctx.fill();
 
     // Tiny crest feather
     ctx.fillStyle = style.crest;
     ctx.beginPath();
-    ctx.moveTo(3.5, -9.2);
-    ctx.lineTo(1.2, -12.2);
-    ctx.lineTo(5.2, -9.5);
+    ctx.moveTo(3.4, -8.8);
+    ctx.lineTo(1.2, -11.6);
+    ctx.lineTo(5.0, -9.2);
     ctx.closePath();
     ctx.fill();
 
     // Beak
     ctx.fillStyle = "#fbbf24";
     ctx.beginPath();
-    ctx.moveTo(7.4, -6.2);
-    ctx.lineTo(10.2, -5.3);
-    ctx.lineTo(7.4, -4.4);
+    ctx.moveTo(7.1, -6.0);
+    ctx.lineTo(9.8, -5.1);
+    ctx.lineTo(7.1, -4.2);
     ctx.closePath();
     ctx.fill();
 
@@ -867,17 +888,17 @@
       ctx.strokeStyle = "#0f172a";
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(4.6, -6.2);
-      ctx.lineTo(6.4, -6.2);
+      ctx.moveTo(4.4, -6.0);
+      ctx.lineTo(6.2, -6.0);
       ctx.stroke();
     } else {
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.arc(5.5, -6.3, 1.15, 0, Math.PI * 2);
+      ctx.arc(5.3, -6.1, 1.1, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(5.8, -6.7, 0.42, 0, Math.PI * 2);
+      ctx.arc(5.6, -6.5, 0.4, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -892,7 +913,6 @@
     keys.forEach((key, idx) => {
       if (!isChildUnlocked(key)) return;
       const childObj = state.roost.children ? state.roost.children[key] : null;
-      // Hide from branch only if the child is actively mid-swoop down on the prairie
       if (childObj && (childObj.swooping || childObj.state === "swooping" || childObj.state === "shielding_now")) return;
 
       const style = CHICK_STYLES[key];
@@ -901,7 +921,6 @@
     });
   }
 
-  // Hook into the main draw loop after the roost & parent birds render
   function installHook() {
     const targetFn =
       (typeof window.drawMythicAvians === "function" && "drawMythicAvians") ||
