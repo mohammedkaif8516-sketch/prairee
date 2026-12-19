@@ -35,9 +35,36 @@ const ERA_TUTORIALS = {
       ensureResources: { dirt: 10 },
     },
     {
+      id: "era1_toilet",
+      title: "Era 1 · Build a Toilet Room (Where & Why)",
+      desc: "Place a 🚽 Toilet [G] in an empty dug tunnel below the surface—keep it away from Nurseries & Hospitals (odor penalty). It keeps hygiene at 100% and composts bonus 🌾 Food!",
+      tool: "toilet",
+      view: "burrow",
+      highlightSelector: '[data-tool="toilet"]',
+      ensureResources: { food: 16, dirt: 8 },
+    },
+    {
+      id: "era1_nursery",
+      title: "Era 1 · Build a Nursery Deep Underground",
+      desc: "Pups are only born if you own a 🪺 Nursery [F] deep at 2m+ (rows 4–7). Leave 1 empty tunnel tile between Nurseries; each adds +9 pup capacity.",
+      tool: "nursery",
+      view: "burrow",
+      highlightSelector: '[data-tool="nursery"]',
+      ensureResources: { food: 20, dirt: 10 },
+    },
+    {
+      id: "era1_hospital",
+      title: "Era 1 · Build a Hospital for Rain Sickness",
+      desc: "Place a 🏥 Hospital [K] in any empty dug tunnel below the surface (rows 1–3 pairs great with Moss later!). Each Hospital has 4 beds to cure rain-sick sheltered pups.",
+      tool: "hospital",
+      view: "burrow",
+      highlightSelector: '[data-tool="hospital"]',
+      ensureResources: { food: 20, dirt: 10 },
+    },
+    {
       id: "era1_dewbasin",
       title: "Era 1 Exclusive · Dew-Basin vs. Dust Crust",
-      desc: "In Era 1 only, Dry-Spell Dust Crust bakes grass and slows foraging. Select 🪣 Dew-Basin and place it on open surface grass to splash and dissolve the crust! (Retires with a 50% refund in Era 2.)",
+      desc: "Dry-Spell Dust Crust bakes surface grass and slows foraging! Place a 🪣 Dew-Basin on open surface grass to splash water across 4 cols and dissolve the crust. Right-click it anytime to upgrade to Lv.2 or remove.",
       tool: "dewbasin",
       view: "burrow",
       highlightSelector: "#btn-dewbasin",
@@ -332,6 +359,12 @@ function checkTutorialProgress() {
     advanceTutorialStep("✅ Hidden pocket unearthed!");
   } else if (id === "pack_crater" && state.entrances.some((e) => e.level >= 3)) {
     advanceTutorialStep("✅ Lv.3 Crater Mound packed!");
+  } else if (id === "era1_toilet" && getRoomCounts(true).toilet >= 1) {
+    advanceTutorialStep("✅ Toilet Room built!");
+  } else if (id === "era1_nursery" && getRoomCounts(true).nursery >= 1) {
+    advanceTutorialStep("✅ Deep Nursery ready!");
+  } else if (id === "era1_hospital" && getRoomCounts(true).hospital >= 1) {
+    advanceTutorialStep("✅ Hospital built!");
   } else if (id === "era1_dewbasin" && built.dewbasin) {
     advanceTutorialStep("✅ Dew-Basin dissolving Dust Crust!");
   } else if (id === "era2_timberbrace" && built.timberbrace) {
@@ -473,6 +506,24 @@ function drawAnimatedTutorialOverlay(W, H) {
     const ent = state.entrances.find((e) => e.level < 3) || state.entrances[0];
     if (ent) {
       drawAnimatedBeacon(layout.gridLeft + (ent.col + 0.5) * layout.tileW, layout.surfaceHeight - 16, layout.tileW + 8, 38, "PACK TO Lv.3", "#fde047");
+    }
+  } else if (id === "era1_toilet" || id === "era1_hospital") {
+    for (let r = 1; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (state.grid[r][c] === 1 && !state.rooms[r][c]) {
+          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, id === "era1_toilet" ? "PLACE 🚽 TOILET" : "PLACE 🏥 HOSPITAL", "#6ee7b7");
+          return;
+        }
+      }
+    }
+  } else if (id === "era1_nursery") {
+    for (let r = 4; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (typeof roomPlacementValid === "function" && roomPlacementValid("nursery", r, c)) {
+          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 🪺 NURSERY (2m+)", "#fde047");
+          return;
+        }
+      }
     }
   } else if (id === "era1_dewbasin" || id === "era3_groundingrod" || id === "era5_windanchor") {
     const col = findOpenSurfaceCol();

@@ -386,25 +386,29 @@
         }
       }
 
-      // Dew-Basins splash nearby Dust Crust within 4 cols
+      // Dew-Basins splash nearby Dust Crust (4 cols, or 6 cols at Lv.2) with visible droplets
       ex.dewBasins.forEach((b) => {
-        b.splashFx = Math.max(0, (b.splashFx || 0) - dt * 1.8);
+        b.splashFx = Math.max(0, (b.splashFx || 0) - dt * 1.5);
         b.splashCd = Math.max(0, (b.splashCd || 0) - dt);
         if (b.splashCd <= 0) {
+          const reach = (b.lv || 1) >= 2 ? 6 : 4;
           const targets = Object.keys(ex.dustCols)
             .map(Number)
-            .filter((c) => ex.dustCols[c] > 0 && Math.abs(c - b.col) <= 4);
+            .filter((c) => ex.dustCols[c] > 0 && Math.abs(c - b.col) <= reach);
           if (targets.length > 0) {
-            b.splashCd = 2.6;
+            b.splashCd = (b.lv || 1) >= 2 ? 1.8 : 2.6;
             b.splashFx = 1;
             const bx = layout.gridLeft + (b.col + 0.5) * layout.tileW;
-            targets.forEach((c) => {
+            targets.forEach((c, idx) => {
               delete ex.dustCols[c];
               const tx = layout.gridLeft + (c + 0.5) * layout.tileW;
-              ex.fx.push({ type: "dewArc", sx: bx, sy: layout.surfaceHeight - 12, tx, ty: layout.surfaceHeight - 6, t: 0, dur: 0.6 });
+              ex.fx.push({ type: "dewArc", sx: bx, sy: layout.surfaceHeight - 12, tx, ty: layout.surfaceHeight - 5, t: 0, dur: 0.85, idx });
+              if (typeof spawnParticles === "function") {
+                spawnParticles(tx, layout.surfaceHeight - 6, ["#67e8f9", "#38bdf8", "#e0f2fe", "#86efac"], 10, 0.75);
+              }
             });
-            if (typeof sfx !== "undefined" && sfx.playPop) sfx.playPop();
-            addPopup(`🪣 Dew dissolved ${targets.length} Dust Crust!`, bx, layout.surfaceHeight - 28, "#67e8f9");
+            if (typeof sfx !== "undefined" && (sfx.playPop || sfx.playBuild)) (sfx.playPop || sfx.playBuild)();
+            addPopup(`🪣 Dew-Basin dissolved ${targets.length} Dust Crust!`, bx, layout.surfaceHeight - 30, "#67e8f9");
           }
         }
       });
@@ -1090,16 +1094,35 @@
       ctx.globalAlpha = fade;
       if (f.type === "dewArc") {
         const cx = (f.sx + f.tx) * 0.5;
-        const cy = Math.min(f.sy, f.ty) - 24;
-        ctx.strokeStyle = "rgba(103, 232, 249, 0.45)";
-        ctx.lineWidth = 5 * fade;
+        const cy = Math.min(f.sy, f.ty) - 32;
+        // Soft arching water stream
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.42)";
+        ctx.lineWidth = 5.5 * fade;
         ctx.beginPath();
         ctx.moveTo(f.sx, f.sy);
         ctx.quadraticCurveTo(cx, cy, f.tx, f.ty);
         ctx.stroke();
         ctx.strokeStyle = "#e0f2fe";
-        ctx.lineWidth = 1.8 * fade;
+        ctx.lineWidth = 1.9 * fade;
         ctx.stroke();
+        // Travelling water droplet along the arc
+        const u = Math.min(1, p * 1.35);
+        const iu = 1 - u;
+        const dx = iu * iu * f.sx + 2 * iu * u * cx + u * u * f.tx;
+        const dy = iu * iu * f.sy + 2 * iu * u * cy + u * u * f.ty;
+        ctx.fillStyle = "#bae6fd";
+        ctx.beginPath();
+        ctx.arc(dx, dy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        // Landing splash ring dissolving the crust
+        if (p > 0.35) {
+          const sp = (p - 0.35) / 0.65;
+          ctx.strokeStyle = "#67e8f9";
+          ctx.lineWidth = 2.0 * (1 - sp);
+          ctx.beginPath();
+          ctx.ellipse(f.tx, f.ty, 5 + sp * 18, 2 + sp * 5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       } else if (f.type === "staticBolt") {
         const pts = [
           [f.x, 0],
@@ -1168,6 +1191,73 @@
     },
     true
   );
+
+  function dewBasinAtClient(clientX, clientY) {
+    if (!state || state.view !== "burrow") return null;
+    const ex = ensureEraExclusives();
+    if (!ex || !ex.dewBasins.length) return null;
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    return ex.dewBasins.find((b) => {
+      const bx = layout.gridLeft + (b.col + 0.5) * layout.tileW;
+      return Math.abs(x - bx) < 22 && y > layout.surfaceHeight - 30 && y < layout.surfaceHeight + 10;
+    }) || null;
+  }
+
+  function openDewBasinMenu(clientX, clientY, basin) {
+    if (!state || !state.running || state.paused || !basin) return false;
+    const menu = document.getElementById("room-menu");
+    if (!menu) return false;
+    const c = getCost("dewbasin");
+    const rf = Math.floor(c.food / 2), rd = Math.floor(c.dirt / 2);
+    const lv = basin.lv || 1;
+    const upgHtml = lv < 2 && typeof formatUpgradeBtnLabel === "function"
+      ? `<button type="button" id="rm-upgrade">${formatUpgradeBtnLabel("dewbasin")}</button>`
+      : '<div class="rm-sub" style="color:#fde047">⭐ Max Level (Lv.2 · 6-col range)</div>';
+    menu.innerHTML = `<div class="rm-title">🪣 Dew-Basin (Lv.${lv})</div>
+      <div class="rm-sub">Era 1 Exclusive. Splashes morning dew within <b>${lv >= 2 ? 6 : 4} columns</b> to dissolve Dry-Spell Dust Crust. Retires with a 50% refund in Era 2.</div>
+      ${upgHtml}
+      <button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove Dew-Basin (+${rf}🌾 +${rd}🧱)</button>
+      <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
+    menu.classList.add("show");
+    const mw = menu.offsetWidth || 210, mh = menu.offsetHeight || 135;
+    menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX - mw / 2)) + "px";
+    menu.style.top = Math.max(8, Math.min(window.innerHeight - mh - 8, clientY - mh - 12 < 8 ? clientY + 12 : clientY - mh - 12)) + "px";
+    document.getElementById("rm-cancel")?.addEventListener("click", () => { if (typeof closeRoomMenu === "function") closeRoomMenu(); });
+    document.getElementById("rm-upgrade")?.addEventListener("click", () => {
+      if (typeof upgradeObjectBuilding === "function") {
+        upgradeObjectBuilding(basin, "dewbasin", "Dew-Basin", layout.gridLeft + (basin.col + 0.5) * layout.tileW, layout.surfaceHeight - 16);
+      }
+    });
+    const rmBtn = document.getElementById("rm-remove");
+    let armed = false;
+    rmBtn?.addEventListener("click", () => {
+      if (!armed) {
+        armed = true;
+        rmBtn.textContent = "⚠️ Tap again to confirm removal";
+        rmBtn.style.borderColor = "#ef4444"; rmBtn.style.color = "#fecaca";
+        return;
+      }
+      if (typeof closeRoomMenu === "function") closeRoomMenu();
+      const ex = ensureEraExclusives();
+      ex.dewBasins = ex.dewBasins.filter((b) => b !== basin);
+      state.food += rf; state.dirt += rd;
+      if (typeof sfx !== "undefined" && sfx.playBuild) sfx.playBuild();
+      addPopup(`Removed 🪣 (+${rf}🌾 +${rd}🧱)`, layout.gridLeft + (basin.col + 0.5) * layout.tileW, layout.surfaceHeight - 20, "#fde68a");
+      if (typeof updateHUD === "function") updateHUD();
+    });
+    return true;
+  }
+
+  window.addEventListener("contextmenu", (e) => {
+    if (typeof canvas === "undefined" || e.target !== canvas) return;
+    const basin = dewBasinAtClient(e.clientX, e.clientY);
+    if (!basin) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    openDewBasinMenu(e.clientX, e.clientY, basin);
+  }, true);
 
   window.ERA_TOOL_SPECS = ERA_TOOL_SPECS;
   window.ensureEraExclusives = ensureEraExclusives;

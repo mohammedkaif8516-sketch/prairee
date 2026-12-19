@@ -530,6 +530,32 @@
         ctx.restore();
       }
     });
+
+    // Drag preview when relocating Rich Loam or Ancient Roots
+    if (layer === "overWater" && state.pocketDrag) {
+      const d = state.pocketDrag;
+      const spec = POCKET_SPECS[d.pocket.type];
+      const c = Math.floor((d.px - layout.gridLeft) / tw);
+      const r = Math.floor((d.py - layout.gridTop) / th);
+      if (r >= 1 && r < ROWS && c >= 0 && c < COLS) {
+        const ok = state.grid?.[r]?.[c] === 1 && !getPocketAt(r, c);
+        const gx = layout.gridLeft + c * tw;
+        const gy = layout.gridTop + r * th;
+        ctx.save();
+        ctx.strokeStyle = ok ? spec.color : "#f87171";
+        ctx.fillStyle = ok ? spec.glow : "rgba(248, 113, 113, 0.22)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(gx + 2, gy + 2, tw - 4, th - 4);
+        ctx.fillRect(gx + 2, gy + 2, tw - 4, th - 4);
+        ctx.setLineDash([]);
+        ctx.font = "900 10px Nunito, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(spec.icon, d.px, d.py - 10);
+        ctx.restore();
+      }
+    }
   }
 
   function getPocketClearFood(pocket) {
@@ -691,6 +717,69 @@
     window.addEventListener("pointermove", clearLP, true);
     window.addEventListener("pointerup", clearLP, true);
     window.addEventListener("pointercancel", clearLP, true);
+  })();
+
+  (function installLoamAndRootsDrag() {
+    let pending = null;
+    const isCanvas = (e) => typeof canvas !== "undefined" && e.target === canvas;
+
+    window.addEventListener("pointerdown", (e) => {
+      if (!isCanvas(e) || e.button > 0 || !state || !state.running || state.paused || state.view !== "burrow") return;
+      if (state.tool !== "dig" || typeof burrowCellAt !== "function") return;
+      const cell = burrowCellAt(e.clientX, e.clientY);
+      if (!cell || cell.row < 1 || state.grid?.[cell.row]?.[cell.col] !== 1) return;
+      if (typeof isDugTileOccupied === "function" && isDugTileOccupied(cell.row, cell.col)) return;
+      const p = getPocketAt(cell.row, cell.col);
+      if (!p || !p.revealed || (p.type !== "loam" && p.type !== "roots")) return;
+      pending = { pocket: p, sx: e.clientX, sy: e.clientY, id: e.pointerId };
+    }, true);
+
+    window.addEventListener("pointermove", (e) => {
+      if (!pending || e.pointerId !== pending.id) return;
+      const rect = canvas.getBoundingClientRect();
+      if (!state.pocketDrag) {
+        if (Math.hypot(e.clientX - pending.sx, e.clientY - pending.sy) < 8) return;
+        state.pocketDrag = { pocket: pending.pocket, px: 0, py: 0 };
+        canvas.style.cursor = "grabbing";
+      }
+      state.pocketDrag.px = e.clientX - rect.left;
+      state.pocketDrag.py = e.clientY - rect.top;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+
+    window.addEventListener("pointerup", (e) => {
+      if (!pending || e.pointerId !== pending.id) return;
+      const d = state.pocketDrag;
+      const p = pending.pocket;
+      pending = null;
+      state.pocketDrag = null;
+      if (typeof canvas !== "undefined" && canvas) canvas.style.cursor = "";
+      if (!d) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      const cell = typeof burrowCellAt === "function" ? burrowCellAt(e.clientX, e.clientY) : null;
+      if (cell && cell.row >= 1 && state.grid?.[cell.row]?.[cell.col] === 1 && !getPocketAt(cell.row, cell.col)) {
+        p.r = cell.row;
+        p.c = cell.col;
+        const spec = POCKET_SPECS[p.type];
+        const px = layout.gridLeft + (cell.col + 0.5) * layout.tileW;
+        const py = layout.gridTop + (cell.row + 0.5) * layout.tileH;
+        if (typeof sfx !== "undefined" && sfx.playBuild) sfx.playBuild();
+        if (typeof spawnParticles === "function") spawnParticles(px, py, [spec.color, "#fde68a", "#ffffff"], 14, 0.85);
+        if (typeof addPopup === "function") addPopup(`${spec.icon} ${spec.label} moved!`, px, py - 12, spec.color);
+      } else {
+        const rect = canvas.getBoundingClientRect();
+        if (typeof addPopup === "function") addPopup("Drop on another dug underground tile", e.clientX - rect.left, e.clientY - rect.top, "#fca5a5");
+      }
+    }, true);
+
+    window.addEventListener("pointercancel", () => {
+      pending = null;
+      if (state) state.pocketDrag = null;
+      if (typeof canvas !== "undefined" && canvas) canvas.style.cursor = "";
+    }, true);
   })();
 
   window.seedSubterraneanPockets = seedSubterraneanPockets;
