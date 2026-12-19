@@ -663,11 +663,28 @@
     const rmRemove = menu.querySelector("#rm-remove") || menu.querySelector(".rm-cancel");
 
     if (hasChildUnlocked(info.key)) {
+      const hasPoweredAttacker =
+        (state.trees || []).some((t) => t && !t.witchLocked && !t.owlLocked && (t.magicPower === undefined || t.magicPower > 0)) ||
+        (state.spires || []).some((s) => s && !s.witchLocked && !s.owlLocked && (s.energy === undefined || s.energy > 0));
+
+      const childObj = state.roost && state.roost.children ? state.roost.children[info.key] : null;
+      const isRoosting =
+        !hasPoweredAttacker ||
+        (childObj && (childObj.roosting === true || childObj.state === "roosting" || childObj.active === false));
+
+      const statusText = isRoosting
+        ? "🪺 Roosting (Parent on attack duty)"
+        : "🛡️ Shielding surface pups";
+      const statusColor = isRoosting ? "#fbbf24" : "#6ee7b7";
+
       const badge = document.createElement("div");
       badge.id = "rm-bird-child-badge";
       badge.className = "rm-sub";
-      badge.style.color = "#fde047";
-      badge.textContent = `🐣 Child Active: ${info.icon} ${info.child} (${info.perk})`;
+      badge.style.cssText = "margin-bottom:6px;line-height:1.35;";
+      badge.innerHTML =
+        `<div style="color:#fde047;font-weight:800;">🐣 ${info.icon} ${info.child} — ${info.perk}</div>` +
+        `<div style="color:${statusColor};font-size:11px;font-weight:800;margin-top:2px;">Status: ${statusText}</div>`;
+
       if (rmRemove) rmRemove.insertAdjacentElement("beforebegin", badge);
       else menu.appendChild(badge);
       return;
