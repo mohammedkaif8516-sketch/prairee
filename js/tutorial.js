@@ -99,21 +99,21 @@ const ERA_TUTORIALS = {
     },
     {
       id: "era2_larder",
-      title: "Era 2 · Place a Gilded Larder Underground",
-      desc: "Select 🍯 Larder [L] and place it in an empty dug underground tunnel. It feeds sheltered pups during long storms and extends safe underground stay time!",
+      title: "Era 2 · Place a Gilded Larder (Underground Pantry)",
+      desc: "1) Tap 🍯 Larder [L] below, then 2) click the glowing empty tunnel tile (best right next to a 🪺 Nursery for +20% faster births!). It feeds sheltered pups during storms & sealed burrows.",
       tool: "larder",
       view: "burrow",
       highlightSelector: "#btn-larder",
-      ensureResources: { gold: 12, dirt: 10 },
+      ensureResources: { gold: 28, dirt: 14 },
     },
     {
       id: "era2_hearth",
-      title: "Era 2 · Place a Coterie Hearth Underground",
-      desc: "Select 🔥 Hearth [H] and place it in an empty dug tunnel. Stoke it to keep 75% of pups cozy underground even while surface holes stay open! (Also watch the sky for Golden Phoenixes +12🪙.)",
+      title: "Era 2 · Place a Coterie Hearth (Rows 1–4 Only)",
+      desc: "1) Tap 🔥 Hearth [H], then 2) click the glowing tunnel in rows 1–4 (place beside your 🍯 Larder or 🏥 Hospital for a synergy bonus!). Click it anytime to stoke (6🌾) and keep 75–90% of pups cozy inside while vents stay open for O₂.",
       tool: "hearth",
       view: "burrow",
       highlightSelector: "#btn-hearth",
-      ensureResources: { food: 30, dirt: 10 },
+      ensureResources: { food: 50 },
     },
   ],
   3: [
@@ -646,8 +646,64 @@ function drawAnimatedTutorialOverlay(W, H) {
         }
       }
     }
-  } else if (id === "era2_larder" || id === "era2_hearth" || id === "era3_moss" || id === "era5_incubator") {
-    const lblMap = { era2_larder: "PLACE 🍯 LARDER", era2_hearth: "PLACE 🔥 HEARTH", era3_moss: "PLACE 🌿 MOSS", era5_incubator: "PLACE 🪺 INCUBATOR" };
+  } else if (id === "era2_larder" || id === "era2_hearth") {
+    const isHearth = id === "era2_hearth";
+    const maxR = isHearth ? Math.min(5, ROWS) : ROWS; // Hearth: rows 1..4 only
+    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    const isEmptyDug = (r, c) =>
+      r >= 1 && r < maxR && c >= 0 && c < COLS &&
+      state.grid[r][c] === 1 &&
+      !state.rooms[r][c] &&
+      !(typeof isDugTileOccupied === "function" && isDugTileOccupied(r, c));
+
+    let best = null;
+    let bestLabel = isHearth ? "PLACE 🔥 HEARTH (ROWS 1–4)" : "PLACE 🍯 LARDER";
+
+    // Prefer synergy-adjacent tile first
+    for (let r = 1; r < maxR && !best; r++) {
+      for (let c = 0; c < COLS && !best; c++) {
+        if (!isEmptyDug(r, c)) continue;
+        const hasSynergyNeighbor = dirs.some(([dr, dc]) => {
+          const nr = r + dr, nc = c + dc;
+          if (nr < 1 || nr >= ROWS || nc < 0 || nc >= COLS) return false;
+          if (isHearth) {
+            const nearLarder = (state.larders || []).some((l) => l && l.r === nr && l.c === nc);
+            return nearLarder || state.rooms[nr][nc] === "hospital";
+          }
+          return state.rooms[nr][nc] === "nursery";
+        });
+        if (hasSynergyNeighbor) {
+          best = { r, c };
+          bestLabel = isHearth ? "PLACE 🔥 HEARTH (SYNERGY!)" : "PLACE 🍯 LARDER (SYNERGY!)";
+        }
+      }
+    }
+
+    // Fallback: any valid empty dug tile
+    if (!best) {
+      for (let r = 1; r < maxR && !best; r++) {
+        for (let c = 0; c < COLS && !best; c++) {
+          if (isEmptyDug(r, c)) best = { r, c };
+        }
+      }
+    }
+
+    if (best) {
+      drawAnimatedBeacon(layout.gridLeft + (best.c + 0.5) * layout.tileW, layout.gridTop + (best.r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, bestLabel, "#fde047");
+      return;
+    }
+
+    // If no empty dug tile exists in valid rows, guide player to dig one
+    for (let r = 1; r < maxR; r++) {
+      for (let c = 1; c < COLS - 1; c++) {
+        if (state.grid[r][c] === 0 && typeof hasAdjacentTunnel === "function" && hasAdjacentTunnel(r, c)) {
+          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, isHearth ? "DIG IN ROWS 1–4 FIRST ⛏️" : "DIG A TUNNEL FIRST ⛏️", "#fb923c");
+          return;
+        }
+      }
+    }
+  } else if (id === "era3_moss" || id === "era5_incubator") {
+    const lblMap = { era3_moss: "PLACE 🌿 MOSS", era5_incubator: "PLACE 🪺 INCUBATOR" };
     const maxR = id === "era3_moss" ? Math.min(4, ROWS) : ROWS;
     for (let r = 1; r < maxR; r++) {
       for (let c = 0; c < COLS; c++) {
