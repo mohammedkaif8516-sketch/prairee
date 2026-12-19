@@ -371,7 +371,7 @@
       if (!inTut && !state.isStorm) {
         ex.dustTimer -= dt;
         if (ex.dustTimer <= 0) {
-          ex.dustTimer = 26 + Math.random() * 10;
+          ex.dustTimer = 16 + Math.random() * 6;
           const startC = 1 + Math.floor(Math.random() * (COLS - 5));
           let added = 0;
           for (let c = startC; c < Math.min(COLS - 1, startC + 4); c++) {
@@ -386,20 +386,24 @@
         }
       }
 
-      // Dew-Basins splash nearby Dust Crust (4 cols, or 6 cols at Lv.2) with visible droplets
+      // Dew-Basins splash periodically (1–2 dusty cols per splash) so you see them actively working
       ex.dewBasins.forEach((b) => {
-        b.splashFx = Math.max(0, (b.splashFx || 0) - dt * 1.5);
+        b.splashFx = Math.max(0, (b.splashFx || 0) - dt * 1.4);
         b.splashCd = Math.max(0, (b.splashCd || 0) - dt);
         if (b.splashCd <= 0) {
           const reach = (b.lv || 1) >= 2 ? 6 : 4;
           const targets = Object.keys(ex.dustCols)
             .map(Number)
-            .filter((c) => ex.dustCols[c] > 0 && Math.abs(c - b.col) <= reach);
+            .filter((c) => ex.dustCols[c] > 0 && Math.abs(c - b.col) <= reach)
+            .sort((a, bCol) => Math.abs(a - b.col) - Math.abs(bCol - b.col));
+
           if (targets.length > 0) {
-            b.splashCd = (b.lv || 1) >= 2 ? 1.8 : 2.6;
+            const perSplash = (b.lv || 1) >= 2 ? 2 : 1;
+            const batch = targets.slice(0, perSplash);
+            b.splashCd = (b.lv || 1) >= 2 ? 2.2 : 3.2;
             b.splashFx = 1;
             const bx = layout.gridLeft + (b.col + 0.5) * layout.tileW;
-            targets.forEach((c, idx) => {
+            batch.forEach((c, idx) => {
               delete ex.dustCols[c];
               const tx = layout.gridLeft + (c + 0.5) * layout.tileW;
               ex.fx.push({ type: "dewArc", sx: bx, sy: layout.surfaceHeight - 12, tx, ty: layout.surfaceHeight - 5, t: 0, dur: 0.85, idx });
@@ -408,7 +412,7 @@
               }
             });
             if (typeof sfx !== "undefined" && (sfx.playPop || sfx.playBuild)) (sfx.playPop || sfx.playBuild)();
-            addPopup(`🪣 Dew-Basin dissolved ${targets.length} Dust Crust!`, bx, layout.surfaceHeight - 30, "#67e8f9");
+            addPopup(`🪣 Dew splash cleared ${batch.length} crust!`, bx, layout.surfaceHeight - 30, "#67e8f9");
           }
         }
       });

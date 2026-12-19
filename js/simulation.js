@@ -1185,6 +1185,7 @@ function update(dt) {
     if (typeof updateHearth === "function") updateHearth(dt);
   }
   if (typeof updateRoomSynergies === "function") updateRoomSynergies(dt);
+  if (typeof updateEraExclusives === "function") updateEraExclusives(dt);
   if (curEra >= 3) {
     updateTrees(dt);
     updateCondensers(dt);
