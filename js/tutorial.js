@@ -342,6 +342,20 @@ function updateTutorialUI() {
   if (nextBtn) nextBtn.textContent = stepIdx === steps.length - 1 ? "Finish ✓" : "Next ➔";
 
   if (cfg.view && state.view !== cfg.view) setGameView(cfg.view);
+  // Auto-advance if the player already owns this step's building (e.g. Tree 1/1)
+  if (
+    (cfg.id === "era3_tree" && (state.trees || []).length >= 1) ||
+    (cfg.id === "era3_sundial" && (state.sundials || []).length >= 1) ||
+    (cfg.id === "era3_condenser" && (state.condensers || []).length >= 1) ||
+    (cfg.id === "era4_spire" && (state.spires || []).length >= 1) ||
+    (cfg.id === "era5_roost_tree" && !!(state.roost && state.roost.tree))
+  ) {
+    setTimeout(() => {
+      if (state && state.tutorial && state.tutorial.active && typeof checkTutorialProgress === "function") {
+        checkTutorialProgress();
+      }
+    }, 150);
+  }
   if (cfg.tool && state.tool !== cfg.tool) selectTool(cfg.tool);
 
   if (cfg.highlightSelector) {
@@ -723,19 +737,37 @@ function drawAnimatedTutorialOverlay(W, H) {
     }
   } else if (id === "era3_tree" || id === "era3_sundial" || id === "era3_condenser" || id === "era4_spire" || id === "era5_roost_tree") {
     const lblMap = { era3_tree: "PLANT 🌳 TREE", era3_sundial: "PLACE ☀️ SUN-DIAL", era3_condenser: "PLACE 🔭 CONDENSER", era4_spire: "PLACE 🗼 SPIRE", era5_roost_tree: "PLANT 🌳 ROOST TREE" };
-    let col = 9;
+    const isValidSurfaceCol = (c) => {
+      if (c < 1 || c >= COLS - 1) return false;
+      if (state.grid[0][c] !== 0) return false;
+      if (state.entrances.some((e) => Math.abs(e.col - c) < 2)) return false;
+      const occupied = [
+        ...(state.trees || []).map((o) => Math.round(o.x)),
+        ...(state.sundials || []).map((o) => Math.round(o.x)),
+        ...(state.condensers || []).map((o) => Math.round(o.x)),
+        ...(state.spires || []).map((o) => Math.round(o.x)),
+        ...((state.eraExclusives && state.eraExclusives.groundingRods) || []).map((o) => o.col),
+        ...((state.eraExclusives && state.eraExclusives.dewBasins) || []).map((o) => o.col),
+        ...((state.eraExclusives && state.eraExclusives.windAnchors) || []).map((o) => o.col),
+      ];
+      if (occupied.some((oc) => Math.abs(oc - c) < 2)) return false;
+      return true;
+    };
+    let col = -1;
     if (id === "era3_condenser" && state.sundials && state.sundials.length > 0) {
       const sdCol = Math.round(state.sundials[0].x);
-      for (const off of [2, -2, 3, -3, 1, -1]) {
-        const cc = sdCol + off;
-        if (cc >= 1 && cc < COLS - 1 && state.grid[0][cc] === 0 && !state.entrances.some((e) => e.col === cc)) { col = cc; break; }
-      }
-    } else {
-      for (let c = 2; c < COLS - 2; c++) {
-        if (state.grid[0][c] === 0 && !state.entrances.some((e) => e.col === c)) { col = c; break; }
+      for (const off of [2, -2, 3, -3]) {
+        if (isValidSurfaceCol(sdCol + off)) { col = sdCol + off; break; }
       }
     }
-    drawAnimatedBeacon(layout.gridLeft + (col + 0.5) * layout.tileW, layout.surfaceHeight - 16, layout.tileW + 4, 34, lblMap[id], "#fde047");
+    if (col === -1) {
+      for (let c = 1; c < COLS - 1; c++) {
+        if (isValidSurfaceCol(c)) { col = c; break; }
+      }
+    }
+    if (col !== -1) {
+      drawAnimatedBeacon(layout.gridLeft + (col + 0.5) * layout.tileW, layout.surfaceHeight - 16, layout.tileW + 4, 34, lblMap[id], "#fde047");
+    }
   } else if (id === "talisman") {
     for (let r = 1; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {

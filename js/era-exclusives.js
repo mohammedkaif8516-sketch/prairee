@@ -1406,3 +1406,156 @@
     return origDraw.apply(this, arguments);
   };
 })();
+
+// ============================================================================
+// DRAG & DROP FOR ALL 5 ERA-EXCLUSIVE BUILDINGS (SURFACE & UNDERGROUND)
+// ============================================================================
+(function installEraExclusiveDragDrop() {
+  let pending = null;
+  const isCanvas = (e) => typeof canvas !== "undefined" && e.target === canvas;
+
+  function findEraBuildingAt(clientX, clientY) {
+    if (!state || state.view !== "burrow" || !state.eraExclusives) return null;
+    const ex = state.eraExclusives;
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+
+    // Surface buildings
+    if (y > layout.surfaceHeight - 52 && y < layout.surfaceHeight + 10) {
+      const db = (ex.dewBasins || []).find((b) => Math.abs(x - (layout.gridLeft + (b.col + 0.5) * layout.tileW)) < 22);
+      if (db) return { type: "dewbasin", obj: db, isSurface: true };
+      const gr = (ex.groundingRods || []).find((b) => Math.abs(x - (layout.gridLeft + (b.col + 0.5) * layout.tileW)) < 22);
+      if (gr) return { type: "groundingrod", obj: gr, isSurface: true };
+      const wa = (ex.windAnchors || []).find((b) => Math.abs(x - (layout.gridLeft + (b.col + 0.5) * layout.tileW)) < 22);
+      if (wa) return { type: "windanchor", obj: wa, isSurface: true };
+    }
+
+    // Underground buildings
+    if (typeof burrowCellAt === "function") {
+      const cell = burrowCellAt(clientX, clientY);
+      if (cell) {
+        const tb = (ex.timberBraces || []).find((b) => b.r === cell.row && b.c === cell.col);
+        if (tb) return { type: "timberbrace", obj: tb, isSurface: false };
+        const as = (ex.ashScrubbers || []).find((b) => b.r === cell.row && b.c === cell.col);
+        if (as) return { type: "ashscrubber", obj: as, isSurface: false };
+      }
+    }
+    return null;
+  }
+
+  function isValidEraDrop(drag, px, py) {
+    if (drag.isSurface) {
+      const col = Math.floor((px - layout.gridLeft) / layout.tileW);
+      if (col < 1 || col >= COLS - 1) return { ok: false, col };
+      if (col === drag.obj.col) return { ok: true, col };
+      const ok = typeof eraToolValidAt === "function" ? eraToolValidAt(drag.type, 0, col, true) : state.grid[0][col] === 0;
+      return { ok, col };
+    } else {
+      const r = Math.floor((py - layout.gridTop) / layout.tileH);
+      const c = Math.floor((px - layout.gridLeft) / layout.tileW);
+      if (r < 1 || r >= ROWS || c < 0 || c >= COLS) return { ok: false, r, c };
+      if (r === drag.obj.r && c === drag.obj.c) return { ok: true, r, c };
+      const ok = typeof eraToolValidAt === "function" ? eraToolValidAt(drag.type, r, c, false) : state.grid[r][c] === 1;
+      return { ok, r, c };
+    }
+  }
+
+  window.addEventListener("pointerdown", (e) => {
+    if (!isCanvas(e) || e.button > 0 || !state || !state.running || state.paused || state.view !== "burrow") return;
+    const hit = findEraBuildingAt(e.clientX, e.clientY);
+    if (!hit) return;
+    pending = { ...hit, sx: e.clientX, sy: e.clientY, id: e.pointerId };
+  }, true);
+
+  window.addEventListener("pointermove", (e) => {
+    if (!pending || e.pointerId !== pending.id) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!state.eraBuildingDrag) {
+      if (Math.hypot(e.clientX - pending.sx, e.clientY - pending.sy) < 7) return;
+      state.eraBuildingDrag = { type: pending.type, obj: pending.obj, isSurface: pending.isSurface, px: 0, py: 0 };
+      canvas.style.cursor = "grabbing";
+    }
+    state.eraBuildingDrag.px = e.clientX - rect.left;
+    state.eraBuildingDrag.py = e.clientY - rect.top;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+
+  window.addEventListener("pointerup", (e) => {
+    if (!pending || e.pointerId !== pending.id) return;
+    const drag = state.eraBuildingDrag;
+    pending = null;
+    state.eraBuildingDrag = null;
+    if (typeof canvas !== "undefined" && canvas) canvas.style.cursor = "";
+    if (!drag) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    const res = isValidEraDrop(drag, px, py);
+    const spec = (typeof ERA_TOOL_SPECS !== "undefined" && ERA_TOOL_SPECS[drag.type]) || { icon: "🏗️", name: "Building" };
+
+    if (res.ok) {
+      const moved = drag.isSurface ? res.col !== drag.obj.col : (res.r !== drag.obj.r || res.c !== drag.obj.c);
+      if (moved) {
+        if (drag.isSurface) drag.obj.col = res.col;
+        else { drag.obj.r = res.r; drag.obj.c = res.c; }
+        const tx = drag.isSurface ? layout.gridLeft + (res.col + 0.5) * layout.tileW : layout.gridLeft + (res.c + 0.5) * layout.tileW;
+        const ty = drag.isSurface ? layout.surfaceHeight - 16 : layout.gridTop + (res.r + 0.5) * layout.tileH;
+        if (typeof sfx !== "undefined" && typeof sfx.playBuild === "function") sfx.playBuild();
+        if (typeof spawnParticles === "function") spawnParticles(tx, ty, ["#fde047", "#6ee7b7", "#ffffff"], 12, 0.8);
+        if (typeof addPopup === "function") addPopup(`${spec.icon} ${spec.name} moved!`, tx, ty - 14, "#6ee7b7");
+      }
+    } else if (typeof addPopup === "function") {
+      addPopup(drag.isSurface ? "Drop on open surface grass" : "Drop on a valid empty tunnel", px, py - 10, "#fca5a5");
+    }
+  }, true);
+
+  window.addEventListener("pointercancel", () => {
+    pending = null;
+    if (state) state.eraBuildingDrag = null;
+    if (typeof canvas !== "undefined" && canvas) canvas.style.cursor = "";
+  }, true);
+
+  // Draw live dashed drop-target preview while dragging
+  const prevDraw = window.drawEraExclusives;
+  if (typeof prevDraw === "function") {
+    window.drawEraExclusives = function wrappedEraDragDraw() {
+      const out = prevDraw.apply(this, arguments);
+      if (!state || state.view !== "burrow" || !state.eraBuildingDrag) return out;
+      const d = state.eraBuildingDrag;
+      const res = isValidEraDrop(d, d.px, d.py);
+      const spec = (typeof ERA_TOOL_SPECS !== "undefined" && ERA_TOOL_SPECS[d.type]) || { icon: "🏗️" };
+
+      ctx.save();
+      ctx.strokeStyle = res.ok ? "#6ee7b7" : "#f87171";
+      ctx.fillStyle = res.ok ? "rgba(110, 231, 183, 0.22)" : "rgba(248, 113, 113, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+
+      if (d.isSurface && res.col >= 0 && res.col < COLS) {
+        const gx = layout.gridLeft + res.col * layout.tileW;
+        ctx.strokeRect(gx + 2, layout.surfaceHeight - 32, layout.tileW - 4, 32);
+        ctx.fillRect(gx + 2, layout.surfaceHeight - 32, layout.tileW - 4, 32);
+      } else if (!d.isSurface && res.r >= 1 && res.r < ROWS && res.c >= 0 && res.c < COLS) {
+        const gx = layout.gridLeft + res.c * layout.tileW;
+        const gy = layout.gridTop + res.r * layout.tileH;
+        ctx.strokeRect(gx + 2, gy + 2, layout.tileW - 4, layout.tileH - 4);
+        ctx.fillRect(gx + 2, gy + 2, layout.tileW - 4, layout.tileH - 4);
+      }
+
+      ctx.setLineDash([]);
+      ctx.font = "900 14px Nunito, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(spec.icon, d.px, d.py - 12);
+      ctx.restore();
+      return out;
+    };
+  }
+})();
