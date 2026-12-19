@@ -136,7 +136,7 @@ function updateLarders(dt) {
           state.food -= snackCost;
           room.pulse = 1;
           room.feedFx.push({ t: 0, dur: 0.85 });
-          const fedPups = undergroundPups.slice(0, 3);
+          const fedPups = undergroundPups.slice(0, room.lv >= 2 ? 5 : 3);
           fedPups.forEach(d => {
             if (typeof d.life === "number") d.life = Math.min(100, d.life + (craterActive ? 14 : 9));
           });
@@ -487,6 +487,7 @@ function openLarderMenu(clientX, clientY, room) {
 
   menu.innerHTML = `<div class="rm-title">🍯 Gilded Larder</div>
     <div class="rm-sub">Feeds underground pups and extends stay endurance by <b>${savePct}%</b>${allHolesLv3Craters() ? " (<b>Lv.3 Crater bonus active</b>)" : ""}.${litterSyn} Drag to another dug tile to move it.</div>
+    ${(room.lv || 1) < 2 && typeof formatUpgradeBtnLabel === "function" ? `<button type="button" id="rm-upgrade">${formatUpgradeBtnLabel("larder")}</button>` : '<div class="rm-sub" style="color:#fde047">⭐ Max Level (Lv.2)</div>'}
     <button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove Larder (+${rGold}🪙 +${rDirt}🧱)</button>
     <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
   menu.classList.add("show");
@@ -495,6 +496,9 @@ function openLarderMenu(clientX, clientY, room) {
   menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX - mw / 2)) + "px";
   menu.style.top = Math.max(8, Math.min(window.innerHeight - mh - 8, clientY - mh - 12 < 8 ? clientY + 12 : clientY - mh - 12)) + "px";
 
+  document.getElementById("rm-upgrade")?.addEventListener("click", () => {
+    if (typeof upgradeObjectBuilding === "function") upgradeObjectBuilding(room, "larder", "Gilded Larder", layout.gridLeft + (room.c + 0.5) * layout.tileW, layout.gridTop + (room.r + 0.5) * layout.tileH);
+  });
   document.getElementById("rm-cancel")?.addEventListener("click", closeRoomMenu);
   const rmBtn = document.getElementById("rm-remove");
   let armed = false;

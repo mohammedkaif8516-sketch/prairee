@@ -203,7 +203,7 @@ function updateCondensers(dt) {
     }
 
     if (c.buildAnim < 1) return;
-    c.progress = (c.progress || 0) + dt * rate;
+    c.progress = (c.progress || 0) + dt * rate * (c.lv >= 2 ? 1.15 : 1);
 
     if (c.progress >= 1) {
       c.progress -= 1;
@@ -542,12 +542,16 @@ function openCondenserMenu(clientX, clientY, condenser) {
     : ' Place within 3 cols of a ☀️ Sun-Dial for Equinox Bridge.';
   menu.innerHTML = `<div class="rm-title">🔭 Starlight Condenser (${pct}%)</div>
     <div class="rm-sub">${status}.${eqNote} Condenses +2💎 per night and +3💎 inside a Magical Tree's Purple Dome. Pauses during storms. Drag to move.</div>
+    ${(condenser.lv || 1) < 2 && typeof formatUpgradeBtnLabel === 'function' ? `<button type="button" id="rm-upgrade">${formatUpgradeBtnLabel('condenser')}</button>` : '<div class="rm-sub" style="color:#fde047">⭐ Max Level (Lv.2)</div>'}
     <button type="button" class="rm-cancel" id="rm-remove">🗑️ Dismantle (+${rf}🌾 +${rd}🧱)</button>
     <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
   menu.classList.add('show');
   const mw = menu.offsetWidth, mh = menu.offsetHeight;
   menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX - mw / 2)) + 'px';
   menu.style.top = Math.max(8, Math.min(window.innerHeight - mh - 8, clientY - mh - 12 < 8 ? clientY + 12 : clientY - mh - 12)) + 'px';
+  document.getElementById('rm-upgrade')?.addEventListener('click', () => {
+    if (typeof upgradeObjectBuilding === 'function') upgradeObjectBuilding(condenser, 'condenser', 'Starlight Condenser', layout.gridLeft + condenser.x * layout.tileW, layout.surfaceHeight - 48);
+  });
   document.getElementById('rm-cancel')?.addEventListener('click', closeRoomMenu);
   const rmBtn = document.getElementById('rm-remove');
   let armed = false;

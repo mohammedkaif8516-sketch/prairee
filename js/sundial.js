@@ -107,7 +107,7 @@ function updateSundials(dt) {
     if (s.timer >= SUNDIAL_FOOD_INTERVAL) {
       s.timer -= SUNDIAL_FOOD_INTERVAL;
       s.harvestFlash = 1.0;
-      const gainFood = scaledFood(SUNDIAL_FOOD_GAIN);
+      const gainFood = scaledFood(s.lv >= 2 ? 4 : SUNDIAL_FOOD_GAIN);
       state.food += gainFood;
       if (sfx.playSundialChime) sfx.playSundialChime();
       const sx = layout.gridLeft + s.x * layout.tileW;
@@ -349,12 +349,16 @@ function openSundialMenu(clientX, clientY, sundial) {
     : ' Place within 3 cols of a 🔭 Condenser for Equinox Bridge.';
   menu.innerHTML = `<div class="rm-title">☀️ Sun-Dial Beacon</div>
     <div class="rm-sub">${status}.${eqNote} Drag to move.</div>
+    ${(sundial.lv || 1) < 2 && typeof formatUpgradeBtnLabel === 'function' ? `<button type="button" id="rm-upgrade">${formatUpgradeBtnLabel('sundial')}</button>` : '<div class="rm-sub" style="color:#fde047">⭐ Max Level (Lv.2)</div>'}
     <button type="button" class="rm-cancel" id="rm-remove">🗑️ Dismantle (+${rf}🌾 +${rd}🧱)</button>
     <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
   menu.classList.add('show');
   const mw = menu.offsetWidth, mh = menu.offsetHeight;
   menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX - mw / 2)) + 'px';
   menu.style.top = Math.max(8, Math.min(window.innerHeight - mh - 8, clientY - mh - 12 < 8 ? clientY + 12 : clientY - mh - 12)) + 'px';
+  document.getElementById('rm-upgrade')?.addEventListener('click', () => {
+    if (typeof upgradeObjectBuilding === 'function') upgradeObjectBuilding(sundial, 'sundial', 'Sun-Dial Beacon', layout.gridLeft + sundial.x * layout.tileW, layout.surfaceHeight - 44);
+  });
   document.getElementById('rm-cancel')?.addEventListener('click', closeRoomMenu);
   const rmBtn = document.getElementById('rm-remove');
   let armed = false;

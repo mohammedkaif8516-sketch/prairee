@@ -370,8 +370,9 @@ function update(dt) {
     }
   } else {
     const activeMoss = rooms.mossEff || 0;
-    const drainMult = activeMoss > 0 ? 0.65 : 1;
-    const mossTrickle = activeMoss * 1.5;
+    const lv2Moss = typeof getLv2RoomCount === "function" ? getLv2RoomCount("moss") : 0;
+    const drainMult = lv2Moss > 0 ? 0.55 : activeMoss > 0 ? 0.65 : 1;
+    const mossTrickle = activeMoss * 1.5 + lv2Moss * 0.7;
     const sootDrain = typeof getEraSootO2Drain === "function" ? getEraSootO2Drain() : 0;
     state.oxygen = Math.max(
       0,
@@ -416,7 +417,7 @@ function update(dt) {
   state.airParticles = state.airParticles.filter((p) => p.progress < 1);
 
   // 4. Hygiene (Toilet Coverage Cap + Nursery Waste), Compost & Coterie Growth
-  const toiletCap = rooms.toiletEff * TOILET_PUP_CAP;
+  const toiletCap = rooms.toiletEff * TOILET_PUP_CAP + (typeof getLv2RoomCount === "function" ? getLv2RoomCount("toilet") * 6 : 0);
   const nurseryWaste = rooms.nurseryEff * 0.25;
   if (toiletCap >= state.dogs.length && rooms.toiletEff > 0) {
     state.hygiene = Math.min(
@@ -761,7 +762,7 @@ function update(dt) {
   state.sickRemindCd = Math.max(0, (state.sickRemindCd || 0) - dt);
   let sickTotal = 0;
   let activeBedsUsed = 0;
-  const maxBeds = rooms.hospitalEff * HOSPITAL_BED_CAP;
+  const maxBeds = rooms.hospitalEff * HOSPITAL_BED_CAP + (typeof getLv2RoomCount === "function" ? getLv2RoomCount("hospital") * 2 : 0);
   const hygieneHealMult = state.hygiene < 50 ? 0.5 : 1.0;
   const healCost = typeof getHospitalHealCost === "function" ? getHospitalHealCost() : cc(4);
   const sporeHealMult = typeof getHospitalHealSpeedMult === "function" ? getHospitalHealSpeedMult() : 1.0;
@@ -1878,6 +1879,7 @@ function removeRoomAt(row, col) {
     rd = Math.floor(cost.dirt / 2),
     rdia = Math.floor((cost.diamonds || 0) / 2);
   state.rooms[row][col] = null;
+  if (state.roomLevels && state.roomLevels[row]) state.roomLevels[row][col] = 1;
   state.food += rf;
   state.dirt += rd;
   if (rdia > 0) state.diamonds = (state.diamonds || 0) + rdia;
@@ -1980,6 +1982,11 @@ function openRoomMenu(clientX, clientY, cell) {
       html += '<div class="rm-sub">No sick pups right now.</div>';
     html += `<div id="rm-progress" style="max-height:130px;overflow-y:auto;margin-bottom:4px;padding-right:2px">${healProgressHtml()}</div>`;
   }
+  if (typeof isRoomLv2 === "function" && !isRoomLv2(cell.row, cell.col) && typeof formatUpgradeBtnLabel === "function") {
+    html += `<button type="button" id="rm-upgrade" style="margin-bottom:6px">${formatUpgradeBtnLabel(room)}</button>`;
+  } else if (typeof isRoomLv2 === "function" && isRoomLv2(cell.row, cell.col)) {
+    html += '<div class="rm-sub" style="color:#fde047">⭐ Upgraded to Lv.2</div>';
+  }
   html += `<button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove room (+${rf}🌾 +${rd}🧱)</button>`;
   html +=
     '<button type="button" class="rm-cancel" id="rm-cancel">Close</button>';
@@ -2005,6 +2012,9 @@ function openRoomMenu(clientX, clientY, cell) {
       2500,
     );
     openRoomMenu(clientX, clientY, cell);
+  });
+  document.getElementById("rm-upgrade")?.addEventListener("click", () => {
+    if (typeof upgradeRoomAt === "function") upgradeRoomAt(cell.row, cell.col);
   });
   document
     .getElementById("rm-cancel")

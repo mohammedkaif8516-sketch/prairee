@@ -141,7 +141,8 @@
     const MAX_COTERIE = 80;
     function getMaxCoterieCapacity() {
       const { nursery } = getRoomCounts(true);
-      return Math.min(MAX_COTERIE, BASE_CAPACITY + nursery * NURSERY_CAPACITY);
+      const lv2Bonus = typeof getLv2RoomCount === 'function' ? getLv2RoomCount('nursery') * 3 : 0;
+      return Math.min(MAX_COTERIE, BASE_CAPACITY + nursery * NURSERY_CAPACITY + lv2Bonus);
     }
 
     function syncEntrances() {
@@ -595,7 +596,7 @@ function sanctuaryFactor() {
         t.cd = Math.max(0, (t.cd === undefined ? TREE_INTERVAL : t.cd) - dt);
         if (t.cd > 0) return;
         const tx = layout.gridLeft + t.x * layout.tileW;
-        const range = layout.tileW * TREE_RANGE_COLS;
+        const range = layout.tileW * (t.lv >= 2 ? TREE_RANGE_COLS + 1 : TREE_RANGE_COLS);
         const cands = state.predators
           .filter(p => !p.scared && !p.zapped && Math.abs(p.x - tx) <= range)
           .sort((a, b) => Math.abs(a.x - tx) - Math.abs(b.x - tx));
@@ -603,7 +604,7 @@ function sanctuaryFactor() {
         cands[0].zapped = true;
         fireTreeBolt(t, cands[0]);
         t.magicPower = Math.max(0, t.magicPower - 6);
-        t.cd = TREE_INTERVAL;
+        t.cd = t.lv >= 2 ? 10 : TREE_INTERVAL;
       });
     }
 
@@ -830,6 +831,7 @@ function sanctuaryFactor() {
       const mp = Math.round(tree.magicPower === undefined ? 100 : tree.magicPower);
       menu.innerHTML = `<div class="rm-title">🌳 Magical Tree (Magic: ${mp}%)</div>
         <div class="rm-sub">Zaps one predator every ${TREE_INTERVAL}s within about ${TREE_RANGE_COLS} columns, speeds nearby grass 2×, and recharges from the purple sky. ${mp <= 0 ? 'Dormant—needs purple sky!' : cd > 0 ? `Shot cooldown: ${Math.ceil(cd)}s.` : 'Ready.'} Keep 2+ cols from holes &amp; 4+ cols apart.</div>
+        ${(tree.lv || 1) < 2 && typeof formatUpgradeBtnLabel === 'function' ? `<button type="button" id="rm-upgrade">${formatUpgradeBtnLabel('tree')}</button>` : '<div class="rm-sub" style="color:#fde047">⭐ Max Level (Lv.2)</div>'}
         <button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove tree (+${rf}🌾 +${rd}🧱)</button>
         <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
       menu.classList.add('show');
@@ -837,6 +839,9 @@ function sanctuaryFactor() {
       menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX - mw / 2)) + 'px';
       menu.style.top = Math.max(8, Math.min(window.innerHeight - mh - 8, clientY - mh - 12 < 8 ? clientY + 12 : clientY - mh - 12)) + 'px';
       document.getElementById('rm-cancel')?.addEventListener('click', closeRoomMenu);
+      document.getElementById('rm-upgrade')?.addEventListener('click', () => {
+        if (typeof upgradeObjectBuilding === 'function') upgradeObjectBuilding(tree, 'tree', 'Magical Tree', layout.gridLeft + tree.x * layout.tileW, layout.surfaceHeight - 48);
+      });
       const rmBtn = document.getElementById('rm-remove');
       let armed = false;
       rmBtn?.addEventListener('click', () => {
@@ -1005,8 +1010,8 @@ function sanctuaryFactor() {
         if (!cands.length) return;
 
         triggerSpireAutoAlarm(s, cands[0]);
-        s.energy = Math.max(0, s.energy - 8);
-        s.cd = SPIRE_INTERVAL;
+        s.energy = Math.max(0, s.energy - (s.lv >= 2 ? 6 : 8));
+        s.cd = s.lv >= 2 ? 8 : SPIRE_INTERVAL;
       });
     }
 
@@ -1358,6 +1363,7 @@ function sanctuaryFactor() {
       const rCols = getSpireRadarRangeCols(spire);
       menu.innerHTML = `<div class="rm-title">🗼 Stone Lookout Spire (Energy: ${en}%)</div>
         <div class="rm-sub">Auto-alarms predators within ${rCols} cols. Recharges during purple sky <b>only inside a tree dome</b> (${inRange ? '✅ in dome' : '⚠️ outside dome'}). ${en <= 0 ? 'Out of energy!' : cd > 0 ? `Cooldown: ${Math.ceil(cd)}s.` : 'Armed.'}</div>
+        ${(spire.lv || 1) < 2 && typeof formatUpgradeBtnLabel === 'function' ? `<button type="button" id="rm-upgrade">${formatUpgradeBtnLabel('spire')}</button>` : '<div class="rm-sub" style="color:#fde047">⭐ Max Level (Lv.2)</div>'}
         <button type="button" class="rm-cancel" id="rm-remove">🗑️ Dismantle spire (+${rf}🌾 +${rd}🧱)</button>
         <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
       menu.classList.add('show');
