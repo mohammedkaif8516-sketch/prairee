@@ -480,7 +480,10 @@
     const matches = [];
     const all = document.querySelectorAll("div, section, aside");
     for (const el of all) {
-      if (el.offsetParent === null) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden") continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 120 || rect.height < 80) continue;
       const t = el.textContent || "";
       if (!t.includes("SKY FORECAST") || t.length > 1400) continue;
       matches.push(el);
