@@ -827,15 +827,53 @@ function drawAnimatedTutorialOverlay(W, H) {
       drawAnimatedBeacon(layout.gridLeft + (col + 0.5) * layout.tileW, layout.surfaceHeight - 16, layout.tileW + 4, 34, lblMap[id], "#fde047");
     }
   } else if (id === "talisman") {
-    const cands = [];
-    for (let r = 1; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        if (isTileCompletelyFree(r, c)) cands.push({ r, c });
+    let pick = null;
+    let label = "PLACE 📕 TALISMAN";
+
+    // 1. Prefer a free tunnel tile directly on the Ghost Pup path leading into a Nursery
+    const nurseries = typeof getNurseryTargets === "function" ? getNurseryTargets() : [];
+    const entrances = (state.entrances || []).filter((e) => !e.plugged);
+    const entryPool = entrances.length ? entrances : (state.entrances || []);
+
+    if (nurseries.length && entryPool.length && typeof findTunnelPathToNursery === "function") {
+      for (const n of nurseries) {
+        const sortedEnts = [...entryPool].sort((a, b) => Math.abs(a.col - n.c) - Math.abs(b.col - n.c));
+        for (const ent of sortedEnts) {
+          const path = findTunnelPathToNursery(ent.col, n.r, n.c);
+          if (!path || path.length < 2) continue;
+          // Walk backward from the tile right before the Nursery to find the closest free choke-point
+          for (let i = path.length - 2; i >= 1; i--) {
+            if (isTileCompletelyFree(path[i].r, path[i].c)) {
+              pick = path[i];
+              label = "PLACE 📕 TALISMAN (NURSERY PATH)";
+              break;
+            }
+          }
+          if (pick) break;
+        }
+        if (pick) break;
       }
     }
-    const pick = pickNearestToAnchor(cands, id);
+
+    // 2. Fallback: free tunnel tile closest to a Nursery (or standard anchor)
+    if (!pick) {
+      const cands = [];
+      for (let r = 1; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (isTileCompletelyFree(r, c)) cands.push({ r, c });
+        }
+      }
+      if (nurseries.length && cands.length) {
+        const n = nurseries[0];
+        cands.sort((a, b) => Math.hypot(a.r - (n.r - 1), a.c - n.c) - Math.hypot(b.r - (n.r - 1), b.c - n.c));
+        pick = cands[0];
+      } else {
+        pick = pickNearestToAnchor(cands, id);
+      }
+    }
+
     if (pick) {
-      drawAnimatedBeacon(layout.gridLeft + (pick.c + 0.5) * layout.tileW, layout.gridTop + (pick.r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 📕 TALISMAN", "#fde047");
+      drawAnimatedBeacon(layout.gridLeft + (pick.c + 0.5) * layout.tileW, layout.gridTop + (pick.r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, label, "#fde047");
     }
   }
 }
