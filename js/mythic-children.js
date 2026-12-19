@@ -579,3 +579,112 @@
   window.tryDeflectPredatorWithChildShield = tryDeflectPredatorWithChildShield;
   window.drawMythicChildren = drawMythicChildren;
 })();
+// ============================================================================
+// PER-BIRD RIGHT-CLICK MENU: SHOW CHILD UPGRADE DIRECTLY ON EACH BIRD
+// ============================================================================
+(function installPerBirdChildUpgradeMenu() {
+  const BIRD_MAP = [
+    { rx: /alicanto/i,           key: "silver",  parent: "Alicanto",    child: "Glint", icon: "🥈", perk: "Shields surface pups vs Coyotes" },
+    { rx: /caladrius/i,          key: "gold",    parent: "Caladrius",   child: "Sola",  icon: "🥇", perk: "Shields surface pups vs Hawks" },
+    { rx: /huma/i,               key: "diamond", parent: "Huma",        child: "Zeph",  icon: "💎", perk: "Shields surface pups vs Humans" },
+    { rx: /zhar|ptitsa|firebird/i, key: "mythic", parent: "Zhar-ptitsa", child: "Ember", icon: "🔥", perk: "Shields surface pups vs Any Predator" },
+  ];
+
+  function getChildCost() {
+    if (typeof CHILD_UPGRADE_COST !== "undefined" && CHILD_UPGRADE_COST) return CHILD_UPGRADE_COST;
+    return { food: 50, dirt: 20, gold: 180, diamonds: 8 };
+  }
+
+  function hasChildUnlocked(birdKey) {
+    if (!state || !state.roost) return false;
+    if (state.roost.children && state.roost.children[birdKey]) return true;
+    const birds = state.roost.birds || [];
+    const b = birds.find((x) => x && (x.tier === birdKey || x.type === birdKey || x.key === birdKey));
+    return !!(b && (b.hasChild || b.childUnlocked || b.child));
+  }
+
+  function unlockChildForBird(info) {
+    const cost = getChildCost();
+    if (
+      (state.food || 0) < cost.food ||
+      (state.dirt || 0) < cost.dirt ||
+      (state.gold || 0) < cost.gold ||
+      (state.diamonds || 0) < cost.diamonds
+    ) {
+      if (typeof toast === "function") {
+        toast(`Need ${cost.food}🌾 · ${cost.dirt}🧱 · ${cost.gold}🪙 · ${cost.diamonds}💎 to hatch ${info.child}.`, 3000);
+      }
+      return;
+    }
+
+    // Use existing upgrade helper if exposed, otherwise update state directly
+    if (typeof window.upgradeMythicChild === "function") {
+      window.upgradeMythicChild(info.key);
+    } else if (typeof window.hatchMythicChild === "function") {
+      window.hatchMythicChild(info.key);
+    } else {
+      state.food -= cost.food;
+      state.dirt -= cost.dirt;
+      state.gold -= cost.gold;
+      state.diamonds -= cost.diamonds;
+      state.roost = state.roost || {};
+      state.roost.children = state.roost.children || {};
+      state.roost.children[info.key] = {
+        key: info.key,
+        name: info.child,
+        parent: info.parent,
+        active: true,
+        shieldCd: 0,
+      };
+      const birds = state.roost.birds || [];
+      const b = birds.find((x) => x && (x.tier === info.key || x.type === info.key || x.key === info.key));
+      if (b) b.hasChild = true;
+    }
+
+    if (typeof closeRoomMenu === "function") closeRoomMenu();
+    if (typeof sfx !== "undefined" && typeof sfx.playMilestone === "function") sfx.playMilestone();
+    if (typeof addPopup === "function") {
+      addPopup(`🐣 ${info.child} hatched! (${info.perk})`, layout.width * 0.5, layout.surfaceHeight - 40, "#fde047");
+    }
+    if (typeof updateHUD === "function") updateHUD();
+  }
+
+  function injectBirdChildButton() {
+    const menu = document.getElementById("room-menu");
+    if (!menu || !menu.classList.contains("show")) return;
+    if (menu.querySelector("#rm-bird-child-upgrade, #rm-bird-child-badge")) return;
+
+    const titleEl = menu.querySelector(".rm-title");
+    if (!titleEl) return;
+    const titleTxt = titleEl.textContent || "";
+    const info = BIRD_MAP.find((m) => m.rx.test(titleTxt));
+    if (!info) return;
+
+    const rmRemove = menu.querySelector("#rm-remove") || menu.querySelector(".rm-cancel");
+
+    if (hasChildUnlocked(info.key)) {
+      const badge = document.createElement("div");
+      badge.id = "rm-bird-child-badge";
+      badge.className = "rm-sub";
+      badge.style.color = "#fde047";
+      badge.textContent = `🐣 Child Active: ${info.icon} ${info.child} (${info.perk})`;
+      if (rmRemove) rmRemove.insertAdjacentElement("beforebegin", badge);
+      else menu.appendChild(badge);
+      return;
+    }
+
+    const c = getChildCost();
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "rm-bird-child-upgrade";
+    btn.style.marginBottom = "6px";
+    btn.innerHTML = `🐣 Hatch ${info.icon} ${info.child} (${c.food}🌾 · ${c.dirt}🧱 · ${c.gold}🪙 · ${c.diamonds}💎)<span style="pointer-events:none;display:block;font-size:11px;font-weight:700;color:#fde68a;margin-top:3px;">✨ ${info.perk}</span>`;
+    btn.addEventListener("click", () => unlockChildForBird(info));
+
+    if (rmRemove) rmRemove.insertAdjacentElement("beforebegin", btn);
+    else menu.appendChild(btn);
+  }
+
+  window.addEventListener("contextmenu", () => setTimeout(injectBirdChildButton, 35));
+  window.addEventListener("pointerdown", () => setTimeout(injectBirdChildButton, 540));
+})();
