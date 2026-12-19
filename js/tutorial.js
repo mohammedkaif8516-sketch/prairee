@@ -98,13 +98,22 @@ const ERA_TUTORIALS = {
       view: "burrow",
     },
     {
-      id: "era2_warmth_info",
-      title: "Era 2 · Gilded Larder, Coterie Hearth & Phoenix",
-      desc: "Build the 🍯 Gilded Larder (L) to feed sheltered pups and the 🔥 Coterie Hearth (H) to keep 75% of pups cozy underground with open holes. Watch the sky for Golden Phoenixes (+12🪙)!",
-      tool: "dig",
+      id: "era2_larder",
+      title: "Era 2 · Place a Gilded Larder Underground",
+      desc: "Select 🍯 Larder [L] and place it in an empty dug underground tunnel. It feeds sheltered pups during long storms and extends safe underground stay time!",
+      tool: "larder",
       view: "burrow",
-      highlightSelector: "#btn-larder, #btn-hearth",
-      info: true,
+      highlightSelector: "#btn-larder",
+      ensureResources: { gold: 12, dirt: 10 },
+    },
+    {
+      id: "era2_hearth",
+      title: "Era 2 · Place a Coterie Hearth Underground",
+      desc: "Select 🔥 Hearth [H] and place it in an empty dug tunnel. Stoke it to keep 75% of pups cozy underground even while surface holes stay open! (Also watch the sky for Golden Phoenixes +12🪙.)",
+      tool: "hearth",
+      view: "burrow",
+      highlightSelector: "#btn-hearth",
+      ensureResources: { food: 30, dirt: 10 },
     },
   ],
   3: [
@@ -118,13 +127,40 @@ const ERA_TUTORIALS = {
       ensureResources: { food: 45, dirt: 16 },
     },
     {
-      id: "era3_celestial_info",
-      title: "Era 3 · Magical Trees, Equinox Bridge & Moss",
-      desc: "Pair ☀️ Sun-Dial (X) + 🔭 Starlight Condenser (Y) within 3 cols for the Equinox Bridge, plant 🌿 Moss Chambers (Z) for backup O₂, and channel Purple Domes with 🌳 Magical Trees.",
-      tool: "dig",
+      id: "era3_moss",
+      title: "Era 3 · Plant a Moss Chamber Underground",
+      desc: "Select 🌿 Moss [Z] and place it in an empty dug tunnel (rows 1–3). It trickles backup O₂ and slows stale air drain—pair it next to a Hospital for faster healing!",
+      tool: "moss",
       view: "burrow",
-      highlightSelector: "#btn-sundial, #btn-condenser",
-      info: true,
+      highlightSelector: "#btn-moss",
+      ensureResources: { food: 24, dirt: 10 },
+    },
+    {
+      id: "era3_tree",
+      title: "Era 3 · Plant a Magical Tree on the Surface",
+      desc: "Select 🌳 Tree and plant it on open surface grass. It charges during Purple Domes, boosts nearby grass growth, and zaps incoming predators!",
+      tool: "tree",
+      view: "burrow",
+      highlightSelector: '[data-tool="tree"]',
+      ensureResources: { food: 35, dirt: 12 },
+    },
+    {
+      id: "era3_sundial",
+      title: "Era 3 · Place a Sun-Dial Beacon on the Surface",
+      desc: "Select ☀️ Sun-Dial [X] and place it on open surface grass. It generates 🌾 Food by day and shields nearby pups under its storm umbrella!",
+      tool: "sundial",
+      view: "burrow",
+      highlightSelector: "#btn-sundial",
+      ensureResources: { food: 45, dirt: 15 },
+    },
+    {
+      id: "era3_condenser",
+      title: "Era 3 · Place a Starlight Condenser (Equinox Bridge)",
+      desc: "Select 🔭 Condenser [Y] and place it within 3 cols of your ☀️ Sun-Dial! It condenses 💎 Diamonds at Night & in Purple Domes, and links the Equinox Bridge at Dawn & Sunset.",
+      tool: "condenser",
+      view: "burrow",
+      highlightSelector: "#btn-condenser",
+      ensureResources: { food: 55, dirt: 18 },
     },
     {
       id: "era3_skypill_info",
@@ -156,13 +192,22 @@ const ERA_TUTORIALS = {
       ensureResources: { food: 26, dirt: 10 },
     },
     {
-      id: "era4_eclipse_info",
-      title: "Era 4 · Prism-Shard Piercer, Spire & Wintertide",
-      desc: "Build the 💎 Prism-Shard Piercer (I) on the 3m bottom row to pierce the Dark Witch, erect the 🗼 Lookout Spire (R), and shovel snowdrifts during Wintertide Skies.",
-      tool: "dig",
+      id: "era4_prism",
+      title: "Era 4 · Build a Prism-Shard Piercer (3m Bottom Row)",
+      desc: "Select 💎 Prism [I] and place it in a dug tunnel on the 3m bottom row. It fires crystal lances upward to pierce the Dark Witch and shoo Barn Owls!",
+      tool: "prism",
       view: "burrow",
-      highlightSelector: "#btn-prism, #btn-spire",
-      info: true,
+      highlightSelector: "#btn-prism",
+      ensureResources: { food: 50, dirt: 18, diamonds: 4 },
+    },
+    {
+      id: "era4_spire",
+      title: "Era 4 · Erect a Stone Lookout Spire on the Surface",
+      desc: "Select 🗼 Spire [R] and place it on open surface grass. It auto-sounds predator alarms and fires sentinel arrows! (Also shovel snowdrifts during Wintertide Skies.)",
+      tool: "spire",
+      view: "burrow",
+      highlightSelector: "#btn-spire",
+      ensureResources: { food: 75, dirt: 20 },
     },
   ],
   5: [
@@ -176,13 +221,22 @@ const ERA_TUTORIALS = {
       ensureResources: { food: 50, dirt: 20 },
     },
     {
-      id: "era5_roost_info",
-      title: "Era 5 · Mythic Roost Tree & Egg Incubators",
-      desc: "Plant the 🌳 Roost Tree (80💎) and hatch up to 4 Mythical Birds in underground 🪺 Incubators. Each perched bird grants a permanent Passive Aura, and all 4 unlock Crown of the Roost (+1💎/60s) & 4-Bird Fusion!",
-      tool: "dig",
+      id: "era5_roost_tree",
+      title: "Era 5 · Plant the Mythic Roost Tree",
+      desc: "Select 🌳 Roost Tree and plant it on open surface grass (80💎). Perched Mythical Birds grant permanent Passive Auras, Crown of the Roost (+1💎/60s), and 4-Bird Fusion!",
+      tool: "roostTree",
       view: "burrow",
-      highlightSelector: "#btn-roost-tree, #btn-incubator",
-      info: true,
+      highlightSelector: "#btn-roost-tree",
+      ensureResources: { diamonds: 80 },
+    },
+    {
+      id: "era5_incubator",
+      title: "Era 5 · Place a Mythic Egg Incubator Underground",
+      desc: "Select 🪺 Incubator and place it in an empty dug underground tunnel to hatch Mythical Birds that perch in your Roost Tree and defend the colony!",
+      tool: "incubator",
+      view: "burrow",
+      highlightSelector: "#btn-incubator",
+      ensureResources: { food: 40, dirt: 15 },
     },
   ],
 };
@@ -383,8 +437,28 @@ function checkTutorialProgress() {
     advanceTutorialStep("✅ Ash-Scrubber filtering Cinder-Soot!");
   } else if (id === "talisman" && state.talismans && state.talismans.some((row) => row.some(Boolean))) {
     advanceTutorialStep("✅ Talisman Book ward placed!");
+  } else if (id === "era2_larder" && (state.larders || []).length >= 1) {
+    advanceTutorialStep("✅ Gilded Larder built!");
+  } else if (id === "era2_hearth" && !!state.hearth) {
+    advanceTutorialStep("✅ Coterie Hearth lit!");
+  } else if (id === "era3_moss" && getRoomCounts(true).moss >= 1) {
+    advanceTutorialStep("✅ Moss Chamber planted!");
+  } else if (id === "era3_tree" && (state.trees || []).length >= 1) {
+    advanceTutorialStep("✅ Magical Tree planted!");
+  } else if (id === "era3_sundial" && (state.sundials || []).length >= 1) {
+    advanceTutorialStep("✅ Sun-Dial Beacon placed!");
+  } else if (id === "era3_condenser" && (state.condensers || []).length >= 1) {
+    advanceTutorialStep("✅ Starlight Condenser linked!");
+  } else if (id === "era4_prism" && (state.prisms || []).length >= 1) {
+    advanceTutorialStep("✅ Prism-Shard Piercer armed!");
+  } else if (id === "era4_spire" && (state.spires || []).length >= 1) {
+    advanceTutorialStep("✅ Lookout Spire erected!");
   } else if (id === "era5_windanchor" && built.windanchor) {
     advanceTutorialStep("✅ Wind-Anchor calming Updrafts!");
+  } else if (id === "era5_roost_tree" && !!(state.roost && state.roost.tree)) {
+    advanceTutorialStep("✅ Mythic Roost Tree planted!");
+  } else if (id === "era5_incubator" && ((state.roost && state.roost.incubators) || []).length >= 1) {
+    advanceTutorialStep("✅ Egg Incubator placed!");
   }
 }
 
@@ -572,6 +646,40 @@ function drawAnimatedTutorialOverlay(W, H) {
         }
       }
     }
+  } else if (id === "era2_larder" || id === "era2_hearth" || id === "era3_moss" || id === "era5_incubator") {
+    const lblMap = { era2_larder: "PLACE 🍯 LARDER", era2_hearth: "PLACE 🔥 HEARTH", era3_moss: "PLACE 🌿 MOSS", era5_incubator: "PLACE 🪺 INCUBATOR" };
+    const maxR = id === "era3_moss" ? Math.min(4, ROWS) : ROWS;
+    for (let r = 1; r < maxR; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (state.grid[r][c] === 1 && !state.rooms[r][c] && !(typeof isDugTileOccupied === "function" && isDugTileOccupied(r, c))) {
+          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, lblMap[id], "#6ee7b7");
+          return;
+        }
+      }
+    }
+  } else if (id === "era4_prism") {
+    const br = ROWS - 1;
+    for (let c = 0; c < COLS; c++) {
+      if (state.grid[br][c] === 1 && !state.rooms[br][c]) {
+        drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (br + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 💎 PRISM (3m)", "#fde047");
+        return;
+      }
+    }
+  } else if (id === "era3_tree" || id === "era3_sundial" || id === "era3_condenser" || id === "era4_spire" || id === "era5_roost_tree") {
+    const lblMap = { era3_tree: "PLANT 🌳 TREE", era3_sundial: "PLACE ☀️ SUN-DIAL", era3_condenser: "PLACE 🔭 CONDENSER", era4_spire: "PLACE 🗼 SPIRE", era5_roost_tree: "PLANT 🌳 ROOST TREE" };
+    let col = 9;
+    if (id === "era3_condenser" && state.sundials && state.sundials.length > 0) {
+      const sdCol = Math.round(state.sundials[0].x);
+      for (const off of [2, -2, 3, -3, 1, -1]) {
+        const cc = sdCol + off;
+        if (cc >= 1 && cc < COLS - 1 && state.grid[0][cc] === 0 && !state.entrances.some((e) => e.col === cc)) { col = cc; break; }
+      }
+    } else {
+      for (let c = 2; c < COLS - 2; c++) {
+        if (state.grid[0][c] === 0 && !state.entrances.some((e) => e.col === c)) { col = c; break; }
+      }
+    }
+    drawAnimatedBeacon(layout.gridLeft + (col + 0.5) * layout.tileW, layout.surfaceHeight - 16, layout.tileW + 4, 34, lblMap[id], "#fde047");
   } else if (id === "talisman") {
     for (let r = 1; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
