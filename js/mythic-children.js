@@ -942,3 +942,250 @@
     window.addEventListener("load", installHook);
   }
 })();
+
+// ============================================================================
+// CHILD SHIELD ENGINE: PROTECT UP TO 5 SURFACE PUPS + COLORED SHIELD DOMES
+// ============================================================================
+(function installChildShieldEngine() {
+  const MAX_PUPS_PER_CHILD = 5;
+
+  const SHIELD_META = {
+    silver:  { name: "Glint", target: "coyote", stroke: "#e2e8f0", fill: "rgba(226, 232, 240, 0.22)", glow: "#cbd5e1" },
+    gold:    { name: "Sola",  target: "hawk",   stroke: "#fde047", fill: "rgba(253, 224, 71, 0.22)",  glow: "#f59e0b" },
+    diamond: { name: "Zeph",  target: "human",  stroke: "#22d3ee", fill: "rgba(34, 211, 238, 0.22)",  glow: "#06b6d4" },
+    mythic:  { name: "Ember", target: "any",    stroke: "#f97316", fill: "rgba(249, 115, 22, 0.24)",  glow: "#fbbf24" },
+  };
+
+  const shieldFlashFx = []; // { x, y, color, t, dur }
+  let lastFrameMs = performance.now();
+
+  function isChildUnlocked(key) {
+    if (!state || !state.roost) return false;
+    if (state.roost.children && state.roost.children[key]) return true;
+    const birds = state.roost.birds || [];
+    const b = birds.find((x) => x && (x.tier === key || x.type === key || x.key === key));
+    return !!(b && (b.hasChild || b.childUnlocked || b.child));
+  }
+
+  function hasPoweredDefense() {
+    const treeOk = (state.trees || []).some(
+      (t) => t && !t.witchLocked && !t.owlLocked && (t.magicPower === undefined || t.magicPower >= 5)
+    );
+    const spireOk = (state.spires || []).some(
+      (s) => s && !s.witchLocked && !s.owlLocked && (s.energy === undefined || s.energy >= 8)
+    );
+    return treeOk || spireOk;
+  }
+
+  function isSurfacePup(p) {
+    if (!p || p.dead) return false;
+    if (p.sheltered || p.underground || p.inBurrow || p.hiding) return false;
+    if (typeof p.state === "string" && /shelter|burrow|dig|inside|hide|sleep|hosp/i.test(p.state)) return false;
+    if (typeof p.y === "number" && typeof layout !== "undefined" && p.y > layout.surfaceHeight + 8) return false;
+    return typeof p.x === "number";
+  }
+
+  function getActivePredators() {
+    const list = [];
+    const pools = [state.predators, state.threats, state.enemies];
+    for (const pool of pools) {
+      if (!Array.isArray(pool)) continue;
+      for (const pr of pool) {
+        if (!pr || pr.dead || pr.fleeing || pr.retreating || pr.scared) continue;
+        list.push(pr);
+      }
+    }
+    return list;
+  }
+
+  function matchesPredator(targetType, pred) {
+    if (targetType === "any") return true;
+    const kind = String(pred.type || pred.kind || pred.name || "").toLowerCase();
+    return kind.includes(targetType);
+  }
+
+  function updateChildShields(dt) {
+    if (typeof state === "undefined" || !state || state.view !== "burrow") return;
+
+    // Advance block flash rings
+    for (let i = shieldFlashFx.length - 1; i >= 0; i--) {
+      shieldFlashFx[i].t += dt;
+      if (shieldFlashFx[i].t >= shieldFlashFx[i].dur) shieldFlashFx.splice(i, 1);
+    }
+
+    const pups = state.pups || [];
+    // Clear previous frame's shield tags
+    for (const p of pups) {
+      if (p) p._childShields = null;
+    }
+
+    if (!hasPoweredDefense()) return;
+
+    const unlockedKeys = ["silver", "gold", "diamond", "mythic"].filter(isChildUnlocked);
+    if (!unlockedKeys.length) return;
+
+    const surfacePups = pups.filter(isSurfacePup);
+    if (!surfacePups.length) return;
+
+    const preds = getActivePredators();
+
+    // Assign up to 5 surface pups per unlocked Child (closest to matching predator first)
+    for (const key of unlockedKeys) {
+      const meta = SHIELD_META[key];
+      const matchingPreds = preds.filter((pr) => matchesPredator(meta.target, pr));
+
+      const ranked = surfacePups.slice().sort((a, b) => {
+        if (matchingPreds.length) {
+          const da = Math.min(...matchingPreds.map((pr) => Math.abs((pr.x ?? 0) - a.x)));
+          const db = Math.min(...matchingPreds.map((pr) => Math.abs((pr.x ?? 0) - b.x)));
+          return da - db;
+        }
+        // Prefer pups not yet shielded so multiple Children cover more pups
+        const sa = a._childShields ? a._childShields.length : 0;
+        const sb = b._childShields ? b._childShields.length : 0;
+        return sa - sb;
+      });
+
+      const chosen = ranked.slice(0, MAX_PUPS_PER_CHILD);
+      for (const p of chosen) {
+        if (!p._childShields) p._childShields = [];
+        p._childShields.push(key);
+        // Keep pup safe from predator bite if the game checks invulnerability flags
+        p.childShielded = true;
+      }
+    }
+
+    // Intercept any predator closing in on a shielded pup
+    if (!state.paused && preds.length) {
+      for (const pr of preds) {
+        if (pr._shieldDeflectCd > 0) {
+          pr._shieldDeflectCd -= dt;
+          continue;
+        }
+        const prX = typeof pr.x === "number" ? pr.x : null;
+        if (prX === null) continue;
+
+        for (const p of surfacePups) {
+          if (!p._childShields || !p._childShields.length) continue;
+          const dist = Math.abs(prX - p.x);
+          // Trigger deflection before predator reaches bite distance (~1.35 cols)
+          if (dist > 1.35) continue;
+
+          const blockingKey = p._childShields.find((k) => matchesPredator(SHIELD_META[k].target, pr));
+          if (!blockingKey) continue;
+
+          const meta = SHIELD_META[blockingKey];
+          // Repel / deflect predator safely away from the pup
+          pr.fleeing = true;
+          pr.retreating = true;
+          pr.scared = true;
+          if (typeof pr.dir === "number") pr.dir = prX >= p.x ? 1 : -1;
+          pr._shieldDeflectCd = 2.0;
+
+          const px = typeof layout !== "undefined" ? layout.gridLeft + p.x * layout.tileW : 400;
+          const py = typeof layout !== "undefined" ? layout.surfaceHeight - 10 : 180;
+          shieldFlashFx.push({ x: px, y: py, color: meta.stroke, t: 0, dur: 0.65 });
+
+          if (typeof spawnParticles === "function") {
+            spawnParticles(px, py, [meta.stroke, meta.glow, "#ffffff"], 12, 0.9);
+          }
+          if (typeof addPopup === "function") {
+            addPopup(`🛡️ ${meta.name} shielded pup!`, px, py - 18, meta.stroke);
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  function drawPupShieldDomes() {
+    if (typeof state === "undefined" || !state || state.view !== "burrow" || typeof ctx === "undefined" || typeof layout === "undefined") return;
+    const now = performance.now() / 1000;
+    const pups = state.pups || [];
+    const preds = getActivePredators();
+
+    ctx.save();
+    for (let i = 0; i < pups.length; i++) {
+      const p = pups[i];
+      if (!p || !p._childShields || !p._childShields.length) continue;
+
+      // Pick the shield color matching the nearest active predator, or the first assigned Child
+      let activeKey = p._childShields[0];
+      if (preds.length && p._childShields.length > 1) {
+        const hitKey = p._childShields.find((k) => preds.some((pr) => matchesPredator(SHIELD_META[k].target, pr)));
+        if (hitKey) activeKey = hitKey;
+      }
+
+      const meta = SHIELD_META[activeKey];
+      const px = layout.gridLeft + p.x * layout.tileW;
+      const py = layout.surfaceHeight - 9;
+      const pulse = 0.86 + 0.14 * Math.sin(now * 4.2 + i * 0.9);
+      const r = layout.width < 640 ? 10.5 : 13;
+
+      // Translucent colored dome fill
+      const grad = ctx.createRadialGradient(px - 2, py - 4, 2, px, py, r);
+      grad.addColorStop(0, "rgba(255, 255, 255, 0.25)");
+      grad.addColorStop(0.65, meta.fill);
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(px, py, r, Math.PI, 0, false);
+      ctx.lineTo(px + r, py + 4);
+      ctx.lineTo(px - r, py + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp glowing colored rim
+      ctx.globalAlpha = 0.85 * pulse;
+      ctx.strokeStyle = meta.stroke;
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.arc(px, py, r, Math.PI * 1.04, -Math.PI * 0.04, false);
+      ctx.stroke();
+
+      // Tiny orbiting sparkle along the dome rim
+      const ang = Math.PI + ((now * 1.8 + i * 0.7) % 1) * Math.PI;
+      const sx = px + Math.cos(ang) * r;
+      const sy = py + Math.sin(ang) * r;
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw deflection flash rings
+    for (const fx of shieldFlashFx) {
+      const p = Math.min(1, fx.t / fx.dur);
+      ctx.globalAlpha = (1 - p) * 0.9;
+      ctx.strokeStyle = fx.color;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, 12 + p * 26, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function installHook() {
+    const targetFn =
+      (typeof window.render === "function" && "render") ||
+      (typeof window.draw === "function" && "draw");
+    if (!targetFn) return false;
+    const orig = window[targetFn];
+    window[targetFn] = function wrappedWithChildShields() {
+      const now = performance.now();
+      const dt = Math.min(0.1, Math.max(0, (now - lastFrameMs) / 1000));
+      lastFrameMs = now;
+      updateChildShields(dt);
+      const res = orig.apply(this, arguments);
+      drawPupShieldDomes();
+      return res;
+    };
+    return true;
+  }
+
+  if (!installHook()) {
+    window.addEventListener("load", installHook);
+  }
+})();
