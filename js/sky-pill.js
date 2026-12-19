@@ -454,3 +454,67 @@
   window.addEventListener("DOMContentLoaded", syncSkyPill);
   setInterval(syncSkyPill, 250);
 })();
+// ============================================================================
+// SKY PILL DRAWER: SHOW "WHAT'S NEW" DIFF FOR LV.2 & LV.3 SKIES
+// ============================================================================
+(function installSkyPillLevelDiffs() {
+  const KEY_MATCHERS = [
+    ["purple", /purple|dome|sanctuary/i],
+    ["grace", /grace/i],
+    ["starfall", /starfall|meteor/i],
+    ["halloween", /hallow|pumpkin/i],
+    ["winter", /winter|solstice|snow/i],
+    ["witch", /witch/i],
+    ["wrath", /wrath/i],
+  ];
+
+  function detectSkyKeyFromText(txt) {
+    for (const [key, rx] of KEY_MATCHERS) {
+      if (rx.test(txt)) return key;
+    }
+    return null;
+  }
+
+  function decorateSkyDrawer() {
+    if (typeof getSkyLevelDiffText !== "function") return;
+    // Target the sky pill dropdown/drawer container (covers common IDs/classes)
+    const drawer =
+      document.getElementById("sky-cycle-drawer") ||
+      document.getElementById("sky-pill-drawer") ||
+      document.getElementById("sky-dropdown") ||
+      document.querySelector(".sky-drawer, .sky-dropdown, #sky-cycle-menu");
+    if (!drawer) return;
+
+    const rows = drawer.querySelectorAll("div, li, p");
+    rows.forEach((row) => {
+      if (row.classList.contains("sky-diff-note") || row.children.length > 3) return;
+      const txt = row.textContent || "";
+      const lvMatch = txt.match(/Lv\.\s*([23])/i);
+      if (!lvMatch) return;
+      const lv = Number(lvMatch[1]);
+      const key = detectSkyKeyFromText(txt);
+      if (!key) return;
+
+      const diff = getSkyLevelDiffText(key, lv);
+      if (!diff) return;
+
+      let note = row.nextElementSibling;
+      if (!note || !note.classList.contains("sky-diff-note")) {
+        note = document.createElement("div");
+        note.className = "sky-diff-note";
+        note.style.cssText =
+          "font-size:10.5px;line-height:1.3;color:#fde68a;opacity:0.92;margin:-2px 0 6px 4px;padding-left:6px;border-left:2px solid rgba(253,224,71,0.55);";
+        row.insertAdjacentElement("afterend", note);
+      }
+      if (note.textContent !== diff) note.textContent = diff;
+    });
+  }
+
+  // Re-run whenever the sky pill is clicked or its drawer updates
+  window.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("#sky-cycle-pill, .sky-pill")) {
+      setTimeout(decorateSkyDrawer, 30);
+    }
+  });
+  setInterval(decorateSkyDrawer, 800);
+})();

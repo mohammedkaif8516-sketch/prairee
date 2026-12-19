@@ -131,3 +131,48 @@
   window.getSkyScaled = getSkyScaled;
   window.recordSkyCycleComplete = recordSkyCycleComplete;
 })();
+// ============================================================================
+// SKY LEVEL DIFF DESCRIPTIONS (What's new vs. previous level)
+// ============================================================================
+const SKY_LEVEL_DIFFS = {
+  purple: {
+    2: "Forage 2× → 2.5× · faster Tree recharge & Condenser speed",
+    3: "Forage 2.5× → 3× · auto-heals all sick pups on arrival",
+  },
+  grace: {
+    2: "Gift drops 4 → 5 · faster Owl feather purification",
+    3: "Gift drops 5 → 6 · richer 💎 gifts & faster purification",
+  },
+  starfall: {
+    2: "More Star-Shards & Condenser 1.5× → 1.8× · quicker rogue meteors",
+    3: "Richer 💎 shards & Condenser 1.8× → 2.2× · stronger recharge shards",
+  },
+  halloween: {
+    2: "Bigger Pumpkin treats · faster haunted predators & denser O₂ fog",
+    3: "Richer 💎 treats · heavier predator waves & quicker Will-o'-Wisps",
+  },
+  winter: {
+    2: "Better Sleigh gifts & Aurora 50% → 65% · faster Frostbite chill",
+    3: "Bonus Cocoa/💎 gifts & Aurora 65% → 80% · harsher chill & drifts",
+  },
+  witch: {
+    2: "Higher Witch HP & faster building lock · defeat reward 25💎 → 35💎",
+    3: "Max Witch HP & +1 Ghost Pup · faster lock · reward 35💎 → 50💎",
+  },
+  wrath: {
+    2: "Faster shadow-serpent & quicker tunnel strikes",
+    3: "Relentless serpent speed & +1 extra underground pup target",
+  },
+};
+
+function getSkyLevelDiffText(skyKey, lv) {
+  const level = lv || (typeof getSkyLevel === "function" ? getSkyLevel(skyKey) : 1);
+  if (level <= 1) return "";
+  const entry = SKY_LEVEL_DIFFS[skyKey];
+  if (!entry) return "";
+  const txt = entry[Math.min(3, level)];
+  return txt ? `⬆️ Lv.${level} vs Lv.${level - 1}: ${txt}` : "";
+}
+
+window.SKY_LEVEL_DIFFS = SKY_LEVEL_DIFFS;
+window.getSkyLevelDiffText = getSkyLevelDiffText;
