@@ -89,7 +89,7 @@
   function formatUpgradeBtnLabel(type) {
     const c = getUpgradeCost(type);
     if (!c) return "";
-    return `⬆️ Upgrade to Lv.2 (${c.food}🌾 · ${c.dirt}🧱 · ${c.gold}🪙 · ${c.diamonds}💎)`;
+    return `⬆️ Upgrade to Lv.2 (${c.food}🌾 · ${c.dirt}🧱 · ${c.gold}🪙 · ${c.diamonds}💎)<span style="display:block;font-size:11px;font-weight:700;color:#fde68a;margin-top:3px;line-height:1.25;">✨ Lv.2: ${c.perk}</span>`;
   }
 
   function upgradeRoomAt(r, c) {
