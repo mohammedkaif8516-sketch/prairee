@@ -545,6 +545,7 @@
       if (typeof drawRoostAuras === "function") drawRoostAuras();
       if (typeof drawEraExclusives === "function") drawEraExclusives();
       if (typeof drawLv2Badges === "function") drawLv2Badges();
+      if (typeof drawMythicChildren === "function") drawMythicChildren();
 
       // --- 3. REALISTIC VECTOR PRAIRIE DOGS ---
       const hasUnalarmedPredator = state.predators.some(p => !p.scared);

@@ -505,6 +505,7 @@
   }
 
   function findTargetForBird(bird) {
+    if (typeof hasReadyAttackingBuilding === "function" && hasReadyAttackingBuilding()) return null;
     if (!bird || !state) return null;
     const targetKind = (EGG_SPECS[bird.type] && EGG_SPECS[bird.type].targetSpecies) || bird.targetSpecies;
     if (targetKind === "coyote") {

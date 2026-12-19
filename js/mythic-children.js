@@ -1,0 +1,581 @@
+// ============================================================================
+// MYTHICAL BIRD CHILDREN & PARENT/CHILD DUTY SWITCH
+// - Upgrade each hatched Mythical Bird on the Roost Tree to hatch its Child:
+//     Alicanto -> Glint (Coyotes)   | Caladrius -> Sola (Hawks)
+//     Huma     -> Zeph  (Humans)    | Zhar-ptitsa -> Ember (Any Predator)
+// - Mutual Exclusivity:
+//     * >=1 Attacking Building has energy/power AND is not Owl/Witch-locked:
+//         -> Children active (shield pups), Parents roost.
+//     * All Attacking Buildings drained OR Owl/Witch-locked:
+//         -> Parents active (attack threats), Children roost.
+// ============================================================================
+(function installMythicChildren() {
+  const CHILD_UPGRADE_COST = { food: 50, dirt: 20, gold: 25, diamonds: 8 };
+
+  const MYTHIC_CHILD_SPECS = {
+    alicanto: {
+      name: "Glint",
+      parentName: "Alicanto",
+      targetSpecies: "coyote",
+      body: "#e2e8f0",
+      wing: "#f59e0b",
+      accent: "#fde68a",
+      shieldStroke: "#fde047",
+      shieldFill: "rgba(251, 191, 36, 0.22)",
+      offsetX: -14,
+      offsetY: 3,
+    },
+    caladrius: {
+      name: "Sola",
+      parentName: "Caladrius",
+      targetSpecies: "hawk",
+      body: "#fefce8",
+      wing: "#fde047",
+      accent: "#ffffff",
+      shieldStroke: "#fef08a",
+      shieldFill: "rgba(254, 240, 138, 0.24)",
+      offsetX: 14,
+      offsetY: 2,
+    },
+    huma: {
+      name: "Zeph",
+      parentName: "Huma",
+      targetSpecies: "human",
+      body: "#2dd4bf",
+      wing: "#10b981",
+      accent: "#fde047",
+      shieldStroke: "#5eead4",
+      shieldFill: "rgba(45, 212, 191, 0.22)",
+      offsetX: -14,
+      offsetY: 3,
+    },
+    zhar: {
+      name: "Ember",
+      parentName: "Zhar-ptitsa",
+      targetSpecies: "any",
+      body: "#fb7185",
+      wing: "#f59e0b",
+      accent: "#fef08a",
+      shieldStroke: "#fb923c",
+      shieldFill: "rgba(251, 146, 60, 0.24)",
+      offsetX: 14,
+      offsetY: 3,
+    },
+  };
+
+  function getChildUpgradeCost() {
+    return {
+      food: typeof cc === "function" ? cc(CHILD_UPGRADE_COST.food) : CHILD_UPGRADE_COST.food,
+      dirt: typeof cc === "function" ? cc(CHILD_UPGRADE_COST.dirt) : CHILD_UPGRADE_COST.dirt,
+      gold: CHILD_UPGRADE_COST.gold,
+      diamonds: CHILD_UPGRADE_COST.diamonds,
+    };
+  }
+
+  function isBuildingLocked(obj) {
+    if (!obj) return true;
+    return !!(
+      obj.owlLocked ||
+      obj.lockedByOwl ||
+      obj.witchLocked ||
+      obj.lockedByWitch ||
+      (obj.lockTimer && obj.lockTimer > 0) ||
+      (obj.hexTimer && obj.hexTimer > 0)
+    );
+  }
+
+  // Returns true if AT LEAST ONE attacking building has energy/power > 0 and is NOT Owl/Witch-locked
+  function hasReadyAttackingBuilding() {
+    if (!state) return false;
+    const readyTree = (state.trees || []).some(
+      (t) => t && (t.magicPower || 0) > 0 && !isBuildingLocked(t)
+    );
+    if (readyTree) return true;
+
+    const readySpire = (state.spires || []).some(
+      (s) => s && (s.energy || 0) > 0 && !isBuildingLocked(s)
+    );
+    if (readySpire) return true;
+
+    const readyPrism = (state.prisms || []).some(
+      (p) => p && !isBuildingLocked(p) && (p.energy === undefined || p.energy > 0)
+    );
+    if (readyPrism) return true;
+
+    return false;
+  }
+
+  function getRoostBirdsList() {
+    if (!state) return [];
+    if (state.roost && Array.isArray(state.roost.birds)) return state.roost.birds;
+    if (state.mythicAvians && Array.isArray(state.mythicAvians.birds)) return state.mythicAvians.birds;
+    return [];
+  }
+
+  function getRoostTreeObj() {
+    if (!state) return null;
+    if (state.roost && state.roost.tree) return state.roost.tree;
+    if (state.mythicAvians && state.mythicAvians.tree) return state.mythicAvians.tree;
+    return null;
+  }
+
+  function getBirdKey(bird) {
+    if (!bird) return null;
+    const raw = String(bird.key || bird.type || bird.species || bird.id || "").toLowerCase();
+    if (raw.includes("alicanto")) return "alicanto";
+    if (raw.includes("caladrius")) return "caladrius";
+    if (raw.includes("huma")) return "huma";
+    if (raw.includes("zhar") || raw.includes("fire")) return "zhar";
+    return null;
+  }
+
+  function getChildPerchPos(bird, key) {
+    const spec = MYTHIC_CHILD_SPECS[key] || MYTHIC_CHILD_SPECS.alicanto;
+    const tree = getRoostTreeObj();
+    const baseX =
+      typeof bird.perchX === "number"
+        ? bird.perchX
+        : typeof bird.homeX === "number"
+        ? bird.homeX
+        : tree
+        ? layout.gridLeft + (tree.x || 10) * layout.tileW
+        : layout.width * 0.5;
+    const baseY =
+      typeof bird.perchY === "number"
+        ? bird.perchY
+        : typeof bird.homeY === "number"
+        ? bird.homeY
+        : layout.surfaceHeight - 72;
+    return { x: baseX + spec.offsetX, y: baseY + spec.offsetY };
+  }
+
+  function ensureChildState(bird) {
+    const key = getBirdKey(bird);
+    if (!key || !bird.upgraded) return null;
+    if (!bird.child) {
+      const pos = getChildPerchPos(bird, key);
+      bird.child = {
+        key,
+        state: "roosting", // roosting | flying | shielding | returning
+        x: pos.x,
+        y: pos.y,
+        targetDogIds: [],
+        shieldLeft: 0,
+        phase: Math.random() * 6.28,
+      };
+    }
+    return bird.child;
+  }
+
+  function upgradeMythicBird(bird) {
+    if (!state || !state.running || state.paused || !bird) return false;
+    const key = getBirdKey(bird);
+    const spec = MYTHIC_CHILD_SPECS[key];
+    if (!spec || bird.upgraded) return false;
+
+    const cost = getChildUpgradeCost();
+    const pos = getChildPerchPos(bird, key);
+    if (
+      (state.food || 0) < cost.food ||
+      (state.dirt || 0) < cost.dirt ||
+      (state.gold || 0) < cost.gold ||
+      (state.diamonds || 0) < cost.diamonds
+    ) {
+      addPopup(
+        `Need ${cost.food}🌾 ${cost.dirt}🧱 ${cost.gold}🪙 ${cost.diamonds}💎!`,
+        pos.x,
+        pos.y - 14,
+        "#fca5a5"
+      );
+      return false;
+    }
+
+    state.food -= cost.food;
+    state.dirt -= cost.dirt;
+    state.gold -= cost.gold;
+    state.diamonds -= cost.diamonds;
+
+    bird.upgraded = true;
+    ensureChildState(bird);
+
+    if (typeof closeRoomMenu === "function") closeRoomMenu();
+    if (typeof sfx !== "undefined" && typeof sfx.playMilestone === "function") sfx.playMilestone();
+    if (typeof spawnParticles === "function") {
+      spawnParticles(pos.x, pos.y, [spec.body, spec.wing, spec.accent, "#ffffff"], 22, 0.95);
+    }
+    addPopup(`🐣 ${spec.name} hatched beside ${spec.parentName}!`, pos.x, pos.y - 20, "#fde047");
+    if (typeof toast === "function") {
+      toast(`🐣 ${spec.parentName} upgraded! ${spec.name} will shield pups whenever attacking buildings have energy.`, 4800);
+    }
+    if (typeof updateHUD === "function") updateHUD();
+    return true;
+  }
+
+  function findMatchingThreat(species) {
+    if (!state || !Array.isArray(state.predators)) return null;
+    return (
+      state.predators.find(
+        (p) =>
+          p &&
+          !p.scared &&
+          (species === "any" || String(p.species || "").toLowerCase() === species)
+      ) || null
+    );
+  }
+
+  function clearShieldsForChild(childKey) {
+    if (!state || !Array.isArray(state.dogs)) return;
+    state.dogs.forEach((d) => {
+      if (d && d.mythicShield && d.mythicShield.childKey === childKey) {
+        d.mythicShield = null;
+      }
+    });
+  }
+
+  function pickSurfacePupsToShield(threat, maxCount) {
+    if (!state || !Array.isArray(state.dogs)) return [];
+    const tx = typeof threat.x === "number" ? threat.x : layout.width * 0.5;
+    const candidates = state.dogs.filter(
+      (d) => d && d.role !== "sentinel" && d.y < 0 && d.state !== "hiding"
+    );
+    candidates.sort((a, b) => {
+      const ax = layout.gridLeft + a.x * layout.tileW;
+      const bx = layout.gridLeft + b.x * layout.tileW;
+      const aScore = Math.abs(ax - tx) - (a.isVeteran ? 45 : 0);
+      const bScore = Math.abs(bx - tx) - (b.isVeteran ? 45 : 0);
+      return aScore - bScore;
+    });
+    return candidates.slice(0, maxCount);
+  }
+
+  function updateMythicChildren(dt) {
+    if (!state || !state.running || state.paused) return;
+    dt = Math.min(dt, 0.1);
+
+    const childrenOnDuty = hasReadyAttackingBuilding();
+    const birds = getRoostBirdsList();
+    const tree = getRoostTreeObj();
+    const shieldMaxPups = tree && (tree.lv || 1) >= 2 ? 4 : 3;
+
+    // Step pup shield flash timers
+    (state.dogs || []).forEach((d) => {
+      if (d && d.mythicShield) {
+        if (d.mythicShield.flash > 0) d.mythicShield.flash = Math.max(0, d.mythicShield.flash - dt * 2.5);
+        d.mythicShield.left -= dt;
+        if (d.mythicShield.left <= 0 || !childrenOnDuty) {
+          d.mythicShield = null;
+        }
+      }
+    });
+
+    birds.forEach((bird) => {
+      if (!bird || !bird.upgraded) return;
+      const child = ensureChildState(bird);
+      if (!child) return;
+      const spec = MYTHIC_CHILD_SPECS[child.key];
+      const perch = getChildPerchPos(bird, child.key);
+      child.phase += dt * 6;
+
+      // Strict mutual exclusivity: if buildings are drained/locked, children return to roost immediately
+      if (!childrenOnDuty) {
+        if (child.state === "shielding" || child.state === "flying") {
+          clearShieldsForChild(child.key);
+          child.state = "returning";
+        }
+      }
+
+      if (child.state === "roosting") {
+        child.x += (perch.x - child.x) * Math.min(1, dt * 6);
+        child.y += (perch.y - child.y) * Math.min(1, dt * 6);
+
+        if (childrenOnDuty) {
+          const threat = findMatchingThreat(spec.targetSpecies);
+          if (threat) {
+            const targets = pickSurfacePupsToShield(threat, shieldMaxPups);
+            if (targets.length > 0) {
+              child.targetDogIds = targets.map((d) => d.id);
+              child.state = "flying";
+              child.shieldLeft = 14;
+              addPopup(`🛡️ ${spec.name} swooping to shield ${targets.length} pups!`, perch.x, perch.y - 16, spec.shieldStroke);
+            }
+          }
+        }
+      } else if (child.state === "flying") {
+        const activeTargets = (state.dogs || []).filter((d) => d && child.targetDogIds.includes(d.id) && d.y < 0);
+        if (activeTargets.length === 0) {
+          child.state = "returning";
+          return;
+        }
+        const avgX =
+          activeTargets.reduce((s, d) => s + (layout.gridLeft + d.x * layout.tileW), 0) / activeTargets.length;
+        const avgY = layout.surfaceHeight - 24;
+        const dx = avgX - child.x;
+        const dy = avgY - child.y;
+        const dist = Math.hypot(dx, dy);
+        const speed = 260;
+
+        if (dist <= 14) {
+          // Transform into protective shields on the selected pups
+          child.state = "shielding";
+          child.x = avgX;
+          child.y = avgY;
+          activeTargets.forEach((d) => {
+            d.mythicShield = {
+              childKey: child.key,
+              childName: spec.name,
+              targetSpecies: spec.targetSpecies,
+              stroke: spec.shieldStroke,
+              fill: spec.shieldFill,
+              left: 14,
+              flash: 1,
+            };
+          });
+          if (typeof spawnParticles === "function") {
+            spawnParticles(avgX, avgY, [spec.body, spec.wing, spec.accent, "#ffffff"], 18, 0.9);
+          }
+          if (typeof sfx !== "undefined" && typeof sfx.playBuild === "function") sfx.playBuild();
+        } else {
+          child.x += (dx / dist) * speed * dt;
+          child.y += (dy / dist) * speed * dt;
+        }
+      } else if (child.state === "shielding") {
+        child.shieldLeft -= dt;
+        const threat = findMatchingThreat(spec.targetSpecies);
+        const stillShielded = (state.dogs || []).some(
+          (d) => d && d.mythicShield && d.mythicShield.childKey === child.key
+        );
+        if (child.shieldLeft <= 0 || !threat || !stillShielded) {
+          clearShieldsForChild(child.key);
+          child.state = "returning";
+        }
+      } else if (child.state === "returning") {
+        const dx = perch.x - child.x;
+        const dy = perch.y - child.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= 8) {
+          child.x = perch.x;
+          child.y = perch.y;
+          child.state = "roosting";
+        } else {
+          child.x += (dx / dist) * 230 * dt;
+          child.y += (dy / dist) * 230 * dt;
+        }
+      }
+    });
+  }
+
+  // Called by simulation.js when a predator attempts to catch a surface pup
+  function tryDeflectPredatorWithChildShield(dog, predator) {
+    if (!dog || !dog.mythicShield || !predator) return false;
+    const sh = dog.mythicShield;
+    const pSpec = String(predator.species || "").toLowerCase();
+    if (sh.targetSpecies !== "any" && sh.targetSpecies !== pSpec) return false;
+
+    sh.flash = 1.0;
+    const dx = layout.gridLeft + dog.x * layout.tileW;
+    const dy = layout.surfaceHeight - 12;
+    if (typeof spawnParticles === "function") {
+      spawnParticles(dx, dy, [sh.stroke, "#ffffff", "#fde047"], 16, 0.9);
+    }
+    if (typeof sfx !== "undefined" && typeof sfx.playMilestone === "function") sfx.playMilestone();
+    addPopup(`🛡️ ${sh.childName}'s shield deflected ${pSpec.toUpperCase()}!`, dx, dy - 22, sh.stroke);
+
+    // Nudge predator away slightly without damaging it (children have zero offense)
+    if (typeof predator.x === "number") {
+      predator.x += (predator.x >= dx ? 1 : -1) * 42;
+    }
+    return true;
+  }
+
+  function drawMiniFledgling(child, spec) {
+    const sf = (typeof treeScale === "function" ? treeScale() : 1) * 0.56;
+    const bob = child.state === "roosting" ? Math.sin(child.phase * 0.6) * 1.4 : 0;
+    const flap = child.state === "roosting" ? Math.sin(child.phase * 0.8) * 0.14 : Math.sin(child.phase * 2.4) * 0.65;
+
+    ctx.save();
+    ctx.translate(child.x, child.y + bob);
+
+    // Soft glow behind chick
+    const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 16 * sf);
+    g.addColorStop(0, spec.shieldFill);
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 16 * sf, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wings
+    ctx.fillStyle = spec.wing;
+    ctx.save();
+    ctx.rotate(-0.35 + flap);
+    ctx.beginPath();
+    ctx.ellipse(-7 * sf, -2 * sf, 8 * sf, 4 * sf, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(0.35 - flap);
+    ctx.beginPath();
+    ctx.ellipse(7 * sf, -2 * sf, 8 * sf, 4 * sf, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Round fledgling body
+    ctx.fillStyle = spec.body;
+    ctx.strokeStyle = spec.accent;
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.ellipse(0, 1 * sf, 7 * sf, 6 * sf, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Little beak & bright eye
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.moveTo(6 * sf, -1 * sf);
+    ctx.lineTo(10 * sf, 0.5 * sf);
+    ctx.lineTo(6 * sf, 2 * sf);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(3.2 * sf, -1.5 * sf, 1.3 * sf, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawMythicChildren() {
+    if (!state || state.view !== "burrow") return;
+    const now = performance.now() / 1000;
+
+    // 1. Draw fledglings (roosting, flying, or returning — hidden while transformed into shields)
+    getRoostBirdsList().forEach((bird) => {
+      if (!bird || !bird.upgraded || !bird.child) return;
+      if (bird.child.state === "shielding") return;
+      const spec = MYTHIC_CHILD_SPECS[bird.child.key];
+      if (spec) drawMiniFledgling(bird.child, spec);
+    });
+
+    // 2. Draw protective child shields around shielded pups
+    (state.dogs || []).forEach((d) => {
+      if (!d || !d.mythicShield || d.y >= 0) return;
+      const sh = d.mythicShield;
+      const dx = layout.gridLeft + d.x * layout.tileW;
+      const dy = layout.surfaceHeight + d.y * 55 - 8;
+      const pulse = 0.85 + 0.15 * Math.sin(now * 6 + d.id);
+
+      ctx.save();
+      ctx.fillStyle = sh.fill;
+      ctx.strokeStyle = sh.flash > 0.2 ? "#ffffff" : sh.stroke;
+      ctx.lineWidth = 1.8 + sh.flash * 1.6;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 14 * pulse + sh.flash * 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny orbital feather sparkle
+      const ang = now * 3.5 + d.id;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(dx + Math.cos(ang) * 14, dy + Math.sin(ang) * 14, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  // Right-click / long-press on Mythic Roost Tree to upgrade hatched birds
+  function roostTreeAtClient(clientX, clientY) {
+    const tree = getRoostTreeObj();
+    if (!tree || !state || state.view !== "burrow") return null;
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const tx = layout.gridLeft + (tree.x || 10) * layout.tileW;
+    if (Math.abs(x - tx) < 42 && y > layout.surfaceHeight - 120 && y < layout.surfaceHeight + 8) {
+      return tree;
+    }
+    return null;
+  }
+
+  function openRoostUpgradeMenu(clientX, clientY) {
+    if (!state || !state.running || state.paused) return false;
+    const menu = document.getElementById("room-menu");
+    if (!menu) return false;
+
+    const birds = getRoostBirdsList();
+    const cost = getChildUpgradeCost();
+    const dutyText = hasReadyAttackingBuilding()
+      ? "🛡️ Children on Duty (attacking buildings have power)"
+      : "⚔️ Parents on Duty (all attacking buildings drained/locked)";
+
+    const rowsHtml = birds.length
+      ? birds
+          .map((b, idx) => {
+            const key = getBirdKey(b);
+            const spec = MYTHIC_CHILD_SPECS[key];
+            if (!spec) return "";
+            if (b.upgraded) {
+              return `<div class="rm-sub" style="color:#fde047">⭐ ${spec.parentName} + 🐣 ${spec.name} (Shields pups vs ${spec.targetSpecies.toUpperCase()})</div>`;
+            }
+            return `<button type="button" data-upg-bird="${idx}" style="margin-bottom:5px">⬆️ Upgrade ${spec.parentName} → Hatch ${spec.name} (${cost.food}🌾 · ${cost.dirt}🧱 · ${cost.gold}🪙 · ${cost.diamonds}💎)</button>`;
+          })
+          .join("")
+      : `<div class="rm-sub">Hatch Mythical Birds in underground Incubators first to unlock their Children.</div>`;
+
+    menu.innerHTML = `<div class="rm-title">🌳 Mythic Roost Tree</div>
+      <div class="rm-sub" style="color:#6ee7b7;font-weight:800;">${dutyText}</div>
+      ${rowsHtml}
+      <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
+    menu.classList.add("show");
+
+    const mw = menu.offsetWidth || 250;
+    const mh = menu.offsetHeight || 160;
+    menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX - mw / 2)) + "px";
+    menu.style.top = Math.max(8, Math.min(window.innerHeight - mh - 8, clientY - mh - 12 < 8 ? clientY + 12 : clientY - mh - 12)) + "px";
+
+    document.getElementById("rm-cancel")?.addEventListener("click", () => {
+      if (typeof closeRoomMenu === "function") closeRoomMenu();
+    });
+    menu.querySelectorAll("[data-upg-bird]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const b = birds[Number(btn.dataset.upgBird)];
+        if (b) upgradeMythicBird(b);
+      });
+    });
+    return true;
+  }
+
+  let _roostLp = null;
+  window.addEventListener(
+    "contextmenu",
+    (e) => {
+      if (typeof canvas === "undefined" || e.target !== canvas) return;
+      if (!roostTreeAtClient(e.clientX, e.clientY)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      openRoostUpgradeMenu(e.clientX, e.clientY);
+    },
+    true
+  );
+
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      clearTimeout(_roostLp);
+      if (typeof canvas === "undefined" || e.target !== canvas || e.pointerType !== "touch" || e.button > 0) return;
+      if (!roostTreeAtClient(e.clientX, e.clientY)) return;
+      const lx = e.clientX, ly = e.clientY;
+      _roostLp = setTimeout(() => openRoostUpgradeMenu(lx, ly), 500);
+    },
+    true
+  );
+  window.addEventListener("pointermove", () => clearTimeout(_roostLp), true);
+  window.addEventListener("pointerup", () => clearTimeout(_roostLp), true);
+
+  window.hasReadyAttackingBuilding = hasReadyAttackingBuilding;
+  window.upgradeMythicBird = upgradeMythicBird;
+  window.updateMythicChildren = updateMythicChildren;
+  window.tryDeflectPredatorWithChildShield = tryDeflectPredatorWithChildShield;
+  window.drawMythicChildren = drawMythicChildren;
+})();

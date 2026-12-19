@@ -165,6 +165,7 @@ function update(dt) {
 
     if (typeof updateRoomSynergies === "function") updateRoomSynergies(dt);
   if (typeof updateEraExclusives === "function") updateEraExclusives(dt);
+  if (typeof updateMythicChildren === "function") updateMythicChildren(dt);
     if (typeof updateFerret === "function") updateFerret(dt);
     if (typeof updateEraExclusives === "function") updateEraExclusives(dt);
 
@@ -1049,6 +1050,7 @@ function update(dt) {
         if (dog.role === "forager" && dog.state !== "hiding" && dog.y < 0.2) {
           const dogPx = layout.gridLeft + dog.x * layout.tileW;
           if (Math.abs(dogPx - p.x) < 20) {
+            if (typeof tryDeflectPredatorWithChildShield === "function" && tryDeflectPredatorWithChildShield(dog, p)) return;
             p.attacked = true;
             sfx.playDanger();
             state.streak = 0;
@@ -1206,6 +1208,7 @@ function update(dt) {
     if (typeof updateBarnOwl === "function") updateBarnOwl(dt);
     if (typeof updateBarnOwlTargeting === "function") updateBarnOwlTargeting(dt);
     if (typeof updateMythicAvians === "function") updateMythicAvians(dt);
+    if (typeof updateMythicChildren === "function") updateMythicChildren(dt);
   }
 
   // 9. Game Over Checks
