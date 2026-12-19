@@ -120,7 +120,7 @@
   }
   function isTileBraced(r, c) {
     const ex = ensureEraExclusives();
-    return !!(ex && ex.timberBraces.some((b) => Math.abs(b.r - r) <= 1 && Math.abs(b.c - c) <= 1));
+    return !!(ex && ex.timberBraces.some((b) => Math.abs(b.r - r) <= 1 && Math.abs(b.c - c) <= ((b.lv || 1) >= 2 ? 2 : 1)));
   }
   function getEraDustSlowMult(col) {
     if (!state || (state.era || 1) !== 1) return 1;
@@ -411,7 +411,7 @@
                 spawnParticles(tx, layout.surfaceHeight - 6, ["#67e8f9", "#38bdf8", "#e0f2fe", "#86efac"], 10, 0.75);
               }
             });
-            if (typeof sfx !== "undefined" && (sfx.playPop || sfx.playBuild)) (sfx.playPop || sfx.playBuild)();
+            if (typeof sfx !== "undefined") { if (typeof sfx.playPop === "function") sfx.playPop(); else if (typeof sfx.playBuild === "function") sfx.playBuild(); }
             addPopup(`🪣 Dew splash cleared ${batch.length} crust!`, bx, layout.surfaceHeight - 30, "#67e8f9");
           }
         }
@@ -465,7 +465,11 @@
           const rx = layout.gridLeft + (rod.col + 0.5) * layout.tileW;
           rod.zapFx = 1;
           ex.staticLeft = 0;
-          state.gold = (state.gold || 0) + 6;
+          const rodGold = (rod.lv || 1) >= 2 ? 9 : 6;
+          state.gold = (state.gold || 0) + rodGold;
+          if ((rod.lv || 1) >= 2) {
+            (state.trees || []).forEach((tr) => { if (tr && typeof tr.magicPower === "number") tr.magicPower = Math.min(100, tr.magicPower + 5); });
+          }
           ex.fx.push({ type: "staticBolt", x: rx, y: layout.surfaceHeight - 36, t: 0, dur: 0.75 });
           if (typeof sfx !== "undefined" && sfx.playMilestone) sfx.playMilestone();
           spawnParticles(rx, layout.surfaceHeight - 32, ["#67e8f9", "#fde047", "#ffffff"], 18, 0.95);
@@ -504,13 +508,15 @@
       // Ash-Scrubbers filter Cinder-Soot within 5 cols and convert to +4🧱
       ex.ashScrubbers.forEach((sc) => {
         sc.filterFx = Math.max(0, (sc.filterFx || 0) - dt * 1.4);
+        const scReach = (sc.lv || 1) >= 2 ? 7 : 5;
         const targetCol = Object.keys(ex.sootCols)
           .map(Number)
-          .find((c) => ex.sootCols[c] > 0 && Math.abs(c - sc.c) <= 5);
+          .find((c) => ex.sootCols[c] > 0 && Math.abs(c - sc.c) <= scReach);
         if (targetCol !== undefined) {
           delete ex.sootCols[targetCol];
           sc.filterFx = 1;
-          const gainDirt = typeof scaled === "function" ? scaled(4) : 4;
+          const gainDirt = typeof scaled === "function" ? scaled((sc.lv || 1) >= 2 ? 6 : 4) : ((sc.lv || 1) >= 2 ? 6 : 4);
+          ex.fx.push({ type: "dewArc", sx: layout.gridLeft + (targetCol + 0.5) * layout.tileW, sy: layout.surfaceHeight - 6, tx: layout.gridLeft + (sc.c + 0.5) * layout.tileW, ty: layout.gridTop + (sc.r + 0.5) * layout.tileH, t: 0, dur: 0.7 });
           state.dirt += gainDirt;
           const sx = layout.gridLeft + (sc.c + 0.5) * layout.tileW;
           const sy = layout.gridTop + (sc.r + 0.5) * layout.tileH;
@@ -1196,42 +1202,65 @@
     true
   );
 
-  function dewBasinAtClient(clientX, clientY) {
+  function eraExclusiveAtClient(clientX, clientY) {
     if (!state || state.view !== "burrow") return null;
     const ex = ensureEraExclusives();
-    if (!ex || !ex.dewBasins.length) return null;
+    if (!ex) return null;
     const rect = canvas.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
-    return ex.dewBasins.find((b) => {
-      const bx = layout.gridLeft + (b.col + 0.5) * layout.tileW;
-      return Math.abs(x - bx) < 22 && y > layout.surfaceHeight - 30 && y < layout.surfaceHeight + 10;
-    }) || null;
+
+    // Surface buildings (Dew-Basin, Grounding Rod, Wind-Anchor)
+    if (y > layout.surfaceHeight - 52 && y < layout.surfaceHeight + 10) {
+      const db = ex.dewBasins.find((b) => Math.abs(x - (layout.gridLeft + (b.col + 0.5) * layout.tileW)) < 22);
+      if (db) return { type: "dewbasin", obj: db, listKey: "dewBasins", px: layout.gridLeft + (db.col + 0.5) * layout.tileW, py: layout.surfaceHeight - 16 };
+      const gr = ex.groundingRods.find((b) => Math.abs(x - (layout.gridLeft + (b.col + 0.5) * layout.tileW)) < 22);
+      if (gr) return { type: "groundingrod", obj: gr, listKey: "groundingRods", px: layout.gridLeft + (gr.col + 0.5) * layout.tileW, py: layout.surfaceHeight - 24 };
+      const wa = ex.windAnchors.find((b) => Math.abs(x - (layout.gridLeft + (b.col + 0.5) * layout.tileW)) < 22);
+      if (wa) return { type: "windanchor", obj: wa, listKey: "windAnchors", px: layout.gridLeft + (wa.col + 0.5) * layout.tileW, py: layout.surfaceHeight - 24 };
+    }
+
+    // Underground buildings (Timber Brace, Ash-Scrubber)
+    if (typeof burrowCellAt === "function") {
+      const cell = burrowCellAt(clientX, clientY);
+      if (cell) {
+        const tb = ex.timberBraces.find((b) => b.r === cell.row && b.c === cell.col);
+        if (tb) return { type: "timberbrace", obj: tb, listKey: "timberBraces", px: layout.gridLeft + (tb.c + 0.5) * layout.tileW, py: layout.gridTop + (tb.r + 0.5) * layout.tileH };
+        const as = ex.ashScrubbers.find((b) => b.r === cell.row && b.c === cell.col);
+        if (as) return { type: "ashscrubber", obj: as, listKey: "ashScrubbers", px: layout.gridLeft + (as.c + 0.5) * layout.tileW, py: layout.gridTop + (as.r + 0.5) * layout.tileH };
+      }
+    }
+    return null;
   }
 
-  function openDewBasinMenu(clientX, clientY, basin) {
-    if (!state || !state.running || state.paused || !basin) return false;
+  function openEraExclusiveMenu(clientX, clientY, hit) {
+    if (!state || !state.running || state.paused || !hit) return false;
     const menu = document.getElementById("room-menu");
     if (!menu) return false;
-    const c = getCost("dewbasin");
+    const spec = ERA_TOOL_SPECS[hit.type];
+    const c = getCost(hit.type);
     const rf = Math.floor(c.food / 2), rd = Math.floor(c.dirt / 2);
-    const lv = basin.lv || 1;
-    const upgHtml = lv < 2 && typeof formatUpgradeBtnLabel === "function"
-      ? `<button type="button" id="rm-upgrade">${formatUpgradeBtnLabel("dewbasin")}</button>`
-      : '<div class="rm-sub" style="color:#fde047">⭐ Max Level (Lv.2 · 6-col range)</div>';
-    menu.innerHTML = `<div class="rm-title">🪣 Dew-Basin (Lv.${lv})</div>
-      <div class="rm-sub">Era 1 Exclusive. Splashes morning dew within <b>${lv >= 2 ? 6 : 4} columns</b> to dissolve Dry-Spell Dust Crust. Retires with a 50% refund in Era 2.</div>
+    const lv = hit.obj.lv || 1;
+    const upgHtml =
+      lv < 2 && typeof formatUpgradeBtnLabel === "function"
+        ? `<button type="button" id="rm-upgrade">${formatUpgradeBtnLabel(hit.type)}</button>`
+        : '<div class="rm-sub" style="color:#fde047">⭐ Max Level (Lv.2)</div>';
+
+    menu.innerHTML = `<div class="rm-title">${spec.icon} ${spec.name} (Lv.${lv})</div>
+      <div class="rm-sub">Era ${spec.era} Exclusive. ${spec.desc} Retires with a 50% refund when Era ${spec.era + 1} begins.</div>
       ${upgHtml}
-      <button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove Dew-Basin (+${rf}🌾 +${rd}🧱)</button>
+      <button type="button" class="rm-cancel" id="rm-remove">🗑️ Remove ${spec.name} (+${rf}🌾 +${rd}🧱)</button>
       <button type="button" class="rm-cancel" id="rm-cancel">Close</button>`;
     menu.classList.add("show");
-    const mw = menu.offsetWidth || 210, mh = menu.offsetHeight || 135;
+
+    const mw = menu.offsetWidth || 215, mh = menu.offsetHeight || 140;
     menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX - mw / 2)) + "px";
     menu.style.top = Math.max(8, Math.min(window.innerHeight - mh - 8, clientY - mh - 12 < 8 ? clientY + 12 : clientY - mh - 12)) + "px";
+
     document.getElementById("rm-cancel")?.addEventListener("click", () => { if (typeof closeRoomMenu === "function") closeRoomMenu(); });
     document.getElementById("rm-upgrade")?.addEventListener("click", () => {
       if (typeof upgradeObjectBuilding === "function") {
-        upgradeObjectBuilding(basin, "dewbasin", "Dew-Basin", layout.gridLeft + (basin.col + 0.5) * layout.tileW, layout.surfaceHeight - 16);
+        upgradeObjectBuilding(hit.obj, hit.type, spec.name, hit.px, hit.py);
       }
     });
     const rmBtn = document.getElementById("rm-remove");
@@ -1245,23 +1274,35 @@
       }
       if (typeof closeRoomMenu === "function") closeRoomMenu();
       const ex = ensureEraExclusives();
-      ex.dewBasins = ex.dewBasins.filter((b) => b !== basin);
+      ex[hit.listKey] = ex[hit.listKey].filter((b) => b !== hit.obj);
       state.food += rf; state.dirt += rd;
-      if (typeof sfx !== "undefined" && sfx.playBuild) sfx.playBuild();
-      addPopup(`Removed 🪣 (+${rf}🌾 +${rd}🧱)`, layout.gridLeft + (basin.col + 0.5) * layout.tileW, layout.surfaceHeight - 20, "#fde68a");
+      if (typeof sfx !== "undefined" && typeof sfx.playBuild === "function") sfx.playBuild();
+      addPopup(`Removed ${spec.icon} (+${rf}🌾 +${rd}🧱)`, hit.px, hit.py - 12, "#fde68a");
       if (typeof updateHUD === "function") updateHUD();
     });
     return true;
   }
 
+  let _eraLpTimer = null;
   window.addEventListener("contextmenu", (e) => {
     if (typeof canvas === "undefined" || e.target !== canvas) return;
-    const basin = dewBasinAtClient(e.clientX, e.clientY);
-    if (!basin) return;
+    const hit = eraExclusiveAtClient(e.clientX, e.clientY);
+    if (!hit) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    openDewBasinMenu(e.clientX, e.clientY, basin);
+    openEraExclusiveMenu(e.clientX, e.clientY, hit);
   }, true);
+
+  window.addEventListener("pointerdown", (e) => {
+    clearTimeout(_eraLpTimer);
+    if (typeof canvas === "undefined" || e.target !== canvas || e.pointerType !== "touch" || e.button > 0) return;
+    const hit = eraExclusiveAtClient(e.clientX, e.clientY);
+    if (!hit) return;
+    const lx = e.clientX, ly = e.clientY;
+    _eraLpTimer = setTimeout(() => { openEraExclusiveMenu(lx, ly, hit); }, 500);
+  }, true);
+  window.addEventListener("pointermove", () => clearTimeout(_eraLpTimer), true);
+  window.addEventListener("pointerup", () => clearTimeout(_eraLpTimer), true);
 
   window.ERA_TOOL_SPECS = ERA_TOOL_SPECS;
   window.ensureEraExclusives = ensureEraExclusives;

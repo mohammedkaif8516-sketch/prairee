@@ -302,12 +302,16 @@ function updateTutorialUI() {
     });
   }
 
-  if (cfg.ensureResources) {
+  if (cfg.ensureResources && descEl) {
     const er = cfg.ensureResources;
-    if (er.food) state.food = Math.max(state.food || 0, er.food);
-    if (er.dirt) state.dirt = Math.max(state.dirt || 0, er.dirt);
-    if (er.diamonds) state.diamonds = Math.max(state.diamonds || 0, er.diamonds);
-    updateHUD();
+    const missing = [];
+    if (er.food && (state.food || 0) < er.food) missing.push(`${Math.ceil(er.food - (state.food || 0))}🌾`);
+    if (er.dirt && (state.dirt || 0) < er.dirt) missing.push(`${Math.ceil(er.dirt - (state.dirt || 0))}🧱`);
+    if (er.gold && (state.gold || 0) < er.gold) missing.push(`${Math.ceil(er.gold - (state.gold || 0))}🪙`);
+    if (er.diamonds && (state.diamonds || 0) < er.diamonds) missing.push(`${Math.ceil(er.diamonds - (state.diamonds || 0))}💎`);
+    if (missing.length > 0) {
+      descEl.innerHTML = `${cfg.desc}<br><span style="color:#fbbf24;font-weight:800;">⚠️ Need ${missing.join(", ")} more — earn more resources to build it (or tap Next ➔).</span>`;
+    }
   }
 
   // Interactive practice setups
