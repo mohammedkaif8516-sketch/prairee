@@ -1265,16 +1265,20 @@ function gain(xp, gold) {
 }
 function tradeGold() {
   if (!state || !state.running || state.paused) return;
-  if (state.gold < 25) {
+  const era = Math.max(1, state.era || 1);
+  const goldCost = 40 + (era - 1) * 35;
+  const foodGain = 20 + (era - 1) * 10;
+  const dirtGain = 10 + (era - 1) * 5;
+  if (state.gold < goldCost) {
     toast(
-      "🪙 You need 25 gold coins to trade. Earn them from goals, storms and correct alarms.",
+      `🪙 You need ${goldCost} gold coins to trade in Era ${era}. Earn them from goals, storms and correct alarms.`,
       3500,
     );
     return;
   }
-  state.gold -= 25;
-  state.food += 20;
-  state.dirt += 10;
+  state.gold -= goldCost;
+  state.food += foodGain;
+  state.dirt += dirtGain;
   state.dogs.forEach((d) => {
     d.life = 100;
     d.sick = 0;
@@ -1282,7 +1286,7 @@ function tradeGold() {
     d.healPaid = false;
   });
   sfx.playBuild();
-  toast("🪙 Traded 25 gold: +20🌾, +10🧱 and every pup is healed.", 3500);
+  toast(`🪙 Traded ${goldCost} gold: +${foodGain}🌾, +${dirtGain}🧱 and every pup is healed.`, 3500);
   updateHUD();
 }
 

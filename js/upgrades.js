@@ -205,6 +205,15 @@
     }
   }
 
+  const GOLD_ERA_MULT = { 1: 2.5, 2: 3.5, 3: 4.5, 4: 5.5, 5: 6.5 };
+  const _origGetUpgradeCost = getUpgradeCost;
+  getUpgradeCost = function scaledGetUpgradeCost(type) {
+    const c = _origGetUpgradeCost(type);
+    if (!c) return c;
+    const era = Math.min(5, Math.max(1, (typeof state !== "undefined" && state && state.era) || 1));
+    const mult = GOLD_ERA_MULT[era] || 6.5;
+    return { ...c, gold: Math.max(25, Math.round((c.gold || 10) * mult)) };
+  };
   window.getUpgradeCost = getUpgradeCost;
   window.formatUpgradeBtnLabel = formatUpgradeBtnLabel;
   window.isRoomLv2 = isRoomLv2;

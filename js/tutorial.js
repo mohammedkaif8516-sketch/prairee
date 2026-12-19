@@ -104,7 +104,7 @@ const ERA_TUTORIALS = {
       tool: "larder",
       view: "burrow",
       highlightSelector: "#btn-larder",
-      ensureResources: { gold: 28, dirt: 14 },
+      ensureResources: { gold: 65, dirt: 14 },
     },
     {
       id: "era2_hearth",

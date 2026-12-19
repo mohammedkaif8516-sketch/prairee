@@ -1,7 +1,7 @@
 // ============================================================================
 // GILDED LARDER (Underground Gold-Built Room: Feeds Pups & Extends Underground Stay)
 // ============================================================================
-const LARDER_BASE_COST = { gold: 28, dirt: 14 };
+const LARDER_BASE_COST = { gold: 65, dirt: 14 };
 const LARDER_FEED_INTERVAL = 4.0;
 const LARDER_RAPID_AFTER_SEC = 75;
 const LARDER_RAPID_INTERVAL = 2.0; // feeds every 2s instead of 4s

@@ -10,7 +10,7 @@
 //         -> Parents active (attack threats), Children roost.
 // ============================================================================
 (function installMythicChildren() {
-  const CHILD_UPGRADE_COST = { food: 50, dirt: 20, gold: 25, diamonds: 8 };
+  const CHILD_UPGRADE_COST = { food: 50, dirt: 20, gold: 180, diamonds: 8 };
 
   const MYTHIC_CHILD_SPECS = {
     alicanto: {
