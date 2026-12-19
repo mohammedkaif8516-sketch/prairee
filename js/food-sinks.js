@@ -376,6 +376,21 @@
   // --------------------------------------------------------------------------
   // 5. RIGHT-CLICK MENU INJECTION (LARDER + MAGICAL TREE + LOOKOUT SPIRE)
   // --------------------------------------------------------------------------
+  function getMenuTitle(el) {
+    const tEl =
+      el.querySelector(".rm-title") ||
+      el.querySelector("h3, h4, strong") ||
+      el.firstElementChild;
+    return ((tEl ? tEl.textContent : "") || "").trim().slice(0, 80);
+  }
+
+  function isExcludedMenu(head, fullTxt) {
+    return (
+      /Roost|Condenser|Sun-?Dial|Incubator|Hearth|Hospital|Nursery|Toilet|Moss|Prism|Talisman|Gate/i.test(head) ||
+      /Remove Roost|Remove.*Condenser|Dismantle.*Condenser|Remove.*Sun-?Dial/i.test(fullTxt)
+    );
+  }
+
   function findVisibleRoomMenu() {
     const all = document.querySelectorAll("div, section, aside");
     let best = null;
@@ -386,7 +401,9 @@
       if (rect.width < 140 || rect.height < 60) continue;
       const t = el.textContent || "";
       if (t.length > 1600) continue;
-      if (!/Gilded Larder|Magical Tree|Lookout Spire|Stone Lookout Spire/i.test(t)) continue;
+      const head = getMenuTitle(el);
+      if (isExcludedMenu(head, t)) continue;
+      if (!/Gilded Larder|Magical Tree|Lookout Spire|Stone Spire/i.test(head)) continue;
       if (!el.querySelector("button")) continue;
       if (!best || t.length < best.textContent.length) best = el;
     }
@@ -399,7 +416,9 @@
     if (!menu) return;
     if (menu.querySelector("#rm-grand-feast, #rm-nectar-overcharge")) return;
 
-    const txt = menu.textContent || "";
+    const fullTxt = menu.textContent || "";
+    const txt = getMenuTitle(menu);
+    if (isExcludedMenu(txt, fullTxt)) return;
     const firstBtn = menu.querySelector("button");
 
     // 1) Gilded Larder -> Grand Colony Feast button
