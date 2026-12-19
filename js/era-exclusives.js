@@ -1320,3 +1320,89 @@
   window.updateEraExclusives = updateEraExclusives;
   window.drawEraExclusives = drawEraExclusives;
 })();
+// ============================================================================
+// TIMBER BRACE PROTECTED ZONE VISUAL (3x3 at Lv.1, 5x3 at Lv.2)
+// ============================================================================
+(function installTimberBraceZoneVisual() {
+  const origDraw = window.drawEraExclusives;
+  if (typeof origDraw !== "function") return;
+
+  function drawTimberBraceZones() {
+    if (!state || state.view !== "burrow") return;
+    const ex = state.eraExclusives;
+    if (!ex || !Array.isArray(ex.timberBraces) || ex.timberBraces.length === 0) return;
+
+    const tw = layout.tileW;
+    const th = layout.tileH;
+    const now = performance.now() / 1000;
+
+    ex.timberBraces.forEach((b, idx) => {
+      const isLv2 = (b.lv || 1) >= 2;
+      const reachX = isLv2 ? 2 : 1;
+      const reachY = 1;
+      const r0 = Math.max(1, b.r - reachY);
+      const r1 = Math.min(ROWS - 1, b.r + reachY);
+      const c0 = Math.max(0, b.c - reachX);
+      const c1 = Math.min(COLS - 1, b.c + reachX);
+
+      const pulse = 0.78 + 0.22 * Math.sin(now * 2.8 + idx);
+      const strokeCol = isLv2 ? `rgba(253, 224, 71, ${0.62 * pulse})` : `rgba(245, 158, 11, ${0.52 * pulse})`;
+      const tileFill = isLv2 ? "rgba(253, 224, 71, 0.11)" : "rgba(217, 119, 6, 0.11)";
+
+      ctx.save();
+
+      // Highlight each protected dug tile inside the zone
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          if (state.grid?.[r]?.[c] !== 1) continue;
+          const x = layout.gridLeft + c * tw;
+          const y = layout.gridTop + r * th;
+          ctx.fillStyle = tileFill;
+          ctx.fillRect(x + 1, y + 1, tw - 2, th - 2);
+
+          // Tiny corner bracket ticks on reinforced dug tiles
+          ctx.strokeStyle = strokeCol;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(x + 3, y + 8); ctx.lineTo(x + 3, y + 3); ctx.lineTo(x + 8, y + 3);
+          ctx.moveTo(x + tw - 8, y + th - 3); ctx.lineTo(x + tw - 3, y + th - 3); ctx.lineTo(x + tw - 3, y + th - 8);
+          ctx.stroke();
+        }
+      }
+
+      // Outer dashed perimeter showing full 3x3 or 5x3 coverage
+      const zx = layout.gridLeft + c0 * tw;
+      const zy = layout.gridTop + r0 * th;
+      const zw = (c1 - c0 + 1) * tw;
+      const zh = (r1 - r0 + 1) * th;
+
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(zx + 1.5, zy + 1.5, zw - 3, zh - 3);
+      ctx.setLineDash([]);
+
+      // Small coverage tag at top-center of the protected zone
+      const tag = isLv2 ? "🛡️ 5×3 BRACED" : "🛡️ 3×3 BRACED";
+      ctx.font = "800 8px Nunito, sans-serif";
+      const tagW = ctx.measureText(tag).width + 8;
+      const tx = zx + zw * 0.5;
+      const ty = zy + 1;
+      ctx.fillStyle = "rgba(24, 16, 8, 0.82)";
+      ctx.beginPath();
+      ctx.roundRect(tx - tagW * 0.5, ty - 6, tagW, 11, 4);
+      ctx.fill();
+      ctx.fillStyle = isLv2 ? "#fde047" : "#fcd34d";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(tag, tx, ty - 0.5);
+
+      ctx.restore();
+    });
+  }
+
+  window.drawEraExclusives = function wrappedDrawEraExclusives() {
+    drawTimberBraceZones();
+    return origDraw.apply(this, arguments);
+  };
+})();
