@@ -82,6 +82,9 @@
       if (Array.isArray(state.larders) && state.larders.some((l) => l && l.r === r && l.c === c)) return true;
       if (typeof hasThornGateAt === "function" && hasThornGateAt(r, c)) return true;
       if (typeof hearthAtCell === "function" && hearthAtCell(r, c)) return true;
+      if (typeof hasTimberBraceAt === "function" && hasTimberBraceAt(r, c)) return true;
+      if (typeof hasAshScrubberAt === "function" && hasAshScrubberAt(r, c)) return true;
+      if (typeof hasSiltRubbleAt === "function" && hasSiltRubbleAt(r, c)) return true;
       return false;
     }
 

@@ -270,6 +270,8 @@
       z-index: 20;
     }
 
+    @keyframes tutSlideIn { from { opacity: 0; transform: translate(-50%, -8px) scale(0.98); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+    .tut-slide-in { animation: tutSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
     .tutorial-pulse {
       animation: tutPulse 1.1s infinite ease-in-out;
     }

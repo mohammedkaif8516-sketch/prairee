@@ -1,320 +1,533 @@
 // ============================================================================
-    // 3. INTERACTIVE STEP-BY-STEP TUTORIAL SYSTEM (ID-Based)
-    // ============================================================================
-    const TUTORIAL_STEPS = [
-      {
-        id: 'chew_grass',
-        title: 'Chew Tall Grass for Sightlines',
-        desc: 'Tall grass hides sneaking coyotes! With ⛏️ Dig active, click on the tall green grass blades above your burrow to chew them short and earn 🌾 Food.',
-        tool: 'dig',
-        view: 'burrow'
-      },
-      {
-        id: 'hawk_alarm',
-        title: 'Sound a Predator Alarm!',
-        desc: 'Pups stay outside until you warn them! A Hawk is gliding in—press [1] or click 🦅 HAWK [1] in the bottom-right so your pups dive safely underground.',
-        tool: null,
-        view: 'burrow',
-        highlightSelector: '[data-alarm="hawk"]'
-      },
-      {
-        id: 'dig_pocket',
-        title: 'Dig Underground & Spot Hidden Pockets',
-        desc: 'Each dry tunnel holds up to 10 pups. Spot the shimmering dirt square next to your tunnel and click it with ⛏️ Dig to unearth a hidden subterranean pocket (+2🧱).',
-        tool: 'dig',
-        view: 'burrow'
-      },
-      {
-        id: 'inspect_pocket',
-        title: 'Double Right-Click to Inspect Discoveries',
-        desc: 'Right-click your unearthed pocket tile once to see 🧱 Undug, then right-click a second time (or long-press on touch) to inspect its effect or clear it for food.',
-        tool: null,
-        view: 'burrow'
-      },
-      {
-        id: 'pack_crater',
-        title: 'Pack a Floodproof Crater Mound',
-        desc: 'Rainstorms flood flat holes! Select ⛰️ Pack [D] and click your entrance hole at the surface until it reaches Lv.3 CRATER.',
-        tool: 'pack',
-        view: 'burrow',
-        highlightSelector: '[data-tool="pack"]'
-      },
-      {
-        id: 'bernoulli',
-        title: 'Create Bernoulli Airflow',
-        desc: 'Air goes stale with one door! Dig sideways and up to break open a 2nd surface hole at Lv.1—wind will pull fresh O₂ straight through your burrow.',
-        tool: 'dig',
-        view: 'burrow'
-      },
-      {
-        id: 'toilet',
-        title: 'Build a Toilet Room',
-        desc: 'Select 🚽 Toilet [G] and click an empty dug tunnel (away from Nurseries/Hospitals) to keep burrow hygiene at 100% and compost bonus food.',
-        tool: 'toilet',
-        view: 'burrow',
-        highlightSelector: '[data-tool="toilet"]',
-        ensureResources: { food: 16, dirt: 8 }
-      },
-      {
-        id: 'nursery',
-        title: 'Grow Your Coterie with a Nursery',
-        desc: 'Pups are born only if you own a 🪺 Nursery [F] deep at 2m+ (rows 4–7). Leave at least 1 empty tunnel tile between Nurseries.',
-        tool: 'nursery',
-        view: 'burrow',
-        highlightSelector: '[data-tool="nursery"]',
-        ensureResources: { food: 20, dirt: 10 }
-      },
-      {
-        id: 'hospital',
-        title: 'Build a Hospital',
-        desc: 'Each 🏥 Hospital [K] has 4 treatment beds and cures sick sheltered pups. Build one in an empty dug tunnel (rows 1–3 makes pairing with Moss easy!).',
-        tool: 'hospital',
-        view: 'burrow',
-        highlightSelector: '[data-tool="hospital"]',
-        ensureResources: { food: 20, dirt: 10 }
-      },
-      {
-        id: 'synergy',
-        title: 'Drag-to-Move & Room Adjacency Synergy',
-        desc: 'Build a 🌿 Moss Chamber [Z] (rows 1–3, away from Toilets) next to your 🏥 Hospital—or drag your Hospital onto a tunnel beside it—to link Purified Spores (2🌾 heal, +25% faster)!',
-        tool: 'moss',
-        view: 'burrow',
-        highlightSelector: '[data-tool="moss"]',
-        ensureResources: { food: 24, dirt: 12, diamonds: 4 }
-      },
-      {
-        id: 'talisman',
-        title: 'Place a Talisman Book Ward',
-        desc: 'If 10 pups die, a Dark Witch Sky summons Ghost Pups toward your Nurseries. Place a 📕 Talisman [U] in an empty tunnel to banish a Ghost Pup on contact.',
-        tool: 'talisman',
-        view: 'burrow',
-        highlightSelector: '[data-tool="talisman"]',
-        ensureResources: { food: 24, dirt: 10 }
-      },
-      {
-        id: 'ferret_gate',
-        title: 'Thorn-Plug Gate vs. Black-Footed Ferret',
-        desc: 'A practice Black-Footed Ferret is sniffing your Lv.1 hole! Place a 🌵 Thorn-Plug Gate [N] in the tunnel below it to block and repel the Ferret while pups & airflow pass freely.',
-        tool: 'thorngate',
-        view: 'burrow',
-        highlightSelector: '#btn-thorngate',
-        ensureResources: { food: 18, dirt: 10 }
-      },
-      {
-        id: 'undug_trap',
-        title: 'Undug & Dead-End Collapse Strategy',
-        desc: 'Right-click an empty tunnel tile and click 🧱 Undug to refill it with dirt—this seals breached Aquifers and collapses empty dead-ends behind Ferrets to trap them (+8🪙)!',
-        tool: null,
-        view: 'burrow'
-      },
-      {
-        id: 'shelter',
-        title: 'Send Pups Inside When a Storm Hits',
-        desc: 'When rain starts, press [B] or tap 🏠 SHELTER. Pups spread across dry tunnel tiles (10/tile); if tunnels fill up, excess pups stay exposed outside.',
-        tool: null,
-        view: 'burrow',
-        highlightSelector: '#btn-shelter'
-      },
-      {
-        id: 'flood_info',
-        title: 'Floods & Defences',
-        desc: 'Water rises from the bottom, taking submerged rooms offline (except 🪵 Ancient Roots tiles). Lv.3 craters block rain completely, Mud-Plug (Dig on Lv.1–2 hole) stops storm leaks, and empty bottom tunnels act as sumps.',
-        tool: 'dig',
-        view: 'burrow',
-        info: true
-      },
-      {
-        id: 'sky_ledger',
-        title: 'Reading the Sky Pill & Spending Ledger',
-        desc: 'Watch the top Sky Pill for Dawn → Day → Sunset → Night countdowns and incoming storms/special skies. Tap 📊 Ledger anytime to see where your 🌾, 🧱, 🪙, and 💎 went.',
-        tool: null,
-        view: 'burrow',
-        highlightSelector: '#sky-cycle-pill, #btn-ledger',
-        info: true
-      },
-      {
-        id: 'town_diplomacy',
-        title: 'Teeth-Touch Town Diplomacy',
-        desc: 'Click an adjacent 🦷 Check? mound next to your 🏠 HOME burrow on the Town Map to touch teeth, verify family ties, and link your alarm network!',
-        tool: null,
-        view: 'town'
-      }
-    ];
+// 3. INTERACTIVE & ANIMATED PER-ERA TUTORIAL SYSTEM
+// ============================================================================
+const ERA_TUTORIALS = {
+  1: [
+    {
+      id: "chew_grass",
+      title: "Era 1 · Chew Tall Grass for Sightlines",
+      desc: "Tall grass hides sneaking coyotes! With ⛏️ Dig active, click the highlighted tall grass above your burrow to chew it short and earn 🌾 Food.",
+      tool: "dig",
+      view: "burrow",
+    },
+    {
+      id: "hawk_alarm",
+      title: "Era 1 · Sound a Predator Alarm!",
+      desc: "A Hawk is gliding in! Press [1] or click 🦅 HAWK [1] in the bottom-right so your pups dive safely underground.",
+      tool: null,
+      view: "burrow",
+      highlightSelector: '[data-alarm="hawk"]',
+    },
+    {
+      id: "dig_pocket",
+      title: "Era 1 · Dig & Unearth a Hidden Pocket",
+      desc: "Each dry tunnel tile holds up to 10 sheltering pups. Click the shimmering dirt tile with ⛏️ Dig to unearth a hidden subterranean pocket (+🧱).",
+      tool: "dig",
+      view: "burrow",
+    },
+    {
+      id: "pack_crater",
+      title: "Era 1 · Pack a Lv.3 Crater & Bernoulli Airflow",
+      desc: "Select ⛰️ Pack [D] and click your surface hole until it reaches Lv.3 CRATER (floodproof). Later, dig a 2nd Lv.1 hole for Bernoulli fresh air!",
+      tool: "pack",
+      view: "burrow",
+      highlightSelector: '[data-tool="pack"]',
+      ensureResources: { dirt: 10 },
+    },
+    {
+      id: "era1_dewbasin",
+      title: "Era 1 Exclusive · Dew-Basin vs. Dust Crust",
+      desc: "In Era 1 only, Dry-Spell Dust Crust bakes grass and slows foraging. Select 🪣 Dew-Basin and place it on open surface grass to splash and dissolve the crust! (Retires with a 50% refund in Era 2.)",
+      tool: "dewbasin",
+      view: "burrow",
+      highlightSelector: "#btn-dewbasin",
+      ensureResources: { food: 18, dirt: 10 },
+    },
+  ],
+  2: [
+    {
+      id: "era2_timberbrace",
+      title: "Era 2 Exclusive · Timber Brace vs. Silt Cave-Ins",
+      desc: "Welcome to Era 2 (Shadows Below)! Unsupported mid-depth tunnels can cave in. Select 🪵 Timber Brace and place it in an empty dug tunnel to reinforce a 3×3 zone around it.",
+      tool: "timberbrace",
+      view: "burrow",
+      highlightSelector: "#btn-timberbrace",
+      ensureResources: { food: 18, dirt: 12 },
+    },
+    {
+      id: "ferret_gate",
+      title: "Era 2 · Thorn-Plug Gate vs. Black-Footed Ferret",
+      desc: "A practice Black-Footed Ferret is sniffing your Lv.1 hole! Place a 🌵 Thorn-Plug Gate [N] in the tunnel below it to block and repel the Ferret while pups & airflow pass freely.",
+      tool: "thorngate",
+      view: "burrow",
+      highlightSelector: "#btn-thorngate",
+      ensureResources: { food: 18, dirt: 10 },
+    },
+    {
+      id: "undug_trap",
+      title: "Era 2 · Undug & Dead-End Collapse",
+      desc: "Right-click any empty tunnel tile and click 🧱 Undug to refill it with dirt—this seals Aquifers and collapses dead-ends behind Ferrets (+8🪙)!",
+      tool: null,
+      view: "burrow",
+    },
+    {
+      id: "era2_warmth_info",
+      title: "Era 2 · Gilded Larder, Coterie Hearth & Phoenix",
+      desc: "Build the 🍯 Gilded Larder (L) to feed sheltered pups and the 🔥 Coterie Hearth (H) to keep 75% of pups cozy underground with open holes. Watch the sky for Golden Phoenixes (+12🪙)!",
+      tool: "dig",
+      view: "burrow",
+      highlightSelector: "#btn-larder, #btn-hearth",
+      info: true,
+    },
+  ],
+  3: [
+    {
+      id: "era3_groundingrod",
+      title: "Era 3 Exclusive · Grounding Rod vs. Sky-Shear Static",
+      desc: "Welcome to Era 3 (Arcane Skies)! High-altitude Sky-Shear Static scrambles surface structures. Select ⚡ Grounding Rod and place it on open grass to absorb surges for +6🪙 each!",
+      tool: "groundingrod",
+      view: "burrow",
+      highlightSelector: "#btn-groundingrod",
+      ensureResources: { food: 45, dirt: 16 },
+    },
+    {
+      id: "era3_celestial_info",
+      title: "Era 3 · Magical Trees, Equinox Bridge & Moss",
+      desc: "Pair ☀️ Sun-Dial (X) + 🔭 Starlight Condenser (Y) within 3 cols for the Equinox Bridge, plant 🌿 Moss Chambers (Z) for backup O₂, and channel Purple Domes with 🌳 Magical Trees.",
+      tool: "dig",
+      view: "burrow",
+      highlightSelector: "#btn-sundial, #btn-condenser",
+      info: true,
+    },
+    {
+      id: "era3_skypill_info",
+      title: "Era 3 · Starfall & All Hallows' Forecast",
+      desc: "Tap the top Sky Pill anytime to check incoming Starfall Meteor Showers, Purple Domes, and Halloween Skies.",
+      tool: null,
+      view: "burrow",
+      highlightSelector: "#sky-cycle-pill",
+      info: true,
+    },
+  ],
+  4: [
+    {
+      id: "era4_ashscrubber",
+      title: "Era 4 Exclusive · Ash-Scrubber vs. Cinder-Soot",
+      desc: "Welcome to Era 4 (The Dark Eclipse)! Cinder-Soot settles on open holes and drains O₂. Select 🏮 Ash-Scrubber and place it in an empty Row 1 tunnel to scrub soot into +4🧱 Dirt!",
+      tool: "ashscrubber",
+      view: "burrow",
+      highlightSelector: "#btn-ashscrubber",
+      ensureResources: { food: 40, dirt: 14 },
+    },
+    {
+      id: "talisman",
+      title: "Era 4 · Talisman Book vs. Ghost Pups",
+      desc: "When 10 pups fall, Dark Witch Sky summons Ghost Pups toward Nurseries. Place a 📕 Talisman [U] in an empty tunnel to banish Ghost Pups on contact.",
+      tool: "talisman",
+      view: "burrow",
+      highlightSelector: '[data-tool="talisman"]',
+      ensureResources: { food: 26, dirt: 10 },
+    },
+    {
+      id: "era4_eclipse_info",
+      title: "Era 4 · Prism-Shard Piercer, Spire & Wintertide",
+      desc: "Build the 💎 Prism-Shard Piercer (I) on the 3m bottom row to pierce the Dark Witch, erect the 🗼 Lookout Spire (R), and shovel snowdrifts during Wintertide Skies.",
+      tool: "dig",
+      view: "burrow",
+      highlightSelector: "#btn-prism, #btn-spire",
+      info: true,
+    },
+  ],
+  5: [
+    {
+      id: "era5_windanchor",
+      title: "Era 5 Exclusive · Wind-Anchor vs. Updraft Turbulence",
+      desc: "Welcome to Era 5 (Mythic Ascension)! Mythic wingbeats stir Updraft Turbulence. Select 🪁 Wind-Anchor and place it on open grass to calm gusts and protect surface drops!",
+      tool: "windanchor",
+      view: "burrow",
+      highlightSelector: "#btn-windanchor",
+      ensureResources: { food: 50, dirt: 20 },
+    },
+    {
+      id: "era5_roost_info",
+      title: "Era 5 · Mythic Roost Tree & Egg Incubators",
+      desc: "Plant the 🌳 Roost Tree (80💎) and hatch up to 4 Mythical Birds in underground 🪺 Incubators. Each perched bird grants a permanent Passive Aura, and all 4 unlock Crown of the Roost (+1💎/60s) & 4-Bird Fusion!",
+      tool: "dig",
+      view: "burrow",
+      highlightSelector: "#btn-roost-tree, #btn-incubator",
+      info: true,
+    },
+  ],
+};
 
-    function getTutorialStepCfg() {
-      if (!state || !state.tutorial || !state.tutorial.active) return null;
-      return TUTORIAL_STEPS[state.tutorial.step] || null;
+function getCurrentEraTutorialSteps() {
+  const era = (state && state.tutorial && state.tutorial.era) || (state && state.era) || 1;
+  return ERA_TUTORIALS[era] || ERA_TUTORIALS[1];
+}
+
+function getTutorialStepCfg() {
+  if (!state || !state.tutorial || !state.tutorial.active) return null;
+  const steps = getCurrentEraTutorialSteps();
+  return steps[state.tutorial.step] || null;
+}
+
+function getTutorialStepId() {
+  const cfg = getTutorialStepCfg();
+  return cfg ? cfg.id : null;
+}
+
+function clearTutorialHighlights() {
+  document.querySelectorAll(".tutorial-pulse").forEach((el) => el.classList.remove("tutorial-pulse"));
+}
+
+function startEraTutorial(era, forceReplay = false) {
+  if (!state) return;
+  const targetEra = Math.max(1, Math.min(5, era || state.era || 1));
+  if (!ERA_TUTORIALS[targetEra]) return;
+
+  state.tutorial = state.tutorial || { active: false, era: targetEra, step: 0, completedEras: {} };
+  state.tutorial.completedEras = state.tutorial.completedEras || {};
+  if (!forceReplay && state.tutorial.completedEras[targetEra]) return;
+
+  if (state.paused) {
+    state.paused = false;
+    if (typeof syncPauseUI === "function") syncPauseUI();
+  }
+
+  Object.assign(state.tutorial, {
+    active: true,
+    era: targetEra,
+    step: 0,
+    chewedCount: 0,
+    alarmedCount: 0,
+    dugCount: 0,
+    pocketRevealed: false,
+    pocketCell: null,
+    ferretRepelled: false,
+    undugCount: 0,
+    eraBuilt: {},
+    stepAnimAt: performance.now(),
+  });
+
+  if (typeof setGameView === "function") setGameView("burrow");
+  if (typeof updateHUD === "function") updateHUD();
+  updateTutorialUI();
+}
+
+function updateTutorialUI() {
+  const banner = document.getElementById("tutorial-banner");
+  clearTutorialHighlights();
+  if (!banner) return;
+  if (!state || !state.tutorial || !state.tutorial.active) {
+    banner.classList.add("hidden");
+    return;
+  }
+
+  const steps = getCurrentEraTutorialSteps();
+  const stepIdx = state.tutorial.step;
+  const cfg = steps[stepIdx];
+  if (!cfg) {
+    finishTutorial(true);
+    return;
+  }
+
+  banner.classList.remove("hidden");
+  banner.classList.remove("tut-slide-in");
+  void banner.offsetWidth;
+  banner.classList.add("tut-slide-in");
+
+  // Animated progress bar inside banner
+  let barWrap = document.getElementById("tut-progress-wrap");
+  if (!barWrap) {
+    barWrap = document.createElement("div");
+    barWrap.id = "tut-progress-wrap";
+    barWrap.style.cssText =
+      "height:4px;width:100%;border-radius:99px;background:rgba(255,255,255,0.12);overflow:hidden;margin:4px 0 6px;";
+    barWrap.innerHTML = `<div id="tut-progress-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#fbbf24,#34d399);transition:width 0.35s ease;"></div>`;
+    banner.insertBefore(barWrap, banner.children[1] || null);
+  }
+  const fill = document.getElementById("tut-progress-fill");
+  if (fill) fill.style.width = `${Math.round(((stepIdx + 1) / steps.length) * 100)}%`;
+
+  const eraNum = state.tutorial.era || state.era || 1;
+  const stepBadge = document.getElementById("tut-step-badge");
+  const titleEl = document.getElementById("tut-title");
+  const descEl = document.getElementById("tut-desc");
+  const nextBtn = document.getElementById("btn-tut-next");
+
+  if (stepBadge) stepBadge.textContent = `✨ Era ${eraNum} Guide • Step ${stepIdx + 1}/${steps.length}`;
+  if (titleEl) titleEl.textContent = cfg.title;
+  if (descEl) descEl.textContent = cfg.desc;
+  if (nextBtn) nextBtn.textContent = stepIdx === steps.length - 1 ? "Finish ✓" : "Next ➔";
+
+  if (cfg.view && state.view !== cfg.view) setGameView(cfg.view);
+  if (cfg.tool && state.tool !== cfg.tool) selectTool(cfg.tool);
+
+  if (cfg.highlightSelector) {
+    document.querySelectorAll(cfg.highlightSelector).forEach((el, i) => {
+      el.classList.remove("hidden");
+      el.classList.add("tutorial-pulse");
+      if (i === 0 && typeof el.scrollIntoView === "function") {
+        try {
+          el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        } catch (err) {}
+      }
+    });
+  }
+
+  if (cfg.ensureResources) {
+    const er = cfg.ensureResources;
+    if (er.food) state.food = Math.max(state.food || 0, er.food);
+    if (er.dirt) state.dirt = Math.max(state.dirt || 0, er.dirt);
+    if (er.diamonds) state.diamonds = Math.max(state.diamonds || 0, er.diamonds);
+    updateHUD();
+  }
+
+  // Interactive practice setups
+  if (cfg.id === "hawk_alarm" && !state.predators.some((p) => p.species === "hawk" && !p.scared)) {
+    spawnPredator("hawk", true);
+  }
+  if (cfg.id === "dig_pocket" && typeof ensureTutorialPocket === "function") {
+    const cell = ensureTutorialPocket();
+    if (cell) state.tutorial.pocketCell = cell;
+  }
+  if (cfg.id === "era1_dewbasin" && typeof triggerPracticeEraThreat === "function") triggerPracticeEraThreat(1);
+  if (cfg.id === "era3_groundingrod" && typeof triggerPracticeEraThreat === "function") triggerPracticeEraThreat(3);
+  if (cfg.id === "era4_ashscrubber" && typeof triggerPracticeEraThreat === "function") triggerPracticeEraThreat(4);
+  if (cfg.id === "era5_windanchor" && typeof triggerPracticeEraThreat === "function") triggerPracticeEraThreat(5);
+
+  if (cfg.id === "ferret_gate" && typeof spawnPracticeFerret === "function") {
+    if (!state.ferret || !state.ferret.isPractice) spawnPracticeFerret();
+  } else if (state.ferret && state.ferret.isPractice) {
+    state.ferret = null;
+  }
+}
+
+function advanceTutorialStep(toastMsg) {
+  if (!state || !state.tutorial || !state.tutorial.active) return;
+  const steps = getCurrentEraTutorialSteps();
+  state.tutorial.step += 1;
+  state.tutorial.stepAnimAt = performance.now();
+  if (typeof sfx !== "undefined" && sfx.playBuild) sfx.playBuild();
+  if (toastMsg) {
+    addPopup(toastMsg, layout.width * 0.5, layout.surfaceHeight - 18, "#6ee7b7");
+  }
+  if (state.tutorial.step >= steps.length) {
+    finishTutorial(true);
+  } else {
+    updateTutorialUI();
+  }
+}
+
+function checkTutorialProgress() {
+  if (!state || !state.tutorial || !state.tutorial.active) return;
+  const id = getTutorialStepId();
+  const built = state.tutorial.eraBuilt || {};
+
+  if (id === "chew_grass" && state.tutorial.chewedCount >= 1) {
+    advanceTutorialStep("✅ Sightlines cleared!");
+  } else if (id === "hawk_alarm" && state.tutorial.alarmedCount >= 1) {
+    advanceTutorialStep("✅ Pups dived to safety!");
+  } else if (id === "dig_pocket" && (state.tutorial.pocketRevealed || state.tutorial.dugCount >= 1)) {
+    advanceTutorialStep("✅ Hidden pocket unearthed!");
+  } else if (id === "pack_crater" && state.entrances.some((e) => e.level >= 3)) {
+    advanceTutorialStep("✅ Lv.3 Crater Mound packed!");
+  } else if (id === "era1_dewbasin" && built.dewbasin) {
+    advanceTutorialStep("✅ Dew-Basin dissolving Dust Crust!");
+  } else if (id === "era2_timberbrace" && built.timberbrace) {
+    advanceTutorialStep("✅ 3×3 tunnel zone reinforced!");
+  } else if (id === "ferret_gate" && state.tutorial.ferretRepelled) {
+    advanceTutorialStep("✅ Thorn-Plug Gate repelled the Ferret!");
+  } else if (id === "undug_trap" && (state.tutorial.undugCount || 0) >= 1) {
+    advanceTutorialStep("✅ Tunnel refilled with Undug!");
+  } else if (id === "era3_groundingrod" && built.groundingrod) {
+    advanceTutorialStep("✅ Grounding Rod absorbing static!");
+  } else if (id === "era4_ashscrubber" && built.ashscrubber) {
+    advanceTutorialStep("✅ Ash-Scrubber filtering Cinder-Soot!");
+  } else if (id === "talisman" && state.talismans && state.talismans.some((row) => row.some(Boolean))) {
+    advanceTutorialStep("✅ Talisman Book ward placed!");
+  } else if (id === "era5_windanchor" && built.windanchor) {
+    advanceTutorialStep("✅ Wind-Anchor calming Updrafts!");
+  }
+}
+
+function finishTutorial(completed = false) {
+  if (!state || !state.tutorial) return;
+  const eraDone = state.tutorial.era || state.era || 1;
+  state.tutorial.active = false;
+  state.tutorial.completedEras = state.tutorial.completedEras || {};
+  state.tutorial.completedEras[eraDone] = true;
+  if (state.ferret && state.ferret.isPractice) state.ferret = null;
+  clearTutorialHighlights();
+  document.getElementById("tutorial-banner")?.classList.add("hidden");
+  syncPauseUI();
+  if (completed) {
+    sfx.playMilestone();
+    setGameView("burrow");
+    addPopup(`🎉 Era ${eraDone} Training Complete!`, layout.width * 0.5, layout.surfaceHeight - 16, "#fde047");
+  }
+}
+
+function startTutorialReplay() {
+  if (!state) return;
+  startEraTutorial(state.era || 1, true);
+}
+
+// ============================================================================
+// ANIMATED ON-CANVAS TUTORIAL OVERLAY (Bouncing Arrows, Ripples & Zone Previews)
+// ============================================================================
+function drawAnimatedTutorialOverlay(W, H) {
+  if (!state || !state.tutorial || !state.tutorial.active) return;
+  const id = getTutorialStepId();
+  if (!id) return;
+
+  const now = performance.now() / 1000;
+  const pulse = 0.55 + 0.45 * Math.sin(now * 5.5);
+  const bounce = Math.sin(now * 6.5) * 6;
+  const ripple = (now * 0.9) % 1;
+
+  function drawAnimatedBeacon(cx, cy, boxW, boxH, label, color = "#fde047", show3x3 = false) {
+    ctx.save();
+
+    // Optional 3x3 reinforcement zone preview (for Timber Brace)
+    if (show3x3) {
+      ctx.fillStyle = "rgba(110, 231, 183, 0.14)";
+      ctx.strokeStyle = "rgba(110, 231, 183, 0.55)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.fillRect(cx - layout.tileW * 1.5, cy - layout.tileH * 1.5, layout.tileW * 3, layout.tileH * 3);
+      ctx.strokeRect(cx - layout.tileW * 1.5, cy - layout.tileH * 1.5, layout.tileW * 3, layout.tileH * 3);
+      ctx.setLineDash([]);
     }
 
-    function getTutorialStepId() {
-      const cfg = getTutorialStepCfg();
-      return cfg ? cfg.id : null;
+    // Expanding target ripple ring
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = (1 - ripple) * 0.75;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 10 + ripple * 26, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Marching dashed highlight box
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color === "#fde047" ? `rgba(253, 224, 71, ${0.16 * pulse})` : `rgba(110, 231, 183, ${0.16 * pulse})`;
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([6, 4]);
+    ctx.lineDashOffset = -now * 26;
+    ctx.beginPath();
+    ctx.roundRect(cx - boxW * 0.5, cy - boxH * 0.5, boxW, boxH, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Bouncing downward pointer arrow + pill label above target
+    const arrowY = cy - boxH * 0.5 - 10 + bounce;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(cx, arrowY + 8);
+    ctx.lineTo(cx - 7, arrowY - 2);
+    ctx.lineTo(cx + 7, arrowY - 2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.font = "900 10px Nunito, sans-serif";
+    const lw = ctx.measureText(label).width + 14;
+    ctx.fillStyle = "rgba(18, 14, 11, 0.92)";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(cx - lw * 0.5, arrowY - 22, lw, 17, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, cx, arrowY - 13.5);
+    ctx.restore();
+  }
+
+  const findOpenSurfaceCol = () => {
+    for (let c = 3; c < COLS - 2; c++) {
+      if (typeof eraToolValidAt === "function" && eraToolValidAt(state.tool, 0, c, true)) return c;
     }
+    return 9;
+  };
 
-    function clearTutorialHighlights() {
-      document.querySelectorAll('.tutorial-pulse').forEach(el => el.classList.remove('tutorial-pulse'));
+  if (id === "chew_grass") {
+    let col = 10;
+    for (let c = 0; c < COLS; c++) {
+      if (state.grass[c].height > 0.5 && !state.entrances.some((e) => e.col === c)) {
+        col = c;
+        break;
+      }
     }
-
-    function updateTutorialUI() {
-      const banner = document.getElementById('tutorial-banner');
-      clearTutorialHighlights();
-      if (!banner) return;
-      if (!state || !state.tutorial || !state.tutorial.active) {
-        banner.classList.add('hidden');
-        return;
-      }
-
-      const stepIdx = state.tutorial.step;
-      const cfg = TUTORIAL_STEPS[stepIdx];
-      if (!cfg) {
-        finishTutorial(true);
-        return;
-      }
-
-      banner.classList.remove('hidden');
-      const stepBadge = document.getElementById('tut-step-badge');
-      const titleEl = document.getElementById('tut-title');
-      const descEl = document.getElementById('tut-desc');
-      const nextBtn = document.getElementById('btn-tut-next');
-
-      if (stepBadge) stepBadge.textContent = `⏸️ Paused • Step ${stepIdx + 1}/${TUTORIAL_STEPS.length}`;
-      if (titleEl) titleEl.textContent = cfg.title;
-      if (descEl) descEl.textContent = cfg.desc;
-      if (nextBtn) nextBtn.textContent = stepIdx === TUTORIAL_STEPS.length - 1 ? 'Finish ✓' : 'Next ➔';
-
-      if (cfg.view && state.view !== cfg.view) {
-        setGameView(cfg.view);
-      }
-      if (cfg.tool && state.tool !== cfg.tool) {
-        selectTool(cfg.tool);
-      }
-      if (cfg.highlightSelector) {
-        const els = document.querySelectorAll(cfg.highlightSelector);
-        els.forEach((el, i) => {
-          el.classList.add('tutorial-pulse');
-          if (i === 0 && typeof el.scrollIntoView === 'function') {
-            try {
-              el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-            } catch (err) {}
-          }
-        });
-      }
-
-      if (cfg.ensureResources) {
-        const er = cfg.ensureResources;
-        if (er.food) state.food = Math.max(state.food || 0, er.food);
-        if (er.dirt) state.dirt = Math.max(state.dirt || 0, er.dirt);
-        if (er.diamonds) state.diamonds = Math.max(state.diamonds || 0, er.diamonds);
-        updateHUD();
-      }
-
-      // Per-step interactive setups
-      if (cfg.id === 'hawk_alarm' && !state.predators.some(p => p.species === 'hawk' && !p.scared)) {
-        spawnPredator('hawk', true);
-      }
-      if (cfg.id === 'dig_pocket' && typeof ensureTutorialPocket === 'function') {
-        const cell = ensureTutorialPocket();
-        if (cell) state.tutorial.pocketCell = cell;
-      }
-      if (cfg.id === 'ferret_gate' && typeof spawnPracticeFerret === 'function') {
-        if (!state.ferret || !state.ferret.isPractice) {
-          spawnPracticeFerret();
+    drawAnimatedBeacon(layout.gridLeft + (col + 0.5) * layout.tileW, layout.surfaceHeight - 18, layout.tileW + 4, 34, "CLICK GRASS", "#fde047");
+  } else if (id === "dig_pocket") {
+    const pc = state.tutorial.pocketCell;
+    const r = pc ? pc.r : 2;
+    const c = pc ? pc.c : 5;
+    drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "DIG SHIMMER", "#fde047");
+  } else if (id === "pack_crater") {
+    const ent = state.entrances.find((e) => e.level < 3) || state.entrances[0];
+    if (ent) {
+      drawAnimatedBeacon(layout.gridLeft + (ent.col + 0.5) * layout.tileW, layout.surfaceHeight - 16, layout.tileW + 8, 38, "PACK TO Lv.3", "#fde047");
+    }
+  } else if (id === "era1_dewbasin" || id === "era3_groundingrod" || id === "era5_windanchor") {
+    const col = findOpenSurfaceCol();
+    const lbl = id === "era1_dewbasin" ? "PLACE 🪣 DEW-BASIN" : id === "era3_groundingrod" ? "PLACE ⚡ ROD" : "PLACE 🪁 ANCHOR";
+    drawAnimatedBeacon(layout.gridLeft + (col + 0.5) * layout.tileW, layout.surfaceHeight - 16, layout.tileW + 4, 34, lbl, "#6ee7b7");
+  } else if (id === "era2_timberbrace") {
+    for (let r = 1; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (typeof eraToolValidAt === "function" && eraToolValidAt("timberbrace", r, c, false)) {
+          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 🪵 BRACE", "#6ee7b7", true);
+          return;
         }
-      } else if (state.ferret && state.ferret.isPractice) {
-        state.ferret = null;
       }
     }
-
-    function advanceTutorialStep(toastMsg) {
-      if (!state || !state.tutorial || !state.tutorial.active) return;
-      state.tutorial.step += 1;
-      sfx.playBuild();
-      if (toastMsg) {
-        addPopup(toastMsg, layout.width * 0.5, layout.surfaceHeight - 18, '#6ee7b7');
-      }
-      if (state.tutorial.step >= TUTORIAL_STEPS.length) {
-        finishTutorial(true);
-      } else {
-        updateTutorialUI();
+  } else if (id === "era4_ashscrubber") {
+    for (let c = 0; c < COLS; c++) {
+      if (typeof eraToolValidAt === "function" && eraToolValidAt("ashscrubber", 1, c, false)) {
+        drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + 1.5 * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 🏮 SCRUBBER", "#6ee7b7");
+        return;
       }
     }
-
-    function checkTutorialProgress() {
-      if (!state || !state.tutorial || !state.tutorial.active) return;
-      const id = getTutorialStepId();
-
-      if (id === 'chew_grass' && state.tutorial.chewedCount >= 1) {
-        advanceTutorialStep('✅ Sightlines cleared!');
-      } else if (id === 'hawk_alarm' && state.tutorial.alarmedCount >= 1) {
-        advanceTutorialStep('✅ Pups dived to safety!');
-      } else if (id === 'dig_pocket' && (state.tutorial.pocketRevealed || state.tutorial.dugCount >= 2)) {
-        advanceTutorialStep('✅ Hidden pocket unearthed!');
-      } else if (id === 'inspect_pocket' && state.tutorial.pocketInspected) {
-        advanceTutorialStep('✅ Pocket inspected!');
-      } else if (id === 'pack_crater' && state.entrances.some(e => e.level >= 3)) {
-        advanceTutorialStep('✅ Lv.3 Crater Mound built!');
-      } else if (id === 'bernoulli' && (state.bernoulliActive || state.entrances.length >= 2)) {
-        advanceTutorialStep('✅ 2nd Exit & Airflow active!');
-      } else if (id === 'toilet' && getRoomCounts(true).toilet >= 1) {
-        advanceTutorialStep('✅ Toilet Room built!');
-      } else if (id === 'nursery' && getRoomCounts(true).nursery >= 1) {
-        advanceTutorialStep('✅ Nursery ready: pups can be born!');
-      } else if (id === 'hospital' && getRoomCounts(true).hospital >= 1) {
-        advanceTutorialStep('✅ Hospital built!');
-      } else if (id === 'synergy' && typeof hasPurifiedSporesSynergy === 'function' && hasPurifiedSporesSynergy()) {
-        advanceTutorialStep('✅ Purified Spores linked!');
-      } else if (id === 'talisman' && state.talismans && state.talismans.some(row => row.some(Boolean))) {
-        advanceTutorialStep('✅ Talisman Book ward placed!');
-      } else if (id === 'ferret_gate' && state.tutorial.ferretRepelled) {
-        advanceTutorialStep('✅ Thorn-Plug Gate repelled the Ferret!');
-      } else if (id === 'undug_trap' && (state.tutorial.undugCount || 0) >= 1) {
-        advanceTutorialStep('✅ Tunnel refilled with Undug!');
-      } else if (id === 'shelter' && (state.tutorial.shelterCount || 0) >= 1) {
-        advanceTutorialStep('✅ Pups sheltered!');
-      } else if (id === 'town_diplomacy' && (state.tutorial.townChecked || state.teethChecksDone >= 1)) {
-        finishTutorial(true);
+  } else if (id === "ferret_gate") {
+    const targetCol = state.ferret ? state.ferret.entryCol : state.entrances[0]?.col ?? 6;
+    for (let r = 1; r < ROWS; r++) {
+      if (typeof thornGateDropValid === "function" && thornGateDropValid(r, targetCol)) {
+        drawAnimatedBeacon(layout.gridLeft + (targetCol + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 🌵 GATE", "#6ee7b7");
+        return;
       }
     }
-
-    function finishTutorial(completed = false) {
-      if (!state || !state.tutorial) return;
-      state.tutorial.active = false;
-      if (state.ferret && state.ferret.isPractice) {
-        state.ferret = null;
-      }
-      clearTutorialHighlights();
-      document.getElementById('tutorial-banner')?.classList.add('hidden');
-      syncPauseUI();
-      if (completed) {
-        sfx.playMilestone();
-        setGameView('burrow');
-        addPopup('🎉 Training Complete! Protect your Coterie & grow to 10,000!', layout.width * 0.5, layout.surfaceHeight - 16, '#fde047');
+  } else if (id === "undug_trap") {
+    for (let r = ROWS - 1; r >= 1; r--) {
+      for (let c = 0; c < COLS; c++) {
+        if (
+          state.grid[r][c] === 1 &&
+          typeof isDugTileOccupied === "function" &&
+          !isDugTileOccupied(r, c) &&
+          typeof wouldOrphanTunnels === "function" &&
+          !wouldOrphanTunnels(r, c)
+        ) {
+          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "RIGHT-CLICK → UNDUG", "#fde047");
+          return;
+        }
       }
     }
-
-    function startTutorialReplay() {
-      if (!state) return;
-      if (state.paused) {
-        state.paused = false;
-        syncPauseUI();
+  } else if (id === "talisman") {
+    for (let r = 1; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (state.grid[r][c] === 1 && !state.rooms[r][c] && !(state.talismans && state.talismans[r][c])) {
+          drawAnimatedBeacon(layout.gridLeft + (c + 0.5) * layout.tileW, layout.gridTop + (r + 0.5) * layout.tileH, layout.tileW - 2, layout.tileH - 2, "PLACE 📕 TALISMAN", "#fde047");
+          return;
+        }
       }
-      state.food = Math.max(state.food, 25);
-      state.dirt = Math.max(state.dirt, 16);
-      state.tutorial = {
-        active: true,
-        step: 0,
-        chewedCount: 0,
-        alarmedCount: 0,
-        dugCount: 0,
-        pocketRevealed: false,
-        pocketInspected: false,
-        pocketCell: null,
-        ferretRepelled: false,
-        undugCount: 0,
-        shelterCount: 0,
-        townChecked: false
-      };
-      setGameView('burrow');
-      updateHUD();
-      updateTutorialUI();
     }
+  }
+}
+
+window.startEraTutorial = startEraTutorial;
+window.drawAnimatedTutorialOverlay = drawAnimatedTutorialOverlay;

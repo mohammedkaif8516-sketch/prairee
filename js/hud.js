@@ -19,6 +19,21 @@
         }
       }
       const curEra = state.era || 1;
+      const setEraBtn = (id, eraReq, icon, name, max, costFood) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('hidden', curEra !== eraReq);
+        if (typeof getEraBuildingCount === 'function') {
+          const key = el.dataset.tool;
+          const cnt = getEraBuildingCount(key);
+          el.textContent = `${icon} ${name} ${cnt}/${max} ·${typeof cc === 'function' ? cc(costFood) : costFood}🌾`;
+        }
+      };
+      setEraBtn('btn-dewbasin', 1, '🪣', 'Dew-Basin', 2, 10);
+      setEraBtn('btn-timberbrace', 2, '🪵', 'Brace', 3, 10);
+      setEraBtn('btn-groundingrod', 3, '⚡', 'Rod', 1, 35);
+      setEraBtn('btn-ashscrubber', 4, '🏮', 'Scrubber', 2, 30);
+      setEraBtn('btn-windanchor', 5, '🪁', 'Anchor', 1, 40);
       document.getElementById('btn-larder')?.classList.toggle('hidden', curEra < 2);
       document.getElementById('btn-hearth')?.classList.toggle('hidden', curEra < 2);
       document.getElementById('btn-thorngate')?.classList.toggle('hidden', curEra < 2);

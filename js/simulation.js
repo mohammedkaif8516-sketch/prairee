@@ -164,7 +164,9 @@ function update(dt) {
     }
 
     if (typeof updateRoomSynergies === "function") updateRoomSynergies(dt);
+  if (typeof updateEraExclusives === "function") updateEraExclusives(dt);
     if (typeof updateFerret === "function") updateFerret(dt);
+    if (typeof updateEraExclusives === "function") updateEraExclusives(dt);
 
     state.popups.forEach((pop) => {
       pop.y -= dt * 26;
@@ -367,9 +369,10 @@ function update(dt) {
     const activeMoss = rooms.mossEff || 0;
     const drainMult = activeMoss > 0 ? 0.65 : 1;
     const mossTrickle = activeMoss * 1.5;
+    const sootDrain = typeof getEraSootO2Drain === "function" ? getEraSootO2Drain() : 0;
     state.oxygen = Math.max(
       0,
-      Math.min(100, state.oxygen - hdt * 1.15 * drainMult * hO2Drain + dt * mossTrickle),
+      Math.min(100, state.oxygen - hdt * (1.15 + sootDrain) * drainMult * hO2Drain + dt * mossTrickle),
     );
   }
 
@@ -709,7 +712,10 @@ function update(dt) {
         typeof getWinterForagerSpeedMult === "function"
           ? getWinterForagerSpeedMult()
           : 1.0;
-      const shadeSpeed = (underTree ? 1.15 : 1.0) * sunBoost * winterWalkMult;
+      const dustCol = Math.max(0, Math.min(COLS - 1, Math.floor(dog.x)));
+      const eraDustMult = typeof getEraDustSlowMult === "function" ? getEraDustSlowMult(dustCol) : 1;
+      const eraWindMult = typeof getEraUpdraftSlowMult === "function" ? getEraUpdraftSlowMult() : 1;
+      const shadeSpeed = (underTree ? 1.15 : 1.0) * sunBoost * winterWalkMult * eraDustMult * eraWindMult;
 
       if (Math.abs(dx) < 0.15) {
         const sanctFoodBoost = sanctuaryProtecting() ? 2 : 1;
@@ -1486,6 +1492,7 @@ function progressColonyLevel() {
     sfx.playMilestone();
     const diaTxt = dia > 0 ? `, +${dia} 💎` : "";
     if (state.era > prevEra) {
+      if (typeof retireEraExclusives === "function") retireEraExclusives(prevEra);
       const eraTitle = (typeof ERA_NAMES !== "undefined" && ERA_NAMES[state.era]) || `Era ${state.era}`;
       toast(`🌟 ERA ${state.era} UNLOCKED: ${eraTitle}! New buildings & skies are now active.`, 5000);
       addPopup(`🌟 ERA ${state.era}: ${eraTitle}!`, layout.width * 0.5, 48, "#fde047");

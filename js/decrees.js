@@ -142,6 +142,7 @@
     }
     if (typeof saveGame === "function") saveGame();
     if (typeof updateHUD === "function") updateHUD();
+    if (typeof startEraTutorial === "function") setTimeout(() => startEraTutorial(era, false), 350);
   }
 
   function openEraDecreeModal(era) {

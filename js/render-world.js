@@ -534,6 +534,7 @@
       if (typeof drawBarnOwl === "function") drawBarnOwl();
       if (typeof drawMythicAvians === "function") drawMythicAvians();
       if (typeof drawRoostAuras === "function") drawRoostAuras();
+      if (typeof drawEraExclusives === "function") drawEraExclusives();
 
       // --- 3. REALISTIC VECTOR PRAIRIE DOGS ---
       const hasUnalarmedPredator = state.predators.some(p => !p.scared);
@@ -1074,6 +1075,7 @@
 
     function drawTutorialHighlights(W, H) {
       if (!state || !state.tutorial || !state.tutorial.active) return;
+      if (typeof drawAnimatedTutorialOverlay === "function") { drawAnimatedTutorialOverlay(W, H); return; }
       const stepId = typeof getTutorialStepId === 'function' ? getTutorialStepId() : null;
       if (!stepId) return;
       const pulse = 0.55 + 0.45 * Math.sin((performance.now() / 1000) * 6);
