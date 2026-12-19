@@ -2858,7 +2858,7 @@ function updateWitchCycle(dt) {
 
           wc.lockTarget = null;
           w.casting = false;
-          w.lockCd = 11.0;
+          w.lockCd = 6.0;
         }
       }
     }
